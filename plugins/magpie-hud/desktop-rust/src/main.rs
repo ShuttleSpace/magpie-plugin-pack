@@ -306,17 +306,21 @@ fn main() {
     let gone_tx = Arc::clone(&service_gone);
     std::thread::spawn(move || {
         let mut missed: u32 = 0;
+        let mut prev_raw: Option<String> = None;
         loop {
             std::thread::sleep(POLL);
             let fetched_at = Instant::now();
-            match settings::try_fetch(port) {
-                Some(next) => {
+            match settings::try_fetch_if_changed(port, &mut prev_raw) {
+                settings::PollSettings::Changed(next) => {
                     missed = 0;
                     if let Ok(mut slot) = polled_tx.lock() {
                         *slot = Some((fetched_at, next));
                     }
                 }
-                None => {
+                settings::PollSettings::Unchanged => {
+                    missed = 0;
+                }
+                settings::PollSettings::Failed => {
                     missed = missed.saturating_add(1);
                     if missed >= MAX_MISSED_POLLS {
                         gone_tx.store(true, Ordering::Relaxed);
@@ -388,7 +392,15 @@ fn main() {
                             let next_pet = !cfg.pet_enabled || pet_user_hidden;
                             pet_user_hidden = !next_pet;
                             cfg.pet_enabled = next_pet;
-                            let _ = settings::save_pet_enabled(port, next_pet);
+                            std::thread::spawn(move || {
+                                let _ = settings::save_pet_enabled(port, next_pet);
+                            });
+                        } else if ev.id == t.sleep_pet {
+                            let next_sleep = !cfg.pet_sleep;
+                            cfg.pet_sleep = next_sleep;
+                            std::thread::spawn(move || {
+                                let _ = settings::save_pet_sleep(port, next_sleep);
+                            });
                         } else if ev.id == t.switch_mode {
                             let next_mode = match cfg.hud_mode.as_str() {
                                 "bar" => "notch",
@@ -411,6 +423,8 @@ fn main() {
                             }
                         } else if ev.id == t.panel {
                             open_url::panel(port);
+                        } else if ev.id == t.doctor {
+                            open_url::doctor(port);
                         } else if ev.id == t.through {
                             click_through = !click_through;
                             if !platform::set_click_through(&window, click_through) {
@@ -489,6 +503,7 @@ fn main() {
                                     cfg.snap_top = next.snap_top;
                                     cfg.snap_bottom = next.snap_bottom;
                                     cfg.pet_enabled = next.pet_enabled;
+                                    cfg.pet_sleep = next.pet_sleep;
                                     cfg.pet_x = next.pet_x;
                                     cfg.pet_y = next.pet_y;
                                 }
@@ -563,9 +578,12 @@ fn main() {
                         }
                     }
                     if let Some(pd) = pet_drag.as_mut() {
-                        if let Some((px, py)) = pd.observe(pw, port) {
+                        if let Some((px, py)) = pd.observe(pw) {
                             cfg.pet_x = px.round() as i32;
                             cfg.pet_y = py.round() as i32;
+                            std::thread::spawn(move || {
+                                let _ = settings::save_pet_placement(port, px, py);
+                            });
                             pet_drag = None;
                         }
                     }
@@ -969,7 +987,7 @@ impl PetDragWatch {
     fn started_at(started: Instant) -> Self {
         Self { started, last: None, changed_at: started }
     }
-    fn observe(&mut self, window: &Window, port: u16) -> Option<(f64, f64)> {
+    fn observe(&mut self, window: &Window) -> Option<(f64, f64)> {
         let Ok(pos) = window.outer_position() else {
             return None;
         };
@@ -978,17 +996,28 @@ impl PetDragWatch {
         if self.last != Some(cur) {
             self.last = Some(cur);
             self.changed_at = now;
-            return None;
         }
-        if now.duration_since(self.changed_at) < DRAG_SETTLE
-            || now.duration_since(self.started) < DRAG_SETTLE
-        {
-            return None;
+        match platform::left_mouse_down() {
+            Some(true) => {
+                self.changed_at = now;
+                return None;
+            }
+            Some(false) => {
+                if now.duration_since(self.started) < DRAG_SETTLE_RELEASE {
+                    return None;
+                }
+            }
+            None => {
+                if now.duration_since(self.changed_at) < DRAG_SETTLE
+                    || now.duration_since(self.started) < DRAG_SETTLE
+                {
+                    return None;
+                }
+            }
         }
         let scale = window.scale_factor();
         let lx = pos.x as f64 / scale;
         let ly = pos.y as f64 / scale;
-        let _ = settings::save_pet_placement(port, lx, ly);
         Some((lx, ly))
     }
 }

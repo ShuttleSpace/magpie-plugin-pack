@@ -29,6 +29,24 @@ pub fn post(port: u16, path: &str, body: &str) -> bool {
     head.starts_with("HTTP/1.1 2") || head.starts_with("HTTP/1.0 2")
 }
 
+#[derive(Debug, PartialEq)]
+pub enum FetchOutcome {
+    Changed(String),
+    Unchanged,
+    Failed,
+}
+
+pub fn get_if_changed(port: u16, path: &str, prev_body: &mut Option<String>) -> FetchOutcome {
+    let Some(body) = get(port, path) else {
+        return FetchOutcome::Failed;
+    };
+    if prev_body.as_deref() == Some(body.as_str()) {
+        return FetchOutcome::Unchanged;
+    }
+    *prev_body = Some(body.clone());
+    FetchOutcome::Changed(body)
+}
+
 pub fn get(port: u16, path: &str) -> Option<String> {
     let mut s = TcpStream::connect(("127.0.0.1", port)).ok()?;
     s.set_read_timeout(Some(Duration::from_secs(8))).ok()?;

@@ -112,6 +112,7 @@ const store = {
   recommendations: null,
   intel: null,
   lifecycle: null,
+  doctor: null,
   loading: true,
   error: null,
 };
@@ -341,6 +342,9 @@ const actions = {
     if (viewId === "settings" && !store.lifecycle) {
       actions.refreshLifecycle(false);
     }
+    if (viewId === "settings" && !store.doctor) {
+      actions.refreshDoctor();
+    }
     renderSidebar();
     renderActiveView();
   },
@@ -446,6 +450,22 @@ const actions = {
       renderSidebar();
       if (store.view === "settings") renderActiveView();
     }
+    return res;
+  },
+  async refreshDoctor() {
+    const res = await api.doctor();
+    if (res) {
+      store.doctor = res;
+      if (store.view === "settings") renderActiveView();
+    }
+    return res;
+  },
+  async runHeal() {
+    const res = await api.heal();
+    if (res?.after) store.doctor = res.after;
+    await actions.refreshChannel();
+    await actions.refreshLifecycle(false);
+    await refreshAll();
     return res;
   },
   toast: showToast,

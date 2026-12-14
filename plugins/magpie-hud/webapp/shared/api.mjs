@@ -51,8 +51,27 @@ export const api = {
   quotaHistory: (hours = 168) => getJSON("/api/quota-history?hours=" + hours).catch(() => null),
   tokens: (period = "24h", scope = "all") =>
     getJSON(`/api/tokens?period=${encodeURIComponent(period)}&scope=${encodeURIComponent(scope)}`).catch(() => null),
-  hudSnapshot: (period = "24h", scope = "all") =>
-    getJSON(`/api/hud-snapshot?period=${encodeURIComponent(period)}&scope=${encodeURIComponent(scope)}`),
+  hudSnapshot: (() => {
+    const etagByKey = new Map();
+    return async (period = "24h", scope = "all", { force = false } = {}) => {
+      const key = `${period}:${scope}`;
+      const path = `/api/hud-snapshot?period=${encodeURIComponent(period)}&scope=${encodeURIComponent(scope)}${force ? "&force=1" : ""}`;
+      const prevEtag = !force ? etagByKey.get(key) : null;
+      const headers = prevEtag ? { "If-None-Match": prevEtag } : {};
+      const res = await fetch(API_BASE + path, { cache: "no-store", headers });
+      if (res.status === 304) return { notModified: true };
+      const text = await res.text();
+      let data = null;
+      try { data = text ? JSON.parse(text) : {}; } catch {
+        throw new Error(`${path} 返回非 JSON (HTTP ${res.status})`);
+      }
+      if (!res.ok) throw new Error(data?.error || `${path} → HTTP ${res.status}`);
+      if (data && data.error) throw new Error(data.error);
+      const nextEtag = res.headers.get("etag");
+      if (nextEtag) etagByKey.set(key, nextEtag);
+      return data;
+    };
+  })(),
   subscribeEvents: (onEvent) => {
     if (typeof EventSource === "undefined") return () => {};
     let es = null;
@@ -72,6 +91,8 @@ export const api = {
         es.addEventListener("settings", fire("settings"));
         es.addEventListener("channel", fire("channel"));
         es.addEventListener("lifecycle", fire("lifecycle"));
+        es.addEventListener("todos", fire("todos"));
+        es.addEventListener("snapshot", fire("snapshot"));
         // 桌面引擎下载/拉起结果：服务端在后台任务结束时广播，页面据此收尾（轮询兜底）
         es.addEventListener("desktop", fire("desktop"));
         es.onerror = () => {
@@ -127,4 +148,11 @@ export const api = {
   resetSettings: () => postJSON("/api/lifecycle/reset-settings", {}),
   exportSettings: () => getJSON("/api/lifecycle/export-settings"),
   importSettings: (settings) => postJSON("/api/lifecycle/import-settings", { settings }),
+  todos: () => getJSON("/api/todos").catch(() => null),
+  addTodo: (payload) => postJSON("/api/todos", { action: "add", ...payload }),
+  toggleTodo: (id) => postJSON("/api/todos", { action: "toggle", id }),
+  deleteTodo: (id) => postJSON("/api/todos", { action: "delete", id }),
+  clearDoneTodos: () => postJSON("/api/todos", { action: "clear-done" }),
+  doctor: () => getJSON("/api/doctor").catch(() => null),
+  heal: () => postJSON("/api/doctor/heal", {}),
 };

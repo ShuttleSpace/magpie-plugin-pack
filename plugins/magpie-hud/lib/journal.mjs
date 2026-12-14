@@ -1,10 +1,11 @@
 // 消息日志：谁发给谁、链与来回数、答复在哪。绝不存原文，只存指纹。
 // 保留一周（照 messaging/journal.rs 的 KEPT_MS）。原子整文件写。
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { agentsRoot, atomicWriteJson } from "./delivery/claude.mjs";
 
 const KEPT_MS = 7 * 86_400_000;
+let journalCache = null; // { path, size, mtimeMs, messages }
 
 function journalPath() {
   return process.env.MAGPIE_AGENTS_JOURNAL || join(agentsRoot(), "journal.json");
@@ -51,7 +52,14 @@ export class Journal {
     this.messages = [];
     try {
       if (existsSync(this.path)) {
-        this.messages = JSON.parse(readFileSync(this.path, "utf8")).messages ?? [];
+        const st = statSync(this.path);
+        if (journalCache && journalCache.path === this.path && journalCache.size === st.size && journalCache.mtimeMs === st.mtimeMs) {
+          this.messages = journalCache.messages;
+        } else {
+          const parsed = JSON.parse(readFileSync(this.path, "utf8")).messages ?? [];
+          this.messages = parsed;
+          journalCache = { path: this.path, size: st.size, mtimeMs: st.mtimeMs, messages: parsed };
+        }
       }
     } catch {
       this.messages = []; // 读不动就当空的：宁可少算来回也不误拒
@@ -61,6 +69,12 @@ export class Journal {
 
   save() {
     atomicWriteJson(this.path, { messages: this.messages });
+    try {
+      const st = statSync(this.path);
+      journalCache = { path: this.path, size: st.size, mtimeMs: st.mtimeMs, messages: this.messages };
+    } catch {
+      journalCache = null;
+    }
   }
 
   // 忘掉一周前的消息。

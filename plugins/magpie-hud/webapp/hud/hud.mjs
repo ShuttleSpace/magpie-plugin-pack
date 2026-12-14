@@ -33,6 +33,8 @@ let readySignaled = false;
 let sseConnected = false;
 let lastResize = null;
 let lastRenderedMode = null;
+let lastRenderSig = "";
+let deferredRender = false;
 let triggerMorph = false;
 let store = {
   state: null,
@@ -259,7 +261,46 @@ function processRealtimeAlerts(nextChannel, nextState, settings, nextIntelResets
   }
 }
 
-function render() {
+function computeRenderSignature(mode, sessions, engines, providers) {
+  const asks = (store.channel?.asks ?? []).filter((a) => !a.answered);
+  const topQ = providers[0] ?? null;
+  const s = store.settings ?? {};
+  return JSON.stringify([
+    mode,
+    expanded,
+    selectedEngine,
+    store.offline,
+    asks.map((a) => `${a.id}:${a.answered}`),
+    sessions.slice(0, 8).map((x) => `${x.id}:${x.state}:${x.pending}:${x.title}`),
+    engines.shown.map((e) => `${e.id}:${e.status}:${e.waitingCount}`),
+    store.tokens?.totals?.total ?? 0,
+    store.tokens?.cost?.usd ?? 0,
+    topQ ? `${topQ.provider}:${topQ.usedPct}:${topQ.resetsAt}` : "",
+    store.recommendations?.rateLimited?.length ?? 0,
+    store.recommendations?.atRisk?.length ?? 0,
+    store.intelResets?.pendingCount ?? 0,
+    s.theme,
+    s.opacity,
+    s.quotaPolarity,
+    s.currency,
+    s.privacyMode,
+    s.notchWidth,
+  ]);
+}
+
+function isUserTypingInHud() {
+  const active = document.activeElement;
+  if (!active || !root.contains(active)) return false;
+  return active.tagName === "INPUT" || active.tagName === "TEXTAREA" || active.isContentEditable;
+}
+
+function render(forceDom = false) {
+  if (!forceDom && isUserTypingInHud()) {
+    deferredRender = true;
+    return;
+  }
+  deferredRender = false;
+
   const mode = resolveMode(store.settings);
   const { availW, availH } = screenDims();
   const budget = computeAdaptiveBudget(availW, availH);
@@ -284,6 +325,28 @@ function render() {
     showAll: !!store.settings?.showAllProviders,
   });
 
+  const asksCount = (store.channel?.asks ?? []).filter((a) => !a.answered).length;
+  const hasAlert = (store.recommendations?.rateLimited?.length ?? 0) > 0 || (store.recommendations?.atRisk?.length ?? 0) > 0;
+  const hasWorking = (engines?.all ?? []).some((e) => e.status === "working");
+  root.dataset.aura = store.offline
+    ? "offline"
+    : asksCount > 0
+      ? "waiting"
+      : hasAlert
+        ? "alert"
+        : hasWorking
+          ? "working"
+          : "idle";
+
+  const sig = computeRenderSignature(mode, sessions, engines, providers);
+  if (!forceDom && !triggerMorph && sig === lastRenderSig) {
+    return;
+  }
+  lastRenderSig = sig;
+
+  // 保存抽屉滚动位置，杜绝定时刷新跳回顶部
+  const prevScrollTop = root.querySelector(".hud-drawer")?.scrollTop ?? 0;
+
   const ctx = {
     ...store,
     mode,
@@ -294,16 +357,17 @@ function render() {
     expanded,
     selectedEngine,
     bridge,
-    onRefresh: () => render(),
+    onRefresh: () => render(true),
+    onForcePoll: () => pollAll(true),
     onToggleExpand: (force) => {
       expanded = typeof force === "boolean" ? force : !expanded;
       if (!expanded) selectedEngine = null;
-      render();
+      render(true);
     },
     onSelectEngine: (engId) => {
       if (engId === null) {
         selectedEngine = null;
-        render();
+        render(true);
         return;
       }
       if (selectedEngine === engId && expanded) {
@@ -313,7 +377,7 @@ function render() {
         selectedEngine = engId;
         expanded = true;
       }
-      render();
+      render(true);
     },
     onLaunchEngine: async (eng) => {
       await api.launchAgent({
@@ -408,6 +472,10 @@ function render() {
   if (morphNow) {
     root.firstElementChild?.classList?.add("is-morphing");
   }
+  if (prevScrollTop > 0) {
+    const nextDrawer = root.querySelector(".hud-drawer");
+    if (nextDrawer) nextDrawer.scrollTop = prevScrollTop;
+  }
   lastRenderedMode = mode;
   triggerMorph = false;
 
@@ -417,6 +485,13 @@ function render() {
     requestAnimationFrame(() => requestAnimationFrame(() => bridge.post({ cmd: "ready" })));
   }
 }
+
+root.addEventListener("focusout", () => {
+  if (!deferredRender) return;
+  setTimeout(() => {
+    if (deferredRender && !isUserTypingInHud()) render(true);
+  }, 60);
+});
 
 async function pollChannel() {
   if (document.visibilityState === "hidden") return;
@@ -443,7 +518,14 @@ async function pollAll(force = false) {
   offlineRetryTimer = null;
   inflight = (async () => {
     try {
-      const snap = await api.hudSnapshot("24h", store.settings?.usageScope || "all");
+      const snap = await api.hudSnapshot("24h", store.settings?.usageScope || "all", { force });
+      if (snap?.notModified) {
+        if (store.offline) {
+          store.offline = false;
+          render(true);
+        }
+        return;
+      }
       store = {
         state: snap.state,
         quotas: snap.quotas,

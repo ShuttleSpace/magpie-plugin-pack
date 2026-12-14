@@ -26,6 +26,10 @@ pub fn panel(port: u16) {
     spawn(&format!("http://127.0.0.1:{}/", port));
 }
 
+pub fn doctor(port: u16) {
+    spawn(&format!("http://127.0.0.1:{}/?tab=settings#sec-lifecycle", port));
+}
+
 /// 打开页面通过 IPC 要求的地址（调用方已经确认是本机这个服务）
 pub fn open(url: &str) {
     spawn(url);

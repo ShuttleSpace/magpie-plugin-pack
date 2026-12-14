@@ -1250,4 +1250,85 @@ html[data-theme="light"] .hd-leg-dot.hollow { background: #ffffff; }
 }
 .hud-offline-inline { font-size: 11px; color: var(--warn); }
 
+/* ── 状态驱动流体光晕与内联指令闭环 (v4.0) ──────────────────────── */
+.hud-glass {
+  position: relative;
+}
+.hud-glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  opacity: 0;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  transition: opacity 240ms ease;
+}
+#hud-root[data-aura="working"] .hud-glass::before {
+  opacity: 0.92;
+  background: linear-gradient(120deg, rgba(52, 211, 153, 0.15), rgba(56, 189, 248, 0.85), rgba(52, 211, 153, 0.9), rgba(52, 211, 153, 0.15));
+  background-size: 220% 220%;
+  animation: mh-aura-flow 3.2s linear infinite;
+}
+#hud-root[data-aura="waiting"] .hud-glass {
+  border-color: rgba(245, 158, 11, 0.52);
+  box-shadow: var(--hud-highlight), 0 0 0 1px rgba(245, 158, 11, 0.25), 0 6px 20px rgba(245, 158, 11, 0.18);
+  animation: mh-aura-pulse 2.1s ease-in-out infinite;
+}
+#hud-root[data-aura="alert"] .hud-glass {
+  border-color: rgba(248, 113, 113, 0.48);
+  box-shadow: var(--hud-highlight), 0 0 0 1px rgba(248, 113, 113, 0.2), 0 6px 18px rgba(248, 113, 113, 0.15);
+}
+@keyframes mh-aura-flow {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+@keyframes mh-aura-pulse {
+  0%, 100% { box-shadow: var(--hud-highlight), 0 0 0 1px rgba(245, 158, 11, 0.22), 0 6px 18px rgba(245, 158, 11, 0.14); }
+  50% { box-shadow: var(--hud-highlight), 0 0 0 2px rgba(245, 158, 11, 0.48), 0 8px 24px rgba(245, 158, 11, 0.26); }
+}
+
+.hd-stale-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px;
+  border-radius: var(--r-sm);
+  background: var(--warn-soft);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: var(--warn);
+  font-size: 11px;
+}
+.hd-quick-prompt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+.hd-quick-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line-strong);
+  background: var(--card-2);
+  color: var(--fg);
+  font: inherit;
+  font-size: 11.5px;
+}
+.hd-quick-input:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+.hd-quick-status {
+  font-size: 10.5px;
+  color: var(--ok);
+  margin-top: 4px;
+}
+
 html.static * { animation: none !important; transition: none !important; }

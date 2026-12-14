@@ -17,9 +17,24 @@ export function buildDrawer(ctx) {
   const polarity = settings?.quotaPolarity ?? "remaining";
   const drawer = el("div", "hud-drawer");
 
-  // 0. 单 Engine 聚焦栏（点击某个 Engine 徽标后展示）
+  // 诚实状态横幅：服务失联展示缓存数据时明确提示并给一键重连
+  if (ctx.offline && state) {
+    const stale = el("div", "hd-stale-banner");
+    stale.append(el("span", "", "本地服务短暂失联，当前显示最近缓存快照"));
+    const retryBtn = el("button", "mh-btn xs", "立即重连");
+    retryBtn.type = "button";
+    retryBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      ctx.onForcePoll?.();
+    });
+    stale.append(retryBtn);
+    drawer.append(stale);
+  }
+
+  // 0. 单 Engine 聚焦栏（点击某个 Engine 徽标后展示 + 内联快捷下发指令闭环）
   const activeEng = selectedEngine ? (engines?.all ?? []).find((e) => e.id === selectedEngine) : null;
   if (activeEng) {
+    const spotWrap = el("div", "hd-spotlight-wrap");
     const spot = el("div", "hd-spotlight");
     spot.style.setProperty("--eng-color", activeEng.color);
     const left = el("div", "hd-spot-left");
@@ -46,7 +61,63 @@ export function buildDrawer(ctx) {
     });
     acts.append(openApp, clearBtn);
     spot.append(left, acts);
-    drawer.append(spot);
+    spotWrap.append(spot);
+
+    // 支持快捷下发指令的客户端直接提供桌面内联输入框，无需切去完整面板
+    const promptableClients = new Set(["dsh", "claude", "codex", "opencode", "mimocode", "gemini", "qwen"]);
+    if (promptableClients.has(activeEng.id)) {
+      const pRow = el("div", "hd-quick-prompt");
+      const inp = document.createElement("input");
+      inp.type = "text";
+      inp.className = "hd-quick-input";
+      inp.placeholder = activeEng.latestSession
+        ? `向 ${activeEng.short} 当前会话下发指令… (Enter 发送)`
+        : `向 ${activeEng.short} 发起新指令… (Enter 启动)`;
+      inp.addEventListener("mousedown", (ev) => ev.stopPropagation());
+      const sendBtn = el("button", "mh-btn primary xs", "发送");
+      sendBtn.type = "button";
+      const statusLine = el("div", "hd-quick-status");
+      statusLine.hidden = true;
+
+      const doSend = async () => {
+        const text = inp.value.trim();
+        if (!text) return;
+        inp.disabled = true;
+        sendBtn.disabled = true;
+        const targetSid = activeEng.latestSession?.id || "";
+        const res = targetSid
+          ? await api.send({ to: targetSid, text })
+          : await api.prompt(`${activeEng.id}:new`, text);
+        inp.disabled = false;
+        sendBtn.disabled = false;
+        if (res?.ok !== false && !res?.error && res?.state !== "refused") {
+          inp.value = "";
+          statusLine.textContent = `✓ 已投递给 ${activeEng.short}（${res?.state || "queued"}）`;
+          statusLine.style.color = "var(--ok)";
+          statusLine.hidden = false;
+        } else {
+          statusLine.textContent = `发送失败：${res?.reason || res?.error || "当前会话不可达"}`;
+          statusLine.style.color = "var(--bad)";
+          statusLine.hidden = false;
+        }
+      };
+
+      inp.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter" && !ev.shiftKey) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          doSend();
+        }
+      });
+      sendBtn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        doSend();
+      });
+      pRow.append(inp, sendBtn);
+      spotWrap.append(pRow, statusLine);
+    }
+
+    drawer.append(spotWrap);
   }
 
   // 1. 待你处理（最高优先级：实时审批与问答卡片，支持批准/拒绝/快速回复 + 打开目标 Agent）

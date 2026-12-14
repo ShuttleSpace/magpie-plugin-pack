@@ -7,15 +7,16 @@
 //   4. 安全更新编排（停桌面 HUD 释锁 → 执行更新 → 同步过期钩子 → 按需重启 HUD）；
 //   5. 渐进式安全卸载（dry-run 预览清单 → 停 HUD → 清托管钩子 → 可选清理数据 → 注销插件）。
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { agentsRoot, atomicWriteJson } from "./delivery/claude.mjs";
 import { channelRoot } from "./channel.mjs";
-import { channelsOverview, syncInstalledHooks, uninstallAllHooks } from "./channel-auto.mjs";
-import { clearFailMark, desktopBinary, desktopStatus, retryDesktop, stopAllHudProcesses } from "./desktop.mjs";
-import { readSettings } from "./settings.mjs";
+import { autoConnectAll, channelsOverview, syncInstalledHooks, uninstallAllHooks } from "./channel-auto.mjs";
+import { clearFailMark, desktopBinary, desktopCacheDir, desktopStatus, retryDesktop, stopAllHudProcesses } from "./desktop.mjs";
+import { readSettings, resetSettings, settingsPath } from "./settings.mjs";
+import { listTodos, todosPath } from "./todos.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url)); // lib/
 export const PLUGIN_ROOT = resolve(HERE, "..");
@@ -526,6 +527,13 @@ export function getDataStats(env = process.env) {
   return { dir, exists: existsSync(dir), fileCount, totalBytes, managedFiles };
 }
 
+let lifecycleMemo = null; // { at, key, value }
+const LIFECYCLE_CACHE_MS = 25_000;
+
+export function invalidateLifecycleCache() {
+  lifecycleMemo = null;
+}
+
 export async function getLifecycleStatus({
   forceCheck = false,
   settings = readSettings(),
@@ -536,6 +544,16 @@ export async function getLifecycleStatus({
   nowFn = () => Date.now(),
   root = channelRoot(env),
 } = {}) {
+  const isDefault = fetchFn === fetch && execFn === defaultExec && pkgDir === PLUGIN_ROOT && !env.MAGPIE_AGENTS_HOME;
+  const memoKey = `${pkgDir}:${root}:${Boolean(settings?.updates?.autoCheck)}`;
+  if (!forceCheck && isDefault && lifecycleMemo && lifecycleMemo.key === memoKey && nowFn() - lifecycleMemo.at < LIFECYCLE_CACHE_MS) {
+    return {
+      ...lifecycleMemo.value,
+      at: nowFn(),
+      desktop: desktopStatus(),
+    };
+  }
+
   const pkg = readPackageMeta(pkgDir);
   const host = readHostContext(env);
   const install = detectInstallMode(pkgDir, host.entry, execFn);
@@ -546,7 +564,7 @@ export async function getLifecycleStatus({
   const outdatedCount = hooked.filter((h) => h.needsUpdate).length;
   const detectedCount = hooked.filter((h) => h.detected).length;
 
-  return {
+  const out = {
     at: nowFn(),
     package: pkg,
     host,
@@ -561,6 +579,10 @@ export async function getLifecycleStatus({
     desktop: desktopStatus(),
     data: getDataStats(env),
   };
+  if (isDefault) {
+    lifecycleMemo = { at: nowFn(), key: memoKey, value: out };
+  }
+  return out;
 }
 
 export async function applyPluginUpdate({
@@ -894,7 +916,337 @@ export async function executeUninstall({
   };
 }
 
-// CLI：node lib/lifecycle.mjs status|check|sync-hooks|clean-hooks|stop-hud
+/**
+ * 8 维深度自检（Doctor）：排查配置损坏、桌面引擎残留失败标记、Agent 钩子漂移、
+ * 通道目录过期临时文件、JSON 缓存损坏、旧版二进制缓存冗余、宿主数据对齐与待办存储完整性。
+ */
+export function runDoctor({ env = process.env, pkgDir = PLUGIN_ROOT, root = channelRoot(env) } = {}) {
+  const checks = [];
+  const pkg = readPackageMeta(pkgDir);
+  const host = readHostContext(env);
+  const desk = desktopStatus();
+
+  // 1. 配置文件完整性
+  const sPath = settingsPath();
+  let settingsOk = true;
+  let settingsDetail = "默认配置（尚未写入自定义文件）";
+  if (existsSync(sPath)) {
+    try {
+      const raw = JSON.parse(readFileSync(sPath, "utf8"));
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("root is not object");
+      settingsOk = true;
+      settingsDetail = `配置正常（${sPath}）`;
+    } catch (err) {
+      settingsOk = false;
+      settingsDetail = `配置文件损坏：${String(err?.message ?? err)}`;
+    }
+  }
+  checks.push({
+    id: "settings-integrity",
+    label: "HUD 配置文件完整性",
+    status: settingsOk ? "ok" : "bad",
+    detail: settingsDetail,
+    healable: !settingsOk,
+  });
+
+  // 2. 桌面引擎与失败抑制状态
+  const settings = readSettings();
+  let deskStatus = "ok";
+  let deskDetail = desk.alive
+    ? `运行中（PID ${desk.pid} · ${desk.binary || "native"}）`
+    : desk.binary
+      ? `就绪（${desk.binary}）`
+      : "未检测到本地原生二进制（将按需下载或使用网页模式）";
+  let deskHealable = false;
+  if (desk.failMark) {
+    deskStatus = "bad";
+    deskDetail = `存在失败抑制标记（退出码 ${desk.failMark.code ?? "?"}），导致桌面 HUD 跳过拉起`;
+    deskHealable = true;
+  } else if (settings.enabled !== false && desk.binary && !desk.alive && desk.wanted) {
+    deskStatus = "warn";
+    deskDetail = `已启用桌面 HUD 但进程未在运行（${desk.reason || "待拉起"}）`;
+    deskHealable = true;
+  }
+  checks.push({
+    id: "desktop-engine",
+    label: "桌面原生 HUD 引擎",
+    status: deskStatus,
+    detail: deskDetail,
+    healable: deskHealable,
+  });
+
+  // 3. 三路 Agent 托管钩子健康度
+  const overview = channelsOverview(env, root);
+  const hooked = overview.hooked ?? [];
+  const outdated = hooked.filter((h) => h.needsUpdate);
+  const unhooked = hooked.filter((h) => h.detected && !h.installed);
+  let hookStatus = "ok";
+  let hookDetail = `已接入 ${hooked.filter((h) => h.installed).length} 路托管通道`;
+  let hookHealable = false;
+  if (outdated.length > 0) {
+    hookStatus = "warn";
+    hookDetail = `${outdated.map((h) => h.name).join(" / ")} 钩子脚本版本过期，需同步更新`;
+    hookHealable = true;
+  } else if (unhooked.length > 0 && settings.autoConnectChannels !== false) {
+    hookStatus = "warn";
+    hookDetail = `检测到 ${unhooked.map((h) => h.name).join(" / ")} 尚未接入实时通道`;
+    hookHealable = true;
+  }
+  checks.push({
+    id: "agent-hooks",
+    label: "Agent 实时通道与钩子",
+    status: hookStatus,
+    detail: hookDetail,
+    healable: hookHealable,
+  });
+
+  // 4. 通道目录卫生（残留 .tmp 与 >15 分钟陈旧未处理审批卡）
+  let staleTmp = 0;
+  let staleAsks = 0;
+  const now = Date.now();
+  for (const sub of ["asks", "sessions"]) {
+    const dir = join(root, sub);
+    if (!existsSync(dir)) continue;
+    try {
+      for (const f of readdirSync(dir)) {
+        const p = join(dir, f);
+        const st = statSync(p);
+        if (f.includes(".tmp") && now - st.mtimeMs > 60_000) staleTmp++;
+        else if (sub === "asks" && f.endsWith(".json") && !f.includes(".tmp") && now - st.mtimeMs > 15 * 60_000) staleAsks++;
+      }
+    } catch { /* ignore */ }
+  }
+  const chDirty = staleTmp + staleAsks > 0;
+  checks.push({
+    id: "channel-hygiene",
+    label: "通道目录与审批队列卫生",
+    status: chDirty ? "warn" : "ok",
+    detail: chDirty ? `发现 ${staleTmp} 个残留临时文件、${staleAsks} 张超期审批卡` : "通道目录干净，无滞留碎片",
+    healable: chDirty,
+  });
+
+  // 5. 本地解析缓存完整性（sessions-cache / tokens-cache / update-cache）
+  const home = env.MAGPIE_AGENTS_HOME || homedir();
+  const cacheFiles = [
+    process.env.MAGPIE_HUD_SESSIONS_CACHE || join(home, ".magpie-hud", "sessions-cache.json"),
+    process.env.MAGPIE_AGENTS_TOKEN_CACHE || join(agentsRoot(env), "tokens-cache.json"),
+    updateCachePath(env),
+  ];
+  const badCaches = [];
+  for (const cf of cacheFiles) {
+    if (!existsSync(cf)) continue;
+    try {
+      const parsed = JSON.parse(readFileSync(cf, "utf8"));
+      if (!parsed || typeof parsed !== "object") badCaches.push(cf);
+    } catch {
+      badCaches.push(cf);
+    }
+  }
+  checks.push({
+    id: "cache-integrity",
+    label: "扫描与用量索引缓存",
+    status: badCaches.length ? "bad" : "ok",
+    detail: badCaches.length ? `${badCaches.length} 个缓存文件 JSON 损坏（可自动重建）` : "全部索引缓存格式完好",
+    healable: badCaches.length > 0,
+  });
+
+  // 6. 旧版本原生二进制缓存冗余清理
+  const binRoot = join(agentsRoot(env), "bin");
+  const currentVerTag = `v${String(pkg.version || "").replace(/^v/i, "")}`;
+  const oldBinDirs = [];
+  if (existsSync(binRoot)) {
+    try {
+      for (const ent of readdirSync(binRoot, { withFileTypes: true })) {
+        if (ent.isDirectory() && ent.name.startsWith("v") && ent.name !== currentVerTag) {
+          oldBinDirs.push(join(binRoot, ent.name));
+        }
+      }
+    } catch { /* ignore */ }
+  }
+  checks.push({
+    id: "bin-cache-cleanup",
+    label: "历史版本原生二进制缓存",
+    status: oldBinDirs.length ? "warn" : "ok",
+    detail: oldBinDirs.length ? `存在 ${oldBinDirs.length} 个旧版本缓存目录可回收空间` : "无冗余历史二进制目录",
+    healable: oldBinDirs.length > 0,
+  });
+
+  // 7. 宿主 Magpie 对齐状态
+  const quotasFile = join(host.configDir, "quotas.json");
+  const ledgerFile = join(host.configDir, "usage.jsonl");
+  const hostHints = [];
+  if (!host.registered) hostHints.push("未在 plugins.json 登记");
+  if (!existsSync(quotasFile)) hostHints.push("缺少 quotas.json");
+  if (!existsSync(ledgerFile)) hostHints.push("缺少 usage.jsonl");
+  checks.push({
+    id: "host-alignment",
+    label: "Magpie 宿主配置与账簿对齐",
+    status: hostHints.length === 0 ? "ok" : "warn",
+    detail: hostHints.length === 0 ? `已对齐宿主配置与账簿（${host.configDir}）` : hostHints.join(" · "),
+    healable: false,
+  });
+
+  // 8. 桌宠待办存储完整性
+  const tdPath = todosPath(env);
+  let todosOk = true;
+  if (existsSync(tdPath)) {
+    try {
+      const raw = JSON.parse(readFileSync(tdPath, "utf8"));
+      if (!raw || typeof raw !== "object" || !Array.isArray(raw.items)) todosOk = false;
+    } catch {
+      todosOk = false;
+    }
+  }
+  const tdSummary = todosOk ? listTodos(env) : { openCount: 0, total: 0 };
+  checks.push({
+    id: "todos-integrity",
+    label: "桌宠待办清单存储",
+    status: todosOk ? "ok" : "bad",
+    detail: todosOk ? `存储正常（当前 ${tdSummary.openCount} 项待办 / 共 ${tdSummary.total} 项）` : "todos.json 格式损坏",
+    healable: !todosOk,
+  });
+
+  const okCount = checks.filter((c) => c.status === "ok").length;
+  const badCount = checks.filter((c) => c.status === "bad").length;
+  const warnCount = checks.filter((c) => c.status === "warn").length;
+  const healableCount = checks.filter((c) => c.healable).length;
+
+  return {
+    ok: badCount === 0,
+    score: Math.round((okCount / checks.length) * 100),
+    summary: {
+      total: checks.length,
+      ok: okCount,
+      warn: warnCount,
+      bad: badCount,
+      healable: healableCount,
+    },
+    checks,
+    _internal: { badCaches, oldBinDirs, settingsOk, todosOk },
+  };
+}
+
+/**
+ * 一键自愈修复（Heal）：幂等、安全地修复 runDoctor 发现的可自愈问题。
+ */
+export function healSystem({
+  env = process.env,
+  pkgDir = PLUGIN_ROOT,
+  root = channelRoot(env),
+  port = 3477,
+  restartDesktop = true,
+} = {}) {
+  const before = runDoctor({ env, pkgDir, root });
+  const actions = [];
+  const settings = readSettings();
+
+  // 1. 损坏的 hud-settings.json 备份并重置为默认值
+  if (!before._internal.settingsOk) {
+    const sPath = settingsPath();
+    try {
+      if (existsSync(sPath)) copyFileSync(sPath, `${sPath}.corrupt.${Date.now()}.bak`);
+      resetSettings();
+      actions.push({ id: "settings-integrity", status: "fixed", detail: "已备份损坏配置并恢复出厂默认值" });
+    } catch (err) {
+      actions.push({ id: "settings-integrity", status: "failed", detail: String(err?.message ?? err) });
+    }
+  }
+
+  // 2. 清理损坏的 JSON 缓存文件（下次访问自动重建）
+  if (before._internal.badCaches.length > 0) {
+    let removed = 0;
+    for (const cf of before._internal.badCaches) {
+      try { rmSync(cf, { force: true }); removed++; } catch { /* ignore */ }
+    }
+    actions.push({ id: "cache-integrity", status: "fixed", detail: `已清理 ${removed} 个损坏缓存文件，将自动按需重建` });
+  }
+
+  // 3. 修复损坏的 todos.json
+  if (!before._internal.todosOk) {
+    const tdPath = todosPath(env);
+    try {
+      if (existsSync(tdPath)) copyFileSync(tdPath, `${tdPath}.corrupt.${Date.now()}.bak`);
+      atomicWriteJson(tdPath, { version: 1, updatedAt: Date.now(), items: [] });
+      actions.push({ id: "todos-integrity", status: "fixed", detail: "已备份损坏待办文件并重建空清单" });
+    } catch (err) {
+      actions.push({ id: "todos-integrity", status: "failed", detail: String(err?.message ?? err) });
+    }
+  }
+
+  // 4. 清理通道目录中的残留 .tmp 与超期未处理审批卡
+  const chCheck = before.checks.find((c) => c.id === "channel-hygiene");
+  if (chCheck?.healable) {
+    let cleaned = 0;
+    const now = Date.now();
+    for (const sub of ["asks", "sessions"]) {
+      const dir = join(root, sub);
+      if (!existsSync(dir)) continue;
+      try {
+        for (const f of readdirSync(dir)) {
+          const p = join(dir, f);
+          const st = statSync(p);
+          if ((f.includes(".tmp") && now - st.mtimeMs > 60_000) || (sub === "asks" && f.endsWith(".json") && !f.includes(".tmp") && now - st.mtimeMs > 15 * 60_000)) {
+            rmSync(p, { force: true });
+            cleaned++;
+          }
+        }
+      } catch { /* ignore */ }
+    }
+    actions.push({ id: "channel-hygiene", status: "fixed", detail: `已清理 ${cleaned} 个过期通道碎片与超时审批卡` });
+  }
+
+  // 5. 同步或自动接入 Agent 托管钩子
+  const hookCheck = before.checks.find((c) => c.id === "agent-hooks");
+  if (hookCheck?.healable) {
+    const res = settings.autoConnectChannels !== false
+      ? autoConnectAll(root, env)
+      : syncInstalledHooks(root, env);
+    actions.push({
+      id: "agent-hooks",
+      status: res.ok ? "fixed" : "failed",
+      detail: `已同步通道钩子（新增 ${res.summary.installed ?? 0}，更新 ${res.summary.updated ?? 0}）`,
+    });
+  }
+
+  // 6. 回收旧版本原生二进制缓存
+  if (before._internal.oldBinDirs.length > 0) {
+    let freed = 0;
+    for (const d of before._internal.oldBinDirs) {
+      try { rmSync(d, { recursive: true, force: true }); freed++; } catch { /* ignore */ }
+    }
+    actions.push({ id: "bin-cache-cleanup", status: "fixed", detail: `已清理 ${freed} 个旧版本原生二进制缓存目录` });
+  }
+
+  // 7. 清除桌面 HUD 失败抑制标记并按需恢复拉起
+  const deskCheck = before.checks.find((c) => c.id === "desktop-engine");
+  if (deskCheck?.healable) {
+    clearFailMark();
+    if (restartDesktop && settings.enabled !== false && desktopBinary() != null && port) {
+      const stRes = retryDesktop({ port });
+      actions.push({
+        id: "desktop-engine",
+        status: stRes.started ? "fixed" : "warn",
+        detail: stRes.started ? `已清除失败标记并重新拉起桌面 HUD（PID ${stRes.pid}）` : `已清除失败标记（${stRes.reason || "待拉起"}）`,
+      });
+    } else {
+      actions.push({ id: "desktop-engine", status: "fixed", detail: "已清除桌面 HUD 失败抑制标记" });
+    }
+  }
+
+  invalidateLifecycleCache();
+  const after = runDoctor({ env, pkgDir, root });
+  const { _internal: _dropBefore, ...cleanBefore } = before;
+  const { _internal: _dropAfter, ...cleanAfter } = after;
+  return {
+    ok: cleanAfter.ok,
+    healedCount: actions.filter((a) => a.status === "fixed").length,
+    actions,
+    before: cleanBefore,
+    after: cleanAfter,
+  };
+}
+
+// CLI：node lib/lifecycle.mjs status|check|doctor|heal|sync-hooks|clean-hooks|stop-hud
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [, , cmd = "status", ...rest] = process.argv;
   const force = rest.includes("--force");
@@ -906,6 +1258,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.log(JSON.stringify(uninstallAllHooks(channelRoot(), process.env), null, 2));
   } else if (cmd === "check") {
     console.log(JSON.stringify(await checkForUpdates({ force: true }), null, 2));
+  } else if (cmd === "doctor") {
+    const doc = runDoctor();
+    const { _internal: _drop, ...clean } = doc;
+    console.log(JSON.stringify(clean, null, 2));
+  } else if (cmd === "heal") {
+    console.log(JSON.stringify(healSystem({ restartDesktop: !rest.includes("--no-restart") }), null, 2));
   } else {
     console.log(JSON.stringify(await getLifecycleStatus({ forceCheck: force }), null, 2));
   }

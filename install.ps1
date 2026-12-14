@@ -4,9 +4,11 @@
 #   .\install.ps1 -Action update                        # 安全停 HUD 后更新仓库/远端插件并同步钩子
 #   .\install.ps1 -Action uninstall [-Yes] [-PurgeData] # 安全卸载插件与托管钩子（默认保留个人设置）
 #   .\install.ps1 -Action status                        # 查看版本、注册状态、HUD 进程与钩子健康度
+#   .\install.ps1 -Action doctor                        # 运行 8 维深度体检诊断
+#   .\install.ps1 -Action heal                          # 一键自愈修复异常配置、过期钩子与残余碎片
 #   .\install.ps1 -Plugin hud|nest -Magpie "D:\...\magpie.exe"
 param(
-    [ValidateSet("install", "update", "uninstall", "status")]
+    [ValidateSet("install", "update", "uninstall", "status", "doctor", "heal")]
     [string]$Action = "install",
     [ValidateSet("all", "hud", "nest")]
     [string]$Plugin = "all",
@@ -119,7 +121,7 @@ if ($plugins.Count -eq 0) {
 }
 
 $exe = Find-MagpieExe
-if (-not $exe -and $Action -ne "status") {
+if (-not $exe -and $Action -notin @("status", "doctor", "heal")) {
     Write-Host '找不到 magpie，请用 -Magpie 指定完整路径：' -ForegroundColor Red
     Write-Host '  powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Magpie "D:\Program Files\magpie-windows-amd64.exe"'
     exit 1
@@ -128,6 +130,24 @@ if (-not $exe -and $Action -ne "status") {
 $entries = Get-RegisteredEntries
 $nodeCmd = Get-Command node -ErrorAction SilentlyContinue
 $lifecycleScript = Join-Path $root "plugins\magpie-hud\lib\lifecycle.mjs"
+
+if ($Action -eq "doctor") {
+    if (-not $nodeCmd -or -not (Test-Path -LiteralPath $lifecycleScript)) {
+        Write-Host "未找到 Node.js 或 lifecycle.mjs，无法运行体检。" -ForegroundColor Red
+        exit 1
+    }
+    & $nodeCmd.Source $lifecycleScript doctor
+    exit $LASTEXITCODE
+}
+
+if ($Action -eq "heal") {
+    if (-not $nodeCmd -or -not (Test-Path -LiteralPath $lifecycleScript)) {
+        Write-Host "未找到 Node.js 或 lifecycle.mjs，无法运行一键自愈。" -ForegroundColor Red
+        exit 1
+    }
+    & $nodeCmd.Source $lifecycleScript heal --no-restart
+    exit $LASTEXITCODE
+}
 
 if ($Action -eq "status") {
     Write-Host "=== 鹊巢 / 鹊楼 安装与健康状态 ===" -ForegroundColor Cyan

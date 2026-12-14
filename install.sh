@@ -13,7 +13,7 @@ PURGE_DATA=0
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    install|update|uninstall|status)
+    install|update|uninstall|status|doctor|heal)
       ACTION="$1"
       shift
       ;;
@@ -51,7 +51,7 @@ elif command -v magpie >/dev/null 2>&1; then
   EXE="$(command -v magpie)"
 fi
 
-if [ -z "$EXE" ] && [ "$ACTION" != "status" ]; then
+if [ -z "$EXE" ] && [ "$ACTION" != "status" ] && [ "$ACTION" != "doctor" ] && [ "$ACTION" != "heal" ]; then
   echo "找不到 magpie。请把 magpie 放进 PATH，或：MAGPIE=/path/to/magpie ./install.sh" >&2
   exit 1
 fi
@@ -64,6 +64,16 @@ elif [ "$PLUGIN" = "nest" ]; then
 fi
 
 LIFECYCLE_MJS="$ROOT/plugins/magpie-hud/lib/lifecycle.mjs"
+
+if [ "$ACTION" = "doctor" ]; then
+  node "$LIFECYCLE_MJS" doctor
+  exit $?
+fi
+
+if [ "$ACTION" = "heal" ]; then
+  node "$LIFECYCLE_MJS" heal --no-restart
+  exit $?
+fi
 
 check_registered() {
   name="$1"

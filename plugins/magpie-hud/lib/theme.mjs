@@ -5,9 +5,11 @@
 // 「读文件 → 返回给页面 → 页面自己套 data-theme」，两条呈现路径一致。
 //
 // 取值：system | light | dark（magpie 的定义）。system 由页面用 prefers-color-scheme 判定。
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
+
+let themeCache = null; // { path, size, mtimeMs, value }
 
 function homeDir() {
   return process.env.MAGPIE_AGENTS_HOME || homedir();
@@ -30,10 +32,16 @@ export function hostTheme() {
   const path = settingsPaths().find((p) => existsSync(p)) ?? null;
   if (!path) return { theme: "system", textSize: null, path: null };
   try {
+    const st = statSync(path);
+    if (themeCache && themeCache.path === path && themeCache.size === st.size && themeCache.mtimeMs === st.mtimeMs) {
+      return themeCache.value;
+    }
     const j = JSON.parse(readFileSync(path, "utf8"));
     const theme = ["system", "light", "dark"].includes(j?.theme) ? j.theme : "system";
     const textSize = typeof j?.textSize === "number" && j.textSize >= 80 && j.textSize <= 200 ? j.textSize : null;
-    return { theme, textSize, path };
+    const val = { theme, textSize, path };
+    themeCache = { path, size: st.size, mtimeMs: st.mtimeMs, value: val };
+    return val;
   } catch {
     return { theme: "system", textSize: null, path };
   }

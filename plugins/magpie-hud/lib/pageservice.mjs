@@ -49,12 +49,17 @@ import {
   checkForUpdates,
   executeUninstall,
   getLifecycleStatus,
+  healSystem,
+  invalidateLifecycleCache,
   planUninstall,
   readPackageMeta,
+  runDoctor,
   setHostAutoUpdate,
 } from "./lifecycle.mjs";
+import { addTodo, clearDoneTodos, deleteTodo, listTodos, toggleTodo } from "./todos.mjs";
 import { launchOrFocusAgent, sendNativeNotification } from "./launcher.mjs";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -274,7 +279,35 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
 
   // SSE 实时事件流客户端注册表（彻底消灭多窗频繁 HTTP 轮询卡顿）
   const sseClients = new Set();
+  const snapshotCache = new Map(); // `${period}:${scope}` -> { at, buf, etag }
+  const staticCache = new Map();   // fullPath -> { sig, buf, etag }
+  let lastBeatAt = 0;
+  const beatThrottled = (root) => {
+    const now = Date.now();
+    if (now - lastBeatAt < 3000) return;
+    lastBeatAt = now;
+    beat(root);
+  };
+  const invalidateSnapshots = () => {
+    snapshotCache.clear();
+  };
+  const readStaticCached = (fullPath) => {
+    try {
+      const st = statSync(fullPath);
+      const sig = `${st.size}:${Math.round(st.mtimeMs)}`;
+      const hit = staticCache.get(fullPath);
+      if (hit && hit.sig === sig) return hit;
+      const buf = readFileSync(fullPath);
+      const etag = `"st-${createHash("sha1").update(buf).digest("hex").slice(0, 16)}"`;
+      const entry = { sig, buf, etag };
+      staticCache.set(fullPath, entry);
+      return entry;
+    } catch {
+      return null;
+    }
+  };
   const broadcastEvent = (type, payload = {}) => {
+    invalidateSnapshots();
     if (!sseClients.size) return;
     const msg = `event: ${type}\ndata: ${JSON.stringify({ at: Date.now(), ...payload })}\n\n`;
     for (const client of sseClients) {
@@ -294,7 +327,7 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
         broadcastEvent("channel", { asksCount: asks.filter((a) => !a.answered).length });
       }
     } catch { /* ignore */ }
-  }, 2000);
+  }, 1500);
   channelWatcher.unref?.();
   const ssePingTimer = setInterval(() => {
     if (!sseClients.size) return;
@@ -400,6 +433,8 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
       "/api/agent/launch",
       "/api/notify/test",
       "/api/desktop",
+      "/api/todos",
+      "/api/doctor/heal",
       "/api/lifecycle/update",
       "/api/lifecycle/host-autoupdate",
       "/api/lifecycle/uninstall",
@@ -435,22 +470,32 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
 
     const handleLocalRoute = () => {
     if (path === "/" || path === "/app.html" || path === "/index.html") {
-      send(200, FILES["app.html"], readFileSync(join(WEBAPP, "app.html")), {
+      const entry = readStaticCached(join(WEBAPP, "app.html"));
+      if (entry && req.headers["if-none-match"] === entry.etag) {
+        send(304, null, null, { ETag: entry.etag, "Cache-Control": "no-cache" });
+        return;
+      }
+      send(200, FILES["app.html"], entry ? entry.buf : readFileSync(join(WEBAPP, "app.html")), {
         "Content-Security-Policy": policy(bound),
-        "Cache-Control": "no-store",
+        "Cache-Control": "no-cache",
+        ...(entry ? { ETag: entry.etag } : {}),
       });
       return;
     }
     if (FILES[path.slice(1)] && path.startsWith("/")) {
       const name = path.slice(1);
       const full = join(WEBAPP, ...name.split("/"));
-      if (!existsSync(full)) {
+      const entry = readStaticCached(full);
+      if (!entry) {
         send(404, "text/plain; charset=utf-8", "not found");
         return;
       }
-      // no-store：插件更新后必须立刻生效。否则用户会看到旧界面，
-      // 而且「我改了怎么没变」这种问题极难自查。
-      send(200, FILES[name], readFileSync(full), { "Cache-Control": "no-store" });
+      if (req.headers["if-none-match"] === entry.etag) {
+        send(304, null, null, { ETag: entry.etag, "Cache-Control": "no-cache" });
+        return;
+      }
+      // ETag + no-cache：插件更新后立刻生效，未改动时 304 零字节秒回
+      send(200, FILES[name], entry.buf, { "Cache-Control": "no-cache", ETag: entry.etag });
       return;
     }
     // 面板发消息：body 是 {to, text, replyTo}，human 旗标由服务端定死
@@ -767,49 +812,63 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
       req.on("error", () => sseClients.delete(res));
       return;
     }
-    // HUD / 桌宠单请求合并内存快照（<15ms 零阻塞）
+    // HUD / 桌宠单请求合并内存快照（<15ms 零阻塞 + ETag/304 零拷贝复用）
     if (path === "/api/hud-snapshot") {
       (async () => {
         try {
           const period = String(query.get("period") || "24h");
           const rawScope = String(query.get("scope") || "all");
           const scope = rawScope === "gateway" || rawScope === "local" ? rawScope : "all";
+          const forceSnap = query.get("force") === "1";
           const root = channelRoot();
-          beat(root);
+          beatThrottled(root);
+
+          const snapKey = `${period}:${scope}`;
+          const cachedSnap = !forceSnap ? snapshotCache.get(snapKey) : null;
+          if (cachedSnap && Date.now() - cachedSnap.at < 2000) {
+            if (req.headers["if-none-match"] === cachedSnap.etag) {
+              send(304, null, null, { ETag: cachedSnap.etag, "Cache-Control": "no-cache" });
+              return;
+            }
+            send(200, "application/json; charset=utf-8", cachedSnap.buf, { ETag: cachedSnap.etag, "Cache-Control": "no-cache" });
+            return;
+          }
+
           if (!dshCache || Date.now() - dshCache.at > 10_000) dshCache = { at: Date.now(), value: dshStatus(process.env, root) };
 
           const [snap, qSnap] = await Promise.all([
             engine ? stateNow() : Promise.resolve({ at: 0, value: null }),
             engine ? quotasNow() : Promise.resolve({ at: 0, value: null }),
           ]);
+          const now = Date.now();
           const found = snap?.value ?? {};
           const log = engine && typeof engine.journal === "function" ? engine.journal() : { messages: [] };
           const sessions = found.sessions ?? [];
           const statePayload = engine
             ? {
-                at: Date.now(),
+                at: now,
                 total: found.total ?? sessions.length,
                 running: found.running ?? sessions.filter((s) => s.state === "running").length,
                 byClient: found.byClient ?? {},
-                ageMs: snap?.at ? Date.now() - snap.at : null,
+                ageMs: snap?.at ? now - snap.at : null,
                 refreshing: !!sessionsInflight,
                 sessions,
                 messages: [...log.messages].reverse(),
               }
-            : { at: Date.now(), requires: "engine" };
+            : { at: now, requires: "engine" };
           const qVal = qSnap?.value ?? {};
           const quotasPayload = engine
-            ? { at: qSnap?.at || Date.now(), ...qVal }
-            : { at: Date.now(), requires: "engine" };
+            ? { at: qSnap?.at || now, ...qVal }
+            : { at: now, requires: "engine" };
           const tokensPayload = engine && typeof engine.tokenUsage === "function"
-            ? { at: Date.now(), ...engine.tokenUsage(period, { scope }) }
-            : { at: Date.now(), requires: "engine" };
+            ? { at: now, ...engine.tokenUsage(period, { scope }) }
+            : { at: now, requires: "engine" };
           const recommendationsPayload = engine
-            ? { at: Date.now(), ...recommendQuotas(qVal) }
-            : { at: Date.now(), requires: "engine" };
+            ? { at: now, ...recommendQuotas(qVal) }
+            : { at: now, requires: "engine" };
           const agentsList = engine && typeof engine.agents === "function" ? engine.agents({ force: false }) : [];
           const channelPayload = {
-            at: Date.now(),
+            at: now,
             channel: channelStatus(root),
             asks: pendingAsks(root),
             sessions: liveSessions(root),
@@ -821,18 +880,42 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
           };
           const settingsPayload = { ...readSettings(), hostTheme: hostTheme() };
           const intelResets = getCachedResetRadar(settingsPayload);
+          const todosPayload = listTodos();
 
-          send(200, "application/json; charset=utf-8", JSON.stringify({
-            at: Date.now(),
+          const payloadObj = {
+            at: now,
             state: statePayload,
             quotas: quotasPayload,
             tokens: tokensPayload,
             channel: channelPayload,
             settings: settingsPayload,
             recommendations: recommendationsPayload,
-            agents: { at: Date.now(), agents: agentsList },
+            agents: { at: now, agents: agentsList },
             intelResets,
-          }));
+            todos: todosPayload,
+          };
+          const buf = Buffer.from(JSON.stringify(payloadObj), "utf8");
+          // ETag 忽略易变时间戳字段，仅对真实业务状态做指纹
+          const etagSig = createHash("sha1")
+            .update(JSON.stringify({
+              s: [statePayload.total, statePayload.running, sessions.slice(0, 12).map((x) => [x.id, x.state, x.pending, x.title])],
+              q: [qSnap?.at, qVal?.windows?.length, recommendationsPayload?.rateLimited?.length, recommendationsPayload?.atRisk?.length],
+              t: [tokensPayload?.totals?.total, tokensPayload?.totals?.in, tokensPayload?.totals?.out, tokensPayload?.cost?.usd],
+              c: [channelPayload.asks.length, channelPayload.sessions.length, channelPayload.channel?.online],
+              cfg: settingsPayload,
+              td: [todosPayload.openCount, todosPayload.total, todosPayload.items[0]?.id, todosPayload.items[0]?.done],
+              ir: intelResets?.pendingCount ?? 0,
+            }))
+            .digest("hex")
+            .slice(0, 16);
+          const etag = `"snap-${etagSig}"`;
+          snapshotCache.set(snapKey, { at: now, buf, etag });
+
+          if (req.headers["if-none-match"] === etag) {
+            send(304, null, null, { ETag: etag, "Cache-Control": "no-cache" });
+            return;
+          }
+          send(200, "application/json; charset=utf-8", buf, { ETag: etag, "Cache-Control": "no-cache" });
         } catch (error) {
           send(500, "application/json; charset=utf-8", JSON.stringify({ error: String(error?.message ?? error) }));
         }
@@ -1213,6 +1296,58 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
           send(500, "application/json; charset=utf-8", JSON.stringify({ error: String(error?.message ?? error) }));
         }
       })();
+      return;
+    }
+    // 桌面桌宠与指挥台共享待办清单
+    if (path === "/api/todos") {
+      if (req.method === "GET" || req.method === "HEAD") {
+        send(200, "application/json; charset=utf-8", JSON.stringify({ ok: true, at: Date.now(), ...listTodos() }));
+        return;
+      }
+      (async () => {
+        const body = await readBody(req);
+        if (body.error) {
+          send(body.code, "application/json; charset=utf-8", JSON.stringify({ error: body.error }));
+          return;
+        }
+        try {
+          const v = body.value ?? {};
+          const action = String(v.action || "add");
+          let out;
+          if (action === "toggle") out = toggleTodo(v.id);
+          else if (action === "delete") out = deleteTodo(v.id);
+          else if (action === "clear-done") out = clearDoneTodos();
+          else out = addTodo({ text: v.text, priority: v.priority, dueAt: v.dueAt });
+          if (out.ok) broadcastEvent("todos", { action, openCount: out.openCount, total: out.total });
+          send(out.ok ? 200 : 400, "application/json; charset=utf-8", JSON.stringify(out));
+        } catch (error) {
+          send(500, "application/json; charset=utf-8", JSON.stringify({ error: String(error?.message ?? error) }));
+        }
+      })();
+      return;
+    }
+    // 8 维深度自检与一键自愈中心
+    if (path === "/api/doctor") {
+      try {
+        const doc = runDoctor();
+        const { _internal: _drop, ...clean } = doc;
+        send(200, "application/json; charset=utf-8", JSON.stringify({ at: Date.now(), ...clean }));
+      } catch (error) {
+        send(500, "application/json; charset=utf-8", JSON.stringify({ error: String(error?.message ?? error) }));
+      }
+      return;
+    }
+    if (path === "/api/doctor/heal") {
+      try {
+        const boundPort = server.listening ? server.address().port : port;
+        const out = healSystem({ port: boundPort });
+        dshCache = null;
+        invalidateLifecycleCache();
+        broadcastEvent("lifecycle", { action: "healed", healedCount: out.healedCount });
+        send(200, "application/json; charset=utf-8", JSON.stringify({ at: Date.now(), ...out }));
+      } catch (error) {
+        send(500, "application/json; charset=utf-8", JSON.stringify({ error: String(error?.message ?? error) }));
+      }
       return;
     }
     // 模拟审批/提问演练卡（验证 HUD / 桌宠 / 通知 / 音效端到端闭环）

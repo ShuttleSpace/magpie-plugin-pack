@@ -11,7 +11,7 @@
 //   custom                             用户拖过，用 x/y
 //
 // 落盘在 <home>/.magpie-agents/hud-settings.json，原子整写（照 journal）。
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
 import { agentsRoot, atomicWriteJson } from "./delivery/claude.mjs";
@@ -31,7 +31,7 @@ export const HUD_MODES = ["bar", "notch", "orb", "dock"];
 export const POLARITIES = ["remaining", "used"];
 export const CURRENCIES = ["USD", "CNY"];
 export const SOUND_PRESETS = ["magpie", "chime", "wood", "cyber", "mute"];
-export const PET_SKINS = ["cyber", "ink", "pixel", "spirit"];
+export const PET_SKINS = ["cyber", "ink", "pixel", "spirit", "mecha"];
 export const PET_SIZES = ["sm", "md", "lg"];
 export const USAGE_SCOPES = ["all", "gateway"];
 export const RECEIPT_THEMES = ["thermal", "cyber"];
@@ -113,13 +113,15 @@ export const DEFAULTS = {
   },
   pet: {
     enabled: true,        // 互动桌宠「小鹊」独立窗口（可与顶部 HUD 并存）
-    skin: "cyber",        // cyber（赛博灵鹊）| ink（水墨团鹊）| pixel（像素机甲鹊）| spirit（极简星灵）
+    skin: "cyber",        // cyber（赛博灵鹊）| ink（水墨团鹊）| pixel（像素机甲鹊）| spirit（极简星灵）| mecha（星轨灵鹊）
     size: "md",           // sm | md | lg
     x: -1,                // -1 = 自动右下角
     y: -1,
     autoBubble: true,     // 审批/提问/完成时自动在桌宠头顶弹气泡
     showRing: true,       // 点击/悬停可展开圆形 Engine 快捷环
     interactive: true,    // 允许摸头互动与自由拖拽
+    sleep: false,         // 睡觉勿扰模式（点击或按 S 唤醒）
+    workChatter: true,    // 跟随工作状态播报动态台词
   },
   updates: {
     autoCheck: true,          // 自动检查新版本
@@ -264,6 +266,8 @@ export function sanitize(raw) {
       autoBubble: typeof pet.autoBubble === "boolean" ? pet.autoBubble : DEFAULTS.pet.autoBubble,
       showRing: typeof pet.showRing === "boolean" ? pet.showRing : DEFAULTS.pet.showRing,
       interactive: typeof pet.interactive === "boolean" ? pet.interactive : DEFAULTS.pet.interactive,
+      sleep: typeof pet.sleep === "boolean" ? pet.sleep : DEFAULTS.pet.sleep,
+      workChatter: typeof pet.workChatter === "boolean" ? pet.workChatter : DEFAULTS.pet.workChatter,
     },
     updates: (() => {
       const upd = r.updates && typeof r.updates === "object" ? r.updates : {};
@@ -279,9 +283,23 @@ export function sanitize(raw) {
   };
 }
 
+let settingsCache = null; // { path, size, mtimeMs, value }
+
+export function resetSettingsCache() {
+  settingsCache = null;
+}
+
 export function readSettings() {
+  const path = settingsPath();
   try {
-    if (existsSync(settingsPath())) return sanitize(JSON.parse(readFileSync(settingsPath(), "utf8")));
+    if (!existsSync(path)) return sanitize(DEFAULTS);
+    const st = statSync(path);
+    if (settingsCache && settingsCache.path === path && settingsCache.size === st.size && settingsCache.mtimeMs === st.mtimeMs) {
+      return settingsCache.value;
+    }
+    const parsed = sanitize(JSON.parse(readFileSync(path, "utf8")));
+    settingsCache = { path, size: st.size, mtimeMs: st.mtimeMs, value: parsed };
+    return parsed;
   } catch { /* 坏文件当默认 */ }
   return sanitize(DEFAULTS);
 }
@@ -310,13 +328,27 @@ export function writeSettings(patch) {
     updates: p.updates && typeof p.updates === "object" ? { ...cur.updates, ...p.updates } : cur.updates,
   };
   const next = sanitize(merged);
-  atomicWriteJson(settingsPath(), next);
+  const path = settingsPath();
+  atomicWriteJson(path, next);
+  try {
+    const st = statSync(path);
+    settingsCache = { path, size: st.size, mtimeMs: st.mtimeMs, value: next };
+  } catch {
+    settingsCache = null;
+  }
   return next;
 }
 
 export function resetSettings() {
   const next = sanitize(DEFAULTS);
-  atomicWriteJson(settingsPath(), next);
+  const path = settingsPath();
+  atomicWriteJson(path, next);
+  try {
+    const st = statSync(path);
+    settingsCache = { path, size: st.size, mtimeMs: st.mtimeMs, value: next };
+  } catch {
+    settingsCache = null;
+  }
   return next;
 }
 

@@ -203,6 +203,108 @@
 }
 .pet-count.warn { background: var(--warn); color: #161105; animation: mh-pulse-ring 1.6s ease-out infinite; }
 .pet-count.ok { background: var(--ok); color: #051610; }
+.pet-count.todo { background: var(--primary); color: #ffffff; }
+
+.pet-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--card-2);
+  border: 1px solid var(--line);
+}
+.pet-tab {
+  padding: 1.5px 7px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pet-tab.on {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.pet-todo-wrap { display: grid; gap: 7px; }
+.pet-todo-add { display: flex; align-items: center; gap: 5px; }
+.pet-prio-btn {
+  width: 22px;
+  height: 24px;
+  padding: 0;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line-strong);
+  background: var(--card-2);
+  color: var(--muted);
+  font: 800 11px/1 var(--mono);
+  cursor: pointer;
+  flex: none;
+}
+.pet-prio-btn.on {
+  background: var(--warn-soft);
+  border-color: var(--warn);
+  color: var(--warn);
+}
+.pet-todo-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line-strong);
+  background: var(--card-2);
+  color: var(--fg);
+  font: inherit;
+  font-size: 11px;
+}
+.pet-todo-input:focus { outline: none; border-color: var(--primary); }
+.pet-todo-list { display: grid; gap: 4px; max-height: 196px; overflow-y: auto; }
+.pet-todo-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 7px;
+  border-radius: 8px;
+  background: var(--card-2);
+  border: 1px solid var(--line);
+  font-size: 11px;
+}
+.pet-todo-item.is-high { border-left: 2.5px solid var(--warn); }
+.pet-todo-item.is-done { opacity: 0.58; }
+.pet-todo-item.is-done .pet-todo-txt { text-decoration: line-through; color: var(--ok); }
+.pet-todo-chk {
+  width: 15px;
+  height: 15px;
+  padding: 0;
+  border-radius: 4px;
+  border: 1.5px solid var(--line-strong);
+  background: transparent;
+  color: #fff;
+  font-size: 10px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex: none;
+}
+.pet-todo-chk.on { background: var(--ok); border-color: var(--ok); color: #051610; font-weight: 800; }
+.pet-todo-txt { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pet-todo-del {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1;
+  padding: 0 3px;
+  cursor: pointer;
+}
+.pet-todo-del:hover { color: var(--bad); }
+.pet-todo-bar { display: flex; align-items: center; justify-content: space-between; font-size: 10px; padding-top: 2px; }
+.pet-todo-empty { padding: 14px 8px; text-align: center; font-size: 11px; color: var(--muted); }
 
 /* ── 快捷指挥卡 ────────────────────────────────────────── */
 .pet-card {

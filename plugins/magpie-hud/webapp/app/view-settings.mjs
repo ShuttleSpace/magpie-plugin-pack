@@ -27,6 +27,7 @@ const TOC_ITEMS = [
 ];
 
 let lifecycleRequested = false;
+let doctorRequested = false;
 
 function formatBytes(n) {
   const num = Number(n || 0);
@@ -410,6 +411,10 @@ export function renderSettingsView(body, actEl, ctx) {
   if (!store.lifecycle && !lifecycleRequested && typeof actions.refreshLifecycle === "function") {
     lifecycleRequested = true;
     actions.refreshLifecycle(false).catch(() => {});
+  }
+  if (!store.doctor && !doctorRequested && typeof actions.refreshDoctor === "function") {
+    doctorRequested = true;
+    actions.refreshDoctor().catch(() => {});
   }
 
   const engines = resolveHudEngines({
@@ -818,10 +823,15 @@ export function renderSettingsView(body, actEl, ctx) {
   resetPetPos.addEventListener("click", () => actions.updateSettings({ pet: { x: -1, y: -1 } }, true));
   g3.append(makeRow(
     "启用独立互动桌宠",
-    "与顶部 HUD 双窗并存，可在桌宠气泡直接审批、回复问答与展开圆形 Engine 环",
+    "与顶部 HUD 双窗并存；支持快捷键 T（管家卡）、D（桌面待办清单）、S（打盹/唤醒）、Space（摸头）",
     makeToggle(petCfg.enabled !== false, (v) => actions.updateSettings({ pet: { enabled: v } }, true)),
     resetPetPos,
     petPreviewWin,
+  ));
+  g3.append(makeRow(
+    "打盹勿扰模式（桌面快捷键 S）",
+    "开启后小鹊安静蜷缩并暂停主动碎碎念；单击本体、按 S 或收到新审批时自动唤醒",
+    makeToggle(!!petCfg.sleep, (v) => actions.updateSettings({ pet: { sleep: v } }, true)),
   ));
 
   // 4 套皮肤实景动态卡片 + 情绪预览切换
@@ -1498,6 +1508,64 @@ export function renderSettingsView(body, actEl, ctx) {
     importInput,
     resetAllBtn,
   ));
+
+  // 8 维深度自检与一键自愈中心
+  const doc = store.doctor;
+  const docCard = el("div", "lc-update-card");
+  const docTop = el("div", "lc-update-top");
+  const docTitleWrap = el("div", "s-ctrl");
+  docTitleWrap.append(
+    el("b", "", "8 维系统健康体检与一键自愈"),
+    doc
+      ? el("span", `mh-pill ${doc.summary?.bad > 0 ? "bad" : doc.summary?.warn > 0 ? "warn" : "ok"}`, `健康度 ${doc.score ?? 100}% · ${doc.summary?.ok ?? 0}/${doc.summary?.total ?? 8} 项正常`)
+      : el("span", "mh-pill", "待体检"),
+  );
+  const docActs = el("div", "s-ctrl");
+  const scanDocBtn = el("button", "mh-btn ghost xs");
+  scanDocBtn.type = "button";
+  scanDocBtn.append(uiIcon("refresh", 12), el("span", "", "重新体检"));
+  scanDocBtn.addEventListener("click", async () => {
+    scanDocBtn.disabled = true;
+    await actions.refreshDoctor?.();
+    scanDocBtn.disabled = false;
+    actions.toast?.({ title: "8 维健康体检已完成", kind: "ok" });
+  });
+  const healBtn = el("button", doc?.summary?.healable > 0 ? "mh-btn primary xs" : "mh-btn xs");
+  healBtn.type = "button";
+  healBtn.append(uiIcon("shield", 12), el("span", "", doc?.summary?.healable > 0 ? `一键自愈（${doc.summary.healable} 项可修）` : "一键自愈清理"));
+  healBtn.addEventListener("click", async () => {
+    healBtn.disabled = true;
+    healBtn.lastChild.textContent = "自愈修复中…";
+    const res = await actions.runHeal?.();
+    healBtn.disabled = false;
+    healBtn.lastChild.textContent = "一键自愈清理";
+    if (res) {
+      actions.toast?.({
+        title: res.healedCount > 0 ? `已完成 ${res.healedCount} 项自愈修复` : "系统状态良好，无需额外修复",
+        detail: `当前健康度 ${res.after?.score ?? 100}%`,
+        kind: "ok",
+      });
+    }
+  });
+  docActs.append(scanDocBtn, healBtn);
+  docTop.append(docTitleWrap, docActs);
+  docCard.append(docTop);
+
+  if (Array.isArray(doc?.checks) && doc.checks.length) {
+    const docList = el("div", "lc-src-list");
+    for (const chk of doc.checks) {
+      const row = el("div", "lc-src-row");
+      const badgeCls = chk.status === "ok" ? "ok" : chk.status === "bad" ? "bad" : "warn";
+      const badgeText = chk.status === "ok" ? "正常" : chk.status === "bad" ? "异常" : "关注";
+      row.append(
+        el("span", "", `${chk.label}：${chk.detail}`),
+        el("span", `mh-pill ${badgeCls}`, badgeText),
+      );
+      docList.append(row);
+    }
+    docCard.append(docList);
+  }
+  g8.append(docCard);
 
   const dangerZone = el("div", "lc-danger-zone");
   const dzText = el("div", "s-label");

@@ -1,5 +1,39 @@
 # 变更记录 · 鹊楼 (magpie-hud)
 
+## 0.3.5 — 2026-12-14
+
+围绕「热路径提速、HUD 交互与视觉闭环、小鹊桌宠 v3.0 物理手感与待办伴侣、8 维系统健康体检与一键自愈」进行全链路升级。
+
+### 性能优化（热路径提速）
+
+- **增量尾读请求账簿（`lib/usage/ledger.mjs`）**：引入 `(path, size, mtimeMs, pricingSig)` 内存索引缓存；`usage.jsonl` 未变化时跳过磁盘读取直接倒序切片返回（`ledgerRows("24h")` 稳态 **0.411 ms**）；文件追加增长时仅通过 `openSync` / `readSync` 读取新增尾部字节并解析追加，避免每次全量重读。
+- **修复扫描绕过缓存与配置/日志 `stat` 缓存（`lib/usage/tokens.mjs`、`lib/settings.mjs`、`lib/theme.mjs`、`lib/journal.mjs`）**：修复 `scanning === true` 时绕过 15 秒结果缓存的问题，分离账簿与转录扫描缓存生命周期；`tokenUsage("24h", "all")` 稳态从 **87.680 ms** 降至 **0.018 ms**，`tokenUsage("30d", "all")` 首次从 **616.210 ms** 降至 **8.601 ms**（稳态 **0.036 ms**）；为 `readSettings`、`hostTheme`、`Journal` 建立 `(size, mtimeMs)` 内存缓存，写入时同步刷新内存副本。
+- **快照预序列化、`ETag / 304` 与心跳限频（`lib/pageservice.mjs`、`webapp/shared/api.mjs`）**：
+  - `GET /api/hud-snapshot` 维护 2 秒预序列化 Buffer 与业务状态指纹 `ETag`，HUD 与桌宠携带 `If-None-Match` 命中直接返回 `304 Not Modified`（实测 **4.745 ms**、**0.0 KB** 响应体）；
+  - `WEBAPP` 静态资源升级为 `(size, mtimeMs)` 内存 Buffer + `ETag` 缓存（`GET /hud.css` 304 命中 **3.099 ms**）；
+  - `beat(root)` 限频至每 3 秒最多落盘一次；新增 `todos` 与 `snapshot` SSE 广播事件。
+
+### 桌面 HUD 视觉与交互闭环
+
+- **五态流体光晕边框（`webapp/hud.css`、`webapp/hud/hud.mjs`）**：新增 `data-aura="idle|working|waiting|alert|offline"` 状态映射——空闲态关闭循环动画降低 GPU 占用，运行态呈现翡翠流光边框，待审批或 429 限流触发双脉冲琥珀警示光环。
+- **低闪烁渲染与输入态保护（`webapp/hud/hud.mjs`）**：比对渲染指纹（状态未变跳过 DOM 重建），保留 `.hud-drawer` 滚动位置，并在用户于输入框打字期间延后后台 DOM 重建，避免丢字或焦点丢失。
+- **抽屉内联指令与缓存态提示横幅（`webapp/hud/mode-bar.mjs`）**：聚焦支持投递的 Agent（DSH / Claude / Codex / OpenCode / MiMo / Gemini / Qwen）时直接在桌面抽屉内展示快捷指令输入框（回车投递）；本地服务短暂失联时顶部显式提示当前为缓存快照并提供「立即重连」按钮。
+
+### 互动桌宠「小鹊」v3.0（物理手感、睡觉模式与桌面待办）
+
+- **第 5 套旗舰皮肤与阻尼眼动追踪（`webapp/pet/skins.mjs`、`webapp/pet/pet.mjs`）**：新增「**星轨灵鹊（mecha）**」皮肤（鎏金星盘光环 + 翡翠晶核）；为全部皮肤加入 `<g class="pet-pupils">` 阻尼眼神追踪（`d / (d + 120)` 衰减，指针静止 1.5 秒自动停止 `rAF` 降低空闲 CPU 占用）。
+- **Q 弹物理挤压与打盹勿扰模式（`webapp/pet/pet.mjs`、`webapp/pet.css`、`webapp/app/view-settings.mjs`）**：移植 `squashScale` 挤压回弹曲线到点击、摸头、唤醒与任务完成反馈；新增持久化打盹勿扰模式（快捷键 `S` / 浮坞 / 右键 / 单击唤醒 / 设置页开关）与 6 档工作状态联动播报。
+- **桌面常驻待办清单（`lib/todos.mjs`、`/api/todos`、`webapp/pet/pet.mjs`）**：新增 `~/.magpie-agents/todos.json` 原子存储与 `/api/todos` 路由，桌宠快捷卡内置「管家 / 待办」双标签页（快捷键 `D`），支持高优先级 `!` 标记、回车新增、一键勾销与清理已完成项。
+
+### 8 维系统健康体检与一键自愈中心 + Rust 原生壳升级
+
+- **8 维体检与一键自愈（`lib/lifecycle.mjs`、`/api/doctor`、`/api/doctor/heal`、`install.ps1`、`install.sh`）**：落地 `runDoctor()`（实测 **8.425 ms**）与 `healSystem()`，覆盖配置文件完整性、桌面引擎 `.failed` 标记清理与重启、三路 Agent 钩子漂移同步、通道碎片与超期审批卡清理、损坏 JSON 缓存重建、旧版本二进制目录回收、宿主文件对齐与待办存储校验；同步接入设置页第 8 节可视化卡片及 `install.ps1` / `install.sh` 的 `doctor` / `heal` 子命令。
+- **Rust 原生壳升级（`desktop-rust/src/{http.rs,settings.rs,tray.rs,open_url.rs,main.rs}`）**：后台 2 秒设置轮询支持响应体未变化跳过 JSON 反序列化；`PetDragWatch` 升级为 `16ms` 瞬时松手检测 + 后台线程写回坐标；系统托盘新增「桌宠小鹊 打盹 / 唤醒」与「系统体检与一键自愈」入口。
+
+### 回归测试与验收
+
+- 新增 `test/v5-upgrade.test.mjs`（覆盖增量账簿尾读、待办 CRUD、`ETag / 304` 快照与静态资源缓存、8 维体检自愈及 `mecha` 皮肤/睡眠设置清洗）；`magpie-hud` **268/268**、`desktop-rust` `cargo test` **27/27**、Release 编译与 `--selftest-chrome` / `--selftest-clickthrough` 通过，`npm run check`（80 条真实会话 0 违例，包体 435 KB < 1 MB）通过。
+
 ## 0.3.4 — 2026-12-06
 
 修掉「点『下载并启用桌面 HUD』只弹一句 `Failed to fetch`」的现场故障。

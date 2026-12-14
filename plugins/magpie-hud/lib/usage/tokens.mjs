@@ -24,7 +24,7 @@ import { readdir as readdirAsync, stat as statAsync } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import { homedir } from "node:os";
 import { agentsRoot, atomicWriteJson } from "../delivery/claude.mjs";
-import { ledgerRows } from "./ledger.mjs";
+import { ledgerRows, resetLedgerCache } from "./ledger.mjs";
 import { costOf as snapshotCost, cacheSavedOf } from "./pricing.mjs";
 import { hasZstd, zstdDecompress } from "../zstd.mjs";
 
@@ -538,7 +538,8 @@ export function tokenUsage(period = "24h", options = {}) {
   const cacheKey = `${period}:${scope}`;
   if (!isTestIsolated()) {
     const memo = results.get(cacheKey);
-    if (memo && Date.now() - memo.at < RESULT_TTL_MS && !memo.value?.scanning) {
+    const ttl = memo?.value?.scanning ? 3_000 : RESULT_TTL_MS;
+    if (memo && Date.now() - memo.at < ttl) {
       return memo.value;
     }
   }
@@ -832,4 +833,5 @@ export function resetTokenCache() {
   candCache = { at: 0, fromMs: 0, files: [] };
   results.clear();
   inflight.clear();
+  resetLedgerCache();
 }

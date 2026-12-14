@@ -32,6 +32,7 @@ pub struct Settings {
     pub hud_agents: Vec<String>,
     /// 互动桌宠「小鹊」独立窗口配置
     pub pet_enabled: bool,
+    pub pet_sleep: bool,
     pub pet_x: i32,
     pub pet_y: i32,
 }
@@ -59,6 +60,7 @@ impl Default for Settings {
             y: 0,
             hud_agents: Vec::new(),
             pet_enabled: true,
+            pet_sleep: false,
             pet_x: -1,
             pet_y: -1,
         }
@@ -113,6 +115,7 @@ pub fn parse_settings(body: &str) -> Option<Settings> {
     }
     if let Some(pet) = v.get("pet").and_then(|x| x.as_object()) {
         s.pet_enabled = pet.get("enabled").and_then(|x| x.as_bool()).unwrap_or(true);
+        s.pet_sleep = pet.get("sleep").and_then(|x| x.as_bool()).unwrap_or(false);
         if let Some(px) = pet.get("x").and_then(|x| x.as_i64()) {
             s.pet_x = px as i32;
         }
@@ -121,6 +124,23 @@ pub fn parse_settings(body: &str) -> Option<Settings> {
         }
     }
     Some(s)
+}
+
+pub enum PollSettings {
+    Changed(Settings),
+    Unchanged,
+    Failed,
+}
+
+pub fn try_fetch_if_changed(port: u16, prev_raw: &mut Option<String>) -> PollSettings {
+    match http::get_if_changed(port, "/api/settings", prev_raw) {
+        http::FetchOutcome::Unchanged => PollSettings::Unchanged,
+        http::FetchOutcome::Failed => PollSettings::Failed,
+        http::FetchOutcome::Changed(body) => match parse_settings(&body) {
+            Some(s) => PollSettings::Changed(s),
+            None => PollSettings::Failed,
+        },
+    }
 }
 
 pub fn try_fetch(port: u16) -> Option<Settings> {
@@ -158,6 +178,11 @@ pub fn save_pet_placement(port: u16, x: f64, y: f64) -> bool {
 
 pub fn save_pet_enabled(port: u16, enabled: bool) -> bool {
     let body = serde_json::json!({ "pet": { "enabled": enabled } }).to_string();
+    crate::http::post(port, "/api/settings", &body)
+}
+
+pub fn save_pet_sleep(port: u16, sleep: bool) -> bool {
+    let body = serde_json::json!({ "pet": { "sleep": sleep } }).to_string();
     crate::http::post(port, "/api/settings", &body)
 }
 
