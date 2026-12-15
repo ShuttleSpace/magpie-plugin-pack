@@ -21,9 +21,16 @@ export function renderDockMode(root, ctx) {
       onDrag();
     });
     const title = el("div", "dock-exp-title");
-    const brand = el("div", "bar-brand");
-    brand.append(uiIcon("sparkles", 12));
-    title.append(brand, el("span", "", "鹊楼 HUD"));
+    const grip = el("div", "bar-grip");
+    grip.setAttribute("aria-hidden", "true");
+    grip.append(el("i"), el("i"), el("i"));
+    const workingCount = (engines?.all ?? []).filter((e) => e.status === "working").length;
+    const summaryText = workingCount > 0
+      ? `${workingCount} 个工作中`
+      : tokens?.totals?.total > 0
+        ? `24h ${shortNum(tokens.totals.total)}`
+        : "实时工作台";
+    title.append(grip, el("span", "", summaryText));
     head.append(title);
 
     const acts = el("div", "hd-foot-acts");
@@ -58,10 +65,11 @@ export function renderDockMode(root, ctx) {
     onToggleExpand();
   });
 
-  const brand = el("div", "bar-brand");
-  brand.append(uiIcon("sparkles", 13));
-  attachTooltip(brand, "鹊楼侧边停靠 · 按住拖动，双击展开");
-  strip.append(brand);
+  const grip = el("div", "dock-grip");
+  grip.setAttribute("aria-hidden", "true");
+  grip.append(el("i"), el("i"), el("i"));
+  attachTooltip(grip, "按住拖动侧边停靠，双击展开");
+  strip.append(grip);
 
   const asksCount = (channel?.asks ?? []).filter((a) => !a.answered).length;
   if (asksCount > 0) {

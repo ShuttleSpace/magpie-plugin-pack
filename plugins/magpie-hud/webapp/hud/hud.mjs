@@ -359,6 +359,23 @@ function render(forceDom = false) {
     bridge,
     onRefresh: () => render(true),
     onForcePoll: () => pollAll(true),
+    onForceRefreshQuotas: async () => {
+      const q = await api.quotas(true).catch(() => null);
+      if (q) store.quotas = q;
+      await pollAll(true);
+    },
+    onForceRefreshState: async () => {
+      const st = await api.state(true).catch(() => null);
+      if (st) store.state = st;
+      await pollAll(true);
+    },
+    onTogglePetFlight: async (next) => {
+      const saved = await api.saveSettings({ pet: { freeFlight: Boolean(next) } });
+      if (saved && !saved.error) {
+        store.settings = { ...store.settings, ...saved };
+        render(true);
+      }
+    },
     onToggleExpand: (force) => {
       expanded = typeof force === "boolean" ? force : !expanded;
       if (!expanded) selectedEngine = null;

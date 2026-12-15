@@ -33,6 +33,8 @@ pub struct Settings {
     /// 互动桌宠「小鹊」独立窗口配置
     pub pet_enabled: bool,
     pub pet_sleep: bool,
+    pub pet_free_flight: bool,
+    pub pet_click_through: bool,
     pub pet_x: i32,
     pub pet_y: i32,
 }
@@ -61,6 +63,8 @@ impl Default for Settings {
             hud_agents: Vec::new(),
             pet_enabled: true,
             pet_sleep: false,
+            pet_free_flight: true,
+            pet_click_through: false,
             pet_x: -1,
             pet_y: -1,
         }
@@ -116,6 +120,8 @@ pub fn parse_settings(body: &str) -> Option<Settings> {
     if let Some(pet) = v.get("pet").and_then(|x| x.as_object()) {
         s.pet_enabled = pet.get("enabled").and_then(|x| x.as_bool()).unwrap_or(true);
         s.pet_sleep = pet.get("sleep").and_then(|x| x.as_bool()).unwrap_or(false);
+        s.pet_free_flight = pet.get("freeFlight").and_then(|x| x.as_bool()).unwrap_or(true);
+        s.pet_click_through = pet.get("clickThrough").and_then(|x| x.as_bool()).unwrap_or(false);
         if let Some(px) = pet.get("x").and_then(|x| x.as_i64()) {
             s.pet_x = px as i32;
         }

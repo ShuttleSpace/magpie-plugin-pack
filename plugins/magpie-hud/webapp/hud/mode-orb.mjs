@@ -135,15 +135,15 @@ export function renderOrbMode(root, ctx) {
     );
   } else {
     centerCol.append(
-      el("span", "orb-cap", "鹊楼"),
-      el("span", "orb-num", String(ringEngines.length)),
-      el("span", "orb-sub", subStat),
+      el("span", "orb-cap", tokens?.totals?.total > 0 ? "24h" : "待命"),
+      el("span", "orb-num", tokens?.totals?.total > 0 ? shortNum(tokens.totals.total) : String(ringEngines.length)),
+      el("span", "orb-sub", tokens?.cost?.usd > 0 ? fmtMoney(tokens.cost.usd, settings) : `${sessions.length} 会话`),
     );
   }
   disc.append(centerCol);
 
   attachTooltip(disc, [
-    `鹊楼星环 · ${ringEngines.length} 个 Engine`,
+    `${ringEngines.length} 个活跃 Agent`,
     tokens?.totals?.total > 0 ? `24h Token: ${shortNum(tokens.totals.total)} · ${fmtMoney(tokens?.cost?.usd, settings)}` : null,
     "单击展开 · 按住拖动 · 双击打开指挥台",
     topQ ? `${topQ.name || topQ.provider}: ${m.display}${topQ.resetsAt ? " · " + until(topQ.resetsAt) : ""}` : null,

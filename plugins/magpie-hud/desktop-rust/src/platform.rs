@@ -214,6 +214,27 @@ mod win_chrome {
         }
     }
 
+    pub fn set_pos_fast(window: &Window, x: f64, y: f64) {
+        let hwnd = window.hwnd();
+        if hwnd == 0 {
+            return;
+        }
+        let scale = window.scale_factor();
+        let px = (x * scale).round() as i32;
+        let py = (y * scale).round() as i32;
+        unsafe {
+            SetWindowPos(
+                hwnd,
+                0,
+                px,
+                py,
+                0,
+                0,
+                SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
+            );
+        }
+    }
+
     pub fn inspect(window: &Window) -> (u32, u32, i32, i32, i32, i32) {
         let hwnd = window.hwnd();
         if hwnd == 0 {
@@ -292,6 +313,63 @@ pub fn set_window_bounds(window: &Window, x: f64, y: f64, w: f64, h: f64) {
     use tao::dpi::{LogicalPosition, LogicalSize};
     window.set_inner_size(LogicalSize::new(w, h));
     window.set_outer_position(LogicalPosition::new(x, y));
+}
+
+/// 60fps 平滑原子位移（不改尺寸、不抢焦点，供小鹊桌宠自由飞行使用）。
+#[cfg(windows)]
+pub fn set_window_pos_fast(window: &Window, x: f64, y: f64) {
+    win_chrome::set_pos_fast(window, x, y);
+}
+
+#[cfg(not(windows))]
+pub fn set_window_pos_fast(window: &Window, x: f64, y: f64) {
+    use tao::dpi::LogicalPosition;
+    window.set_outer_position(LogicalPosition::new(x, y));
+}
+
+/// 读取全局鼠标指针位置（物理像素），供小鹊「唤来光标旁」与眼动/跟随互动。
+#[cfg(windows)]
+pub fn cursor_pos() -> Option<(i32, i32)> {
+    #[repr(C)]
+    struct POINT {
+        x: i32,
+        y: i32,
+    }
+    #[link(name = "user32")]
+    extern "system" {
+        fn GetCursorPos(pt: *mut POINT) -> i32;
+    }
+    let mut pt = POINT { x: 0, y: 0 };
+    if unsafe { GetCursorPos(&mut pt) } != 0 {
+        Some((pt.x, pt.y))
+    } else {
+        None
+    }
+}
+
+#[cfg(not(windows))]
+pub fn cursor_pos() -> Option<(i32, i32)> {
+    None
+}
+
+/// 检测是否同时按住 Alt+Shift：用于在鼠标穿透模式下临时暂停穿透，方便用户点选/拖动小鹊。
+#[cfg(windows)]
+pub fn alt_shift_down() -> bool {
+    #[link(name = "user32")]
+    extern "system" {
+        fn GetAsyncKeyState(vkey: i32) -> i16;
+    }
+    const VK_SHIFT: i32 = 0x10;
+    const VK_MENU: i32 = 0x12;
+    unsafe {
+        (((GetAsyncKeyState(VK_MENU) as u16) & 0x8000) != 0)
+            && (((GetAsyncKeyState(VK_SHIFT) as u16) & 0x8000) != 0)
+    }
+}
+
+#[cfg(not(windows))]
+pub fn alt_shift_down() -> bool {
+    false
 }
 
 /// 返回 (style, ex_style, win_w, win_h, client_w, client_h)，供 --selftest-chrome 验证无边框。

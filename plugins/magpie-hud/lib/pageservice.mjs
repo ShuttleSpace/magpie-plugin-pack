@@ -58,6 +58,7 @@ import {
 } from "./lifecycle.mjs";
 import { addTodo, clearDoneTodos, deleteTodo, listTodos, toggleTodo } from "./todos.mjs";
 import { launchOrFocusAgent, sendNativeNotification } from "./launcher.mjs";
+import { getNetworkSnapshot, probeNetworkEnvironment, resetNetworkState } from "./network.mjs";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
@@ -339,12 +340,15 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
 
   let lifecycleInitTimer = null;
   let lifecycleLoopTimer = null;
+  let warmupTimer = null;
   let lastNotifiedUpdateVer = "";
   const stopLifecycleTimers = () => {
     clearTimeout(lifecycleInitTimer);
     clearInterval(lifecycleLoopTimer);
+    clearTimeout(warmupTimer);
     lifecycleInitTimer = null;
     lifecycleLoopTimer = null;
+    warmupTimer = null;
   };
   const runLifecycleSweep = async () => {
     try {
@@ -435,6 +439,7 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
       "/api/desktop",
       "/api/todos",
       "/api/doctor/heal",
+      "/api/network/probe",
       "/api/lifecycle/update",
       "/api/lifecycle/host-autoupdate",
       "/api/lifecycle/uninstall",
@@ -881,6 +886,7 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
           const settingsPayload = { ...readSettings(), hostTheme: hostTheme() };
           const intelResets = getCachedResetRadar(settingsPayload);
           const todosPayload = listTodos();
+          const networkPayload = getNetworkSnapshot({ settings: settingsPayload });
 
           const payloadObj = {
             at: now,
@@ -893,6 +899,7 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
             agents: { at: now, agents: agentsList },
             intelResets,
             todos: todosPayload,
+            network: networkPayload,
           };
           const buf = Buffer.from(JSON.stringify(payloadObj), "utf8");
           // ETag 忽略易变时间戳字段，仅对真实业务状态做指纹
@@ -957,6 +964,10 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
           return;
         }
         try {
+          if (query.get("refresh") === "1") {
+            sessionsCache = null;
+            await refreshSessions().catch(() => null);
+          }
           const snap = await stateNow();
           const found = snap.value ?? {};
           const log = engine.journal();
@@ -987,6 +998,14 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
           return;
         }
         try {
+          if (query.get("refresh") === "1") {
+            quotaCache = null;
+            engine.resetProviderQuotaCache?.();
+            await Promise.race([
+              refreshQuotas().catch(() => null),
+              new Promise((r) => setTimeout(r, 2500)),
+            ]);
+          }
           const snap = await quotasNow();
           send(200, "application/json; charset=utf-8", JSON.stringify({ at: snap.at || Date.now(), ...(snap.value ?? {}) }));
         } catch (error) {
@@ -1326,7 +1345,24 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
       })();
       return;
     }
-    // 8 维深度自检与一键自愈中心
+    // 网络环境自感知与连通矩阵（支持 ?probe=1 实时重测、?reset=1 重置熔断）
+    if (path === "/api/network" || path === "/api/network/probe") {
+      (async () => {
+        try {
+          const settingsPayload = readSettings();
+          if (query.get("reset") === "1") resetNetworkState();
+          const shouldProbe = path === "/api/network/probe" || query.get("probe") === "1";
+          const out = shouldProbe
+            ? await probeNetworkEnvironment({ force: true, settings: settingsPayload })
+            : getNetworkSnapshot({ settings: settingsPayload });
+          send(200, "application/json; charset=utf-8", JSON.stringify({ ok: true, at: Date.now(), ...out }));
+        } catch (error) {
+          send(500, "application/json; charset=utf-8", JSON.stringify({ error: String(error?.message ?? error) }));
+        }
+      })();
+      return;
+    }
+    // 9 维深度自检与一键自愈中心
     if (path === "/api/doctor") {
       try {
         const doc = runDoctor();
@@ -1469,12 +1505,15 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
       server.listen(port, "127.0.0.1", () => {
         server.off("error", onError);
         resolve(server.address().port);
-        if (engine) {
-          const t = setTimeout(() => {
+        if (engine && !process.env.MAGPIE_AGENTS_HOME) {
+          warmupTimer = setTimeout(() => {
+            warmupTimer = null;
+            if (!server.listening) return;
             refreshSessions().catch(() => {});
             refreshQuotas().catch(() => {});
             engine.refreshAgents?.(false)?.catch?.(() => {});
             try { engine.tokenUsage?.("24h", { scope: "all" }); } catch { /* ignore */ }
+            probeNetworkEnvironment({ force: false, settings: readSettings() }).catch(() => {});
             // 启动时若开启 autoConnectChannels（默认开启）且非隔离测试环境，自动静默接入本机已装可挂钩 Agent
             try {
               if (!process.env.MAGPIE_AGENTS_HOME && !process.env.MAGPIE_HUD_CHANNEL && readSettings().autoConnectChannels !== false) {
@@ -1482,7 +1521,7 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
               }
             } catch { /* never block service */ }
           }, 0);
-          t.unref?.(); // 预热：延后到事件循环下一拍，绝不阻塞插件装载
+          warmupTimer.unref?.(); // 预热：延后到事件循环下一拍，绝不阻塞插件装载
         }
         if (!process.env.MAGPIE_AGENTS_HOME && process.env.MAGPIE_HUD_OFFLINE !== "1" && process.env.MAGPIE_HUD_INTEL_OFFLINE !== "1") {
           lifecycleInitTimer = setTimeout(() => { runLifecycleSweep(); }, 15_000);

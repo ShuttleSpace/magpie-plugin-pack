@@ -12,7 +12,7 @@ import { extname, join } from "node:path";
 import { homedir } from "node:os";
 import { providerQuotas } from "./provider-quotas.mjs";
 
-const DEADLINE_MS = 25_000;
+const DEADLINE_MS = 12_000;
 
 function homeDir() {
   return process.env.MAGPIE_AGENTS_HOME || homedir();
@@ -169,6 +169,7 @@ function runAppServer() {
       resolve({ error });
     };
     const timer = setTimeout(() => fail("Codex quota query timed out"), DEADLINE_MS);
+    timer.unref?.();
     const send = (value) => child.stdin.write(JSON.stringify(value) + "\n");
     child.on("error", (error) => fail("Codex engine (codex command) not found: " + error.message));
     child.on("exit", () => fail("Codex exited before reporting limits; check local sign-in"));

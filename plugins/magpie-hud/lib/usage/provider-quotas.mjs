@@ -17,8 +17,20 @@ import { homedir } from "node:os";
 
 const CACHE_MS = 30_000;
 const EXTRAS_CACHE_MS = 15_000;
+const FRESH_MS = 10 * 60_000;
+const STALE_MS = 30 * 60_000;
 let cache = null; // {at, key, value}
 let extrasCache = null; // {at, key, value}
+
+export function quotaFreshness(readAtMs, now = Date.now()) {
+  if (!Number.isFinite(readAtMs) || readAtMs <= 0) {
+    return { ageMs: null, freshness: "unknown", stale: false };
+  }
+  const ageMs = Math.max(0, now - readAtMs);
+  if (ageMs <= FRESH_MS) return { ageMs, freshness: "fresh", stale: false };
+  if (ageMs <= STALE_MS) return { ageMs, freshness: "aging", stale: false };
+  return { ageMs, freshness: "stale", stale: true };
+}
 
 function homeDir() {
   return process.env.MAGPIE_AGENTS_HOME || homedir();
@@ -215,13 +227,18 @@ export function providerQuotas() {
   let accounts = 0;
   let windows = 0;
   let at = 0;
+  let staleCount = 0;
+  const nowMs = Date.now();
   for (const [id, entry] of Object.entries(raw)) {
     const q = entry?.quota;
     if (!q) continue;
     accounts++;
     const readAt = typeof q.readAt === "string" ? q.readAt : typeof entry?.at === "string" ? entry.at : null;
     const ts = readAt ? Date.parse(readAt) : NaN;
-    if (Number.isFinite(ts) && ts > at) at = ts;
+    const readAtMs = Number.isFinite(ts) ? ts : null;
+    if (readAtMs && readAtMs > at) at = readAtMs;
+    const fInfo = quotaFreshness(readAtMs, nowMs);
+    if (fInfo.stale) staleCount++;
     // 结构不符（windows 不是数组）不能安静地变成「没有额度」：记进 drift，
     // 让仲裁层与面板能说「这个源读不出来」，而不是「你没有额度」（v7 §4.2 规则 4）。
     const drift = q.windows != null && !Array.isArray(q.windows) ? "windows-not-array" : null;
@@ -243,6 +260,11 @@ export function providerQuotas() {
       plan: q.plan ?? null,
       user: q.user ?? null,
       readAt,
+      readAtMs,
+      ageMs: fInfo.ageMs,
+      freshness: fInfo.freshness,
+      stale: fInfo.stale,
+      dataSource: "magpie-quotas",
       drift,
       windows: ws,
       info,
@@ -252,11 +274,15 @@ export function providerQuotas() {
   // 同 provider 多账号排在一起，缺数据的排后
   providers.sort((a, b) => (a.provider === b.provider ? String(a.user).localeCompare(String(b.user)) : a.provider.localeCompare(b.provider)));
 
+  const overallFresh = quotaFreshness(at || null, nowMs);
   const value = {
     providers,
-    totals: { providers: new Set(providers.map((p) => p.provider)).size, accounts, windows },
+    totals: { providers: new Set(providers.map((p) => p.provider)).size, accounts, windows, stale: staleCount },
     path,
     at: at || null,
+    syncedAt: nowMs,
+    freshness: overallFresh.freshness,
+    staleCount,
     limitNotices: extras.limitNotices,
     creditsDaily: extras.creditsDaily,
     balanceHistory: extras.balanceHistory,

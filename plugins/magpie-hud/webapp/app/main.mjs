@@ -113,6 +113,7 @@ const store = {
   intel: null,
   lifecycle: null,
   doctor: null,
+  network: null,
   loading: true,
   error: null,
 };
@@ -389,6 +390,7 @@ const actions = {
         : cur.intel,
       sound: patch.sound ? { ...(cur.sound ?? {}), ...patch.sound } : cur.sound,
       pet: patch.pet ? { ...(cur.pet ?? {}), ...patch.pet } : cur.pet,
+      network: patch.network ? { ...(cur.network ?? {}), ...patch.network } : cur.network,
       updates: patch.updates ? { ...(cur.updates ?? {}), ...patch.updates } : cur.updates,
     };
     store.settings = merged;
@@ -456,9 +458,35 @@ const actions = {
     const res = await api.doctor();
     if (res) {
       store.doctor = res;
+      if (res.network) store.network = res.network;
       if (store.view === "settings") renderActiveView();
     }
     return res;
+  },
+  async refreshNetwork(probe = true, reset = false) {
+    const res = await api.network(probe, reset);
+    if (res) {
+      store.network = res;
+      if (store.view === "settings" || store.view === "overview") renderActiveView();
+    }
+    return res;
+  },
+  async forceRefreshQuotas() {
+    const q = await api.quotas(true).catch(() => null);
+    if (q) {
+      store.quotas = q;
+      renderActiveView();
+    }
+    return q;
+  },
+  async forceRefreshState() {
+    const st = await api.state(true).catch(() => null);
+    if (st) {
+      store.state = st;
+      renderSidebar();
+      renderActiveView();
+    }
+    return st;
   },
   async runHeal() {
     const res = await api.heal();
@@ -486,7 +514,7 @@ async function refreshAll() {
   refreshInflight = (async () => {
     try {
       const scope = store.settings?.usageScope || "all";
-      const [state, quotas, history, quotaHistory, tokens, agents, channel, settings, displays, desktop, recommendations] =
+      const [state, quotas, history, quotaHistory, tokens, agents, channel, settings, displays, desktop, recommendations, network] =
         await Promise.all([
           api.state(),
           api.quotas(),
@@ -499,6 +527,7 @@ async function refreshAll() {
           api.display(),
           api.desktop(),
           api.recommendations(),
+          api.network(false),
         ]);
 
       // 先全部写入 store 再统一渲染，彻底消除「首屏 15 张卡，30 秒后消失 13 张」的竞态
@@ -513,6 +542,7 @@ async function refreshAll() {
       store.displays = displays;
       store.desktop = desktop;
       store.recommendations = recommendations;
+      if (network) store.network = network;
       store.loading = false;
       store.error = null;
       retryCount = 0;

@@ -138,16 +138,20 @@ function fillStep() {
 
 // 小转录同步解析：几十 KB 的文件当场解析只要几毫秒，不值得推迟一轮；
 // 再大就要排队——79 份 256KB 的转录加起来是几秒钟。
-const SYNC_MAX_BYTES = 32 * 1024;
+const SYNC_MAX_BYTES = 256 * 1024;
+const LIGHT_HEAD_BYTES = 24 * 1024;
+const SYNC_SCAN_BUDGET_MS = 18;
+let scanSyncBudgetDeadline = 0;
 
-// stat + 缓存：命中就返回解析结果；小文件当场解析；大文件返回 null 并排进后台
+// stat + 缓存：命中就返回解析结果；小文件（<=256KB，在时间预算内）或 2 分钟内活跃会话当场解析；其余进后台队列
 function metaOf(file, st, compute) {
   const hit = cacheGet(file, st);
   if (hit) return hit;
-  // 活跃会话（2 分钟内写过）不等后台队列：它就是用户盯着的那行，且文件一直在长，
-  // 排队永远追不上。整份解压 6MB 也就一两秒，值得当场做。
-  const active = st && Date.now() - st.mtimeMs < 120_000;
-  if (st && (st.size <= SYNC_MAX_BYTES || active)) {
+  const now = Date.now();
+  const active = st && now - st.mtimeMs < 120_000;
+  const withinBudget = !scanSyncBudgetDeadline || now < scanSyncBudgetDeadline;
+  const isCompressed = /\.zst|\.zstd$/.test(file);
+  if (st && (active || (!isCompressed && st.size <= SYNC_MAX_BYTES && withinBudget) || (isCompressed && st.size <= 48 * 1024 && withinBudget))) {
     let data = null;
     try { data = compute(file); } catch { /* 坏文件：退回后台重试，不影响本次扫描 */ }
     if (data) {
@@ -742,6 +746,7 @@ function dedupeSessions(all) {
 
 export async function listSessions() {
   const now = Date.now();
+  scanSyncBudgetDeadline = now + SYNC_SCAN_BUDGET_MS;
   const extra = await extraAgentSessions({
     now,
     home: homeDir(),
@@ -826,6 +831,7 @@ export async function listSessions() {
   picked.sort((a, b) => b.mtimeMs - a.mtimeMs);
   const sessions = picked.map((x) => ({ ...x.session, mtimeMs: x.mtimeMs }));
 
+  scanSyncBudgetDeadline = 0;
   return {
     sessions,
     byClient,

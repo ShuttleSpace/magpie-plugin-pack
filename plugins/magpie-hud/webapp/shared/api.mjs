@@ -45,8 +45,15 @@ export async function postJSON(path, body = {}) {
 }
 
 export const api = {
-  state: () => getJSON("/api/state"),
-  quotas: () => getJSON("/api/quotas"),
+  state: (refresh = false) => getJSON("/api/state" + (refresh ? "?refresh=1" : "")),
+  quotas: (refresh = false) => getJSON("/api/quotas" + (refresh ? "?refresh=1" : "")),
+  network: (probe = false, reset = false) => {
+    const qs = [];
+    if (probe) qs.push("probe=1");
+    if (reset) qs.push("reset=1");
+    return getJSON("/api/network" + (qs.length ? "?" + qs.join("&") : "")).catch(() => null);
+  },
+  probeNetwork: () => postJSON("/api/network/probe", {}),
   history: () => getJSON("/api/history").catch(() => null),
   quotaHistory: (hours = 168) => getJSON("/api/quota-history?hours=" + hours).catch(() => null),
   tokens: (period = "24h", scope = "all") =>

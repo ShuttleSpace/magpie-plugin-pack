@@ -2,8 +2,9 @@
 // 升级亮点：
 //   - 收起态直接呈现用户可控的多 Engine 圆形徽标列（带实时工作流光、待办脉冲与一键切入）
 //   - 展开抽屉支持单 Engine 聚焦栏、实时权限审批/问答快回、一键前置/启动目标 Agent 应用或恢复 CLI 会话
+import { api } from "../shared/api.mjs";
 import { agentAvatar, askCard, attachTooltip, el, equalizer, linearMeter } from "../shared/components.mjs";
-import { ago, buildResetCarouselItems, fmtMoney, fmtPct, phaseText, quotaMetric, shortNum, shortUntil, until, upcomingResets } from "../shared/format.mjs";
+import { ago, buildResetCarouselItems, fmtMoney, fmtPct, freshnessInfo, phaseText, quotaMetric, shortNum, shortUntil, until, upcomingResets } from "../shared/format.mjs";
 import { clientMeta, uiIcon } from "../shared/icons.mjs";
 import { computeAdaptiveBudget, mountCarousel, stopCarousel, wireScrollStrip } from "./adaptive.mjs";
 import { buildEngineChip, STATUS_LEGEND, statusLabel } from "./engine-bar.mjs";
@@ -40,10 +41,14 @@ export function buildDrawer(ctx) {
     const left = el("div", "hd-spot-left");
     left.append(agentAvatar(activeEng.id, 26));
     const info = el("div", "hd-spot-info");
+    const proof = activeEng.proof;
     info.append(
       el("div", "hd-spot-name", activeEng.name),
-      el("div", "hd-spot-sub", [statusLabel(activeEng.status), activeEng.magpieModel || (activeEng.totalSessions ? `${activeEng.totalSessions} 会话` : "本地已检测")].filter(Boolean).join(" · ")),
+      el("div", "hd-spot-sub", [proof?.stage || statusLabel(activeEng.status), proof?.sourceLabel, proof?.ageText].filter(Boolean).join(" · ")),
     );
+    if (proof?.summary) {
+      info.append(el("div", "hd-proof", proof.summary));
+    }
     left.append(info);
 
     const acts = el("div", "hd-spot-acts");
@@ -204,7 +209,9 @@ export function buildDrawer(ctx) {
       mid.style.minWidth = "0";
       mid.append(el("div", "hd-stitle", s.title || s.id));
       const meta = clientMeta(s.client);
-      const subBits = [meta.short];
+      const srcMap = { events: "事件流", tap: "实时流", transcript: "转录", registry: "签到", mtime: "文件脉冲", none: "静态" };
+      const srcTag = srcMap[s.source?.kind] || "本地";
+      const subBits = [meta.short, srcTag];
       if (s.folder || s.project) subBits.push(s.folder || s.project);
       mid.append(el("div", "hd-ssub", subBits.join(" · ")));
       li.append(mid);
@@ -271,7 +278,7 @@ export function buildDrawer(ctx) {
     drawer.append(tSec);
   }
 
-  // 5. 核心额度条（聚焦单 Engine 时优先过滤该厂商，否则展示最吃紧的 4 家）
+  // 5. 核心额度条（带新鲜度指示与一键强制刷新，陈旧 >30m 灰显标注，绝不误导）
   const scopedProviders = activeEng
     ? providers.filter((p) => p.provider === activeEng.id || p.provider === (activeEng.id === "dsh" ? "deepseek" : activeEng.id))
     : providers;
@@ -279,20 +286,34 @@ export function buildDrawer(ctx) {
   if (shownProviders.length) {
     const qSec = el("section", "hd-sec");
     const qHead = el("div", "hd-head");
-    qHead.append(el("h2", "", "额度健康"), el("span", "", polarity === "remaining" ? "显示剩余" : "显示已用"));
+    const qHeadRight = el("div", "hd-head-right");
+    const qAge = quotas?.providerAt ? ago(quotas.providerAt) : "";
+    qHeadRight.append(el("span", "", `${polarity === "remaining" ? "个人剩余" : "个人已用"}${qAge ? ` · ${qAge}` : ""}`));
+    const rfQ = el("button", "hd-link xs", "刷新额度");
+    rfQ.type = "button";
+    rfQ.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      rfQ.textContent = "刷新中…";
+      ctx.onForceRefreshQuotas?.();
+    });
+    qHeadRight.append(rfQ);
+    qHead.append(el("h2", "", "个人额度健康"), qHeadRight);
     qSec.append(qHead);
     const grid = el("div", "hd-qgrid");
     for (const p of shownProviders) {
       const m = quotaMetric(p.usedPct, polarity);
-      const row = el("div", "hd-qrow");
+      const fr = freshnessInfo(p.freshness, p.readAtMs);
+      const row = el("div", `hd-qrow${fr.stale ? " is-stale" : ""}`);
       const top = el("div", "hd-qtop");
       top.append(agentAvatar(p.provider, 18));
       top.append(el("span", "hd-qname", p.name || clientMeta(p.provider).name));
-      top.append(el("span", "hd-qpct " + m.level, m.display));
-      row.append(top, linearMeter(m.barPct, m.level));
+      if (fr.stale) top.append(el("span", "bq-stale-tag", "陈旧"));
+      top.append(el("span", "hd-qpct " + (fr.stale ? "off" : m.level), m.display));
+      row.append(top, linearMeter(m.barPct, fr.stale ? "off" : m.level));
       const meta = el("div", "hd-qmeta");
       const resetNote = p.runsOut || (p.resetsAt ? `↻ ${until(p.resetsAt)}` : "");
-      meta.append(el("span", "", p.window || "额度"));
+      const readNote = p.readAtMs ? `${fr.label} · ${ago(p.readAtMs)}` : "";
+      meta.append(el("span", "", [p.window || "额度", readNote].filter(Boolean).join(" · ")));
       meta.append(el("span", "hd-qreset", resetNote));
       row.append(meta);
       grid.append(row);
@@ -378,12 +399,35 @@ export function buildDrawer(ctx) {
     drawer.append(iSec);
   }
 
-  // 4.5. 快捷启动其余已安装但未运行 Engine（收在展开抽屉，不污染收起态桌面 HUD）
+  // 7. 已打开·空闲（仅后台进程挂机、无活跃会话的客户端，不污染主栏）
+  const bgProcs = engines?.backgroundProcs ?? [];
+  if (bgProcs.length && !activeEng) {
+    const bgSec = el("section", "hd-sec");
+    const bgHead = el("div", "hd-head");
+    bgHead.append(el("h2", "", "已打开 · 空闲（后台挂机）"), el("span", "", `${bgProcs.length} 个进程`));
+    bgSec.append(bgHead);
+    const bgRow = el("div", "hd-launch-strip");
+    for (const eng of bgProcs.slice(0, 8)) {
+      const b = el("button", "hd-launch-chip is-bg");
+      b.type = "button";
+      b.append(agentAvatar(eng.id, 14), el("span", "", eng.short), el("i", "hd-bg-dot"));
+      attachTooltip(b, `${eng.name} · 进程运行中但无活跃任务\n${eng.proof?.ageText || ""}\n单击查看或切到窗口`);
+      b.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        onLaunchEngine?.(eng);
+      });
+      bgRow.append(b);
+    }
+    bgSec.append(bgRow);
+    drawer.append(bgSec);
+  }
+
+  // 7.5 快捷启动其余已安装但未运行 Engine（收在展开抽屉，不污染收起态桌面 HUD）
   const inactive = engines?.inactiveInstalled ?? [];
   if (inactive.length && !activeEng) {
     const lSec = el("section", "hd-sec");
     const lHead = el("div", "hd-head");
-    lHead.append(el("h2", "", "快捷启动其他已安装 Agent"), el("span", "", `${inactive.length} 个待命`));
+    lHead.append(el("h2", "", "快捷启动其他已安装 Agent"), el("span", "", `${inactive.length} 个未启动`));
     lSec.append(lHead);
     const lRow = el("div", "hd-launch-strip");
     for (const eng of inactive.slice(0, 6)) {
@@ -400,6 +444,32 @@ export function buildDrawer(ctx) {
     lSec.append(lRow);
     drawer.append(lSec);
   }
+
+  // 7.8 快捷控制条：重扫会话 / 刷新额度 / 小鹊自由飞开关
+  const qTools = el("div", "hd-quick-tools");
+  const rescanBtn = el("button", "hd-tool-chip", "重扫会话");
+  rescanBtn.type = "button";
+  rescanBtn.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    rescanBtn.textContent = "扫描中…";
+    ctx.onForceRefreshState?.();
+  });
+  const refreshQBtn = el("button", "hd-tool-chip", "刷新额度");
+  refreshQBtn.type = "button";
+  refreshQBtn.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    refreshQBtn.textContent = "刷新中…";
+    ctx.onForceRefreshQuotas?.();
+  });
+  const petFlightOn = settings?.pet?.freeFlight !== false;
+  const flyBtn = el("button", `hd-tool-chip${petFlightOn ? " on" : ""}`, petFlightOn ? "小鹊自由飞 · 开" : "小鹊自由飞 · 关");
+  flyBtn.type = "button";
+  flyBtn.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    ctx.onTogglePetFlight?.(!petFlightOn);
+  });
+  qTools.append(rescanBtn, refreshQBtn, flyBtn);
+  drawer.append(qTools);
 
   // 4.5 快捷透明度滑条（25%–100%，实时生效并热存）
   const opRow = el("div", "hd-opacity-row");
@@ -482,11 +552,12 @@ export function renderBarMode(root, ctx) {
     onToggleExpand();
   });
 
-  // 品牌标（拖拽手柄）
-  const brand = el("div", "bar-brand");
-  brand.append(uiIcon("sparkles", 13));
-  attachTooltip(brand, "鹊楼 · 拖拽移动，双击展开");
-  head.append(brand);
+  // 极细隐形拖拽抓手（无品牌 Logo 占位；整条顶栏空白处均可拖拽）
+  const grip = el("div", "bar-grip");
+  grip.setAttribute("aria-hidden", "true");
+  grip.append(el("i"), el("i"), el("i"));
+  attachTooltip(grip, "按住拖动位置，双击展开/收起");
+  head.append(grip);
 
   if (offline && !state) {
     head.append(el("div", "hud-offline", "正在连接鹊楼服务…"));
@@ -577,7 +648,9 @@ export function renderBarMode(root, ctx) {
   if (carouselItems.length > 0) {
     mountCarousel("bar-quota", qBox, carouselItems, (box, item, { index, total, animate, next }) => {
       const m = item.isOfficialAlert ? null : quotaMetric(item.usedPct, polarity);
-      const itemEl = el("div", `bq-item${item.isOfficialAlert ? " is-official" : ""}`);
+      const fr = item.isOfficialAlert ? null : freshnessInfo(item.freshness, item.readAtMs);
+      const isStale = Boolean(fr?.stale);
+      const itemEl = el("div", `bq-item${item.isOfficialAlert ? " is-official" : ""}${isStale ? " is-stale" : ""}`);
       itemEl.setAttribute("role", "button");
       itemEl.addEventListener("click", () => onToggleExpand());
       const body = el("div", `bq-body${animate ? " bq-tick-in" : ""}`);
@@ -605,12 +678,13 @@ export function renderBarMode(root, ctx) {
       } else {
         top.append(
           el("span", "bq-name", pMeta.short),
-          el("span", "bq-val " + m.level, m.value != null ? m.short : (item.resetsAt ? shortUntil(item.resetsAt) : item.runsOut || "—")),
+          isStale ? el("span", "bq-stale-tag", "陈旧") : null,
+          el("span", "bq-val " + (isStale ? "off" : m.level), m.value != null ? m.short : (item.resetsAt ? shortUntil(item.resetsAt) : item.runsOut || "—")),
         );
         body.append(top);
 
         const mid = el("div", "bq-mid");
-        if (m.value != null) mid.append(linearMeter(m.barPct, m.level));
+        if (m.value != null) mid.append(linearMeter(m.barPct, isStale ? "off" : m.level));
         else mid.append(el("span", "bq-reset", item.window || "额度"));
         if (total > 1) {
           const pager = el("button", "bq-pager", `${index + 1}/${total}`);
@@ -623,9 +697,11 @@ export function renderBarMode(root, ctx) {
         }
         body.append(mid);
 
-        const resetTxt = item.resetsAt
-          ? `↻ ${shortUntil(item.resetsAt)}`
-          : (item.runsOut || item.window || "");
+        const resetTxt = isStale && item.readAtMs
+          ? `读于 ${ago(item.readAtMs)}`
+          : item.resetsAt
+            ? `↻ ${shortUntil(item.resetsAt)}`
+            : (item.runsOut || item.window || "");
         if (resetTxt) body.append(el("div", "bq-reset", resetTxt));
       }
       itemEl.append(body);
@@ -638,8 +714,9 @@ export function renderBarMode(root, ctx) {
             .join(" · ")
         : "";
       attachTooltip(itemEl, [
-        item.isOfficialAlert ? `${item.name || pMeta.name} · 全网官方公告（非个人实时额度）` : `${item.name || pMeta.name} · ${item.window}`,
+        item.isOfficialAlert ? `${item.name || pMeta.name} · 全网官方公告（非个人实时额度）` : `${item.name || pMeta.name} · 个人额度 · ${item.window}`,
         item.isOfficialAlert ? item.windowText : (m.value != null ? m.display : null),
+        !item.isOfficialAlert && item.readAtMs ? `数据状态: ${fr?.label || "未知"}（读于 ${ago(item.readAtMs)}）` : null,
         item.isOfficialAlert && item.quote ? item.quote : (!item.isOfficialAlert && item.resetsAt ? `重置: ${until(item.resetsAt)}` : (item.runsOut || null)),
         others ? `轮播队列: ${others}` : null,
         total > 1 ? "悬停暂停 · 滚轮/点序号切换 · 点击展开全部" : "点击展开详情",
@@ -681,6 +758,6 @@ export function renderBarMode(root, ctx) {
   const perChip = showLabels ? 76 : 32;
   const chipW = shown.length ? shown.length * perChip : 78;
   const telemetryW = (hasTokens ? 88 : 0) + (carouselItems.length ? 112 : 56);
-  const dynamicW = Math.min(budget.barMaxW, Math.max(300, 124 + telemetryW + chipW + (asksCount > 0 ? 74 : 0)));
+  const dynamicW = Math.min(budget.barMaxW, Math.max(280, 102 + telemetryW + chipW + (asksCount > 0 ? 74 : 0)));
   return { w: expanded ? Math.min(budget.barExpandedW, Math.max(dynamicW, Math.min(540, budget.barExpandedW))) : dynamicW };
 }

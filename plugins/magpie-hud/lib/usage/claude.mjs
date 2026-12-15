@@ -12,7 +12,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { extname, join } from "node:path";
 import { homedir } from "node:os";
 
-const ENGINE_DEADLINE_MS = 30_000;
+const ENGINE_DEADLINE_MS = 12_000;
 const FAMILIES = ["opus", "sonnet", "haiku", "fable", "mythos"];
 
 function homeDir() {
@@ -166,6 +166,7 @@ function runEngine() {
       resolve(value);
     };
     const timer = setTimeout(() => done({ error: "Claude Code engine query timed out" }), ENGINE_DEADLINE_MS);
+    timer.unref?.();
     child.on("error", (error) => done({ error: "Claude Code engine (claude command) not found: " + error.message }));
     child.on("exit", () => done({ error: "Claude Code engine exited before answering get_usage" }));
     child.stdin.on("error", () => {});

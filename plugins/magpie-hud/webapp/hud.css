@@ -479,17 +479,96 @@ html[data-theme="light"] .eng-dot { border-color: #ffffff; }
 .bar-head:active { cursor: grabbing; }
 .bar-head button, .bar-head [role="button"] { cursor: pointer; }
 
-.bar-brand {
-  width: 24px;
-  height: 24px;
-  border-radius: 8px;
-  display: grid;
-  place-items: center;
-  background: linear-gradient(145deg, #6384ff, #8b5cf6);
-  color: #fff;
+/* 极细隐形拖拽抓手（彻底去品牌 Logo 占位，悬停显形） */
+.bar-grip {
+  width: 8px;
+  height: 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2.5px;
   flex: none;
-  box-shadow: 0 2px 10px rgba(99, 132, 255, 0.35);
+  opacity: 0.28;
+  cursor: grab;
+  transition: opacity 140ms ease;
 }
+.bar-head:hover .bar-grip, .dock-exp-head:hover .bar-grip { opacity: 0.72; }
+.bar-grip i {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--fg-2);
+  display: block;
+}
+.dock-grip {
+  width: 24px;
+  height: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  flex: none;
+  opacity: 0.3;
+  cursor: grab;
+  transition: opacity 140ms ease;
+}
+.dock-strip:hover .dock-grip { opacity: 0.75; }
+.dock-grip i {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--fg-2);
+  display: block;
+}
+
+.hd-proof {
+  font-size: 10px;
+  color: var(--fg-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-top: 1px;
+}
+.bq-item.is-stale, .hd-qrow.is-stale { opacity: 0.56; }
+.bq-stale-tag {
+  font-size: 8.5px;
+  font-weight: 700;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.22);
+  color: var(--muted);
+  white-space: nowrap;
+  flex: none;
+}
+.hd-launch-chip.is-bg { opacity: 0.82; border-style: dashed; }
+.hd-bg-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  border: 1.5px solid #2dd4bf;
+  display: inline-block;
+  flex: none;
+}
+.hd-quick-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.hd-tool-chip {
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card-2);
+  color: var(--fg-2);
+  font: 550 10.5px/1 var(--font);
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+.hd-tool-chip:hover { background: var(--card-hover); border-color: var(--line-strong); color: var(--fg); }
+.hd-tool-chip.on { background: var(--ok-soft); border-color: rgba(52, 211, 153, 0.35); color: var(--ok); }
 
 .bar-sep {
   width: 1px;

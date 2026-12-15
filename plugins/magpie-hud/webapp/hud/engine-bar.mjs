@@ -4,9 +4,67 @@ import { ago } from "../shared/format.mjs";
 import { brandSvg, clientMeta } from "../shared/icons.mjs";
 
 const STATUS_RANK = { waiting: 0, working: 1, done: 2, online: 3, idle: 4, offline: 5 };
-const ACTIVE_STATUSES = new Set(["waiting", "working", "done", "online"]);
+// 真工作优先：默认仅让「待审批 / 真实活跃工作中 / 3分钟内刚完成」自动上屏；
+// 仅检测到后台进程存在（online，runningSessions === 0）不再冒充活跃上屏，收纳进抽屉「已打开·空闲」。
+const ACTIVE_STATUSES = new Set(["waiting", "working", "done"]);
 const NON_AGENT_UTILITIES = new Set(["obsidian"]);
 const RECENT_DONE_MS = 3 * 60_000;
+
+function sourceKindLabel(kind, runningProc) {
+  if (kind === "events" || kind === "tap") return "事件流";
+  if (kind === "transcript") return "转录真值";
+  if (kind === "registry") return "心跳签到";
+  if (kind === "mtime") return "文件脉冲";
+  return runningProc ? "仅进程" : "静态目录";
+}
+
+function buildWorkProof(engine, now) {
+  const s = engine.latestSession;
+  const lastWriteMs = engine.sessionLatestMs || s?.recent?.lastWriteMs || s?.mtimeMs || 0;
+  const ageSec = lastWriteMs > 0 ? Math.max(0, Math.round((now - lastWriteMs) / 1000)) : null;
+  const rawKind = s?.source?.kind ?? "none";
+  const verified = Boolean(s?.source?.verified || engine.waitingCount > 0);
+  const act = s?.truth?.activity;
+  const actTool = act?.tool || act?.name || s?.pending?.toolName || "";
+  const actSummary = act?.summary || act?.command || act?.file || "";
+  const folder = s?.folder || (s?.project ? String(s.project).split(/[\\/]/).filter(Boolean).pop() : "");
+  const title = s?.title || "";
+
+  let stage = "空闲";
+  if (engine.status === "waiting") {
+    stage = actTool ? `等审批 · ${actTool}` : "等你审批/回答";
+  } else if (engine.status === "working") {
+    if (act?.kind === "tool" || actTool) stage = `调工具 · ${actTool || "执行中"}`;
+    else if (act?.kind === "thinking") stage = "思考推理中";
+    else stage = "活跃生成中";
+  } else if (engine.status === "done") {
+    stage = "刚完成";
+  } else if (engine.status === "online") {
+    stage = "进程挂机·无活跃任务";
+  }
+
+  const summary = actSummary || title || (folder ? `目录 ${folder}` : "") || (engine.magpieModel ? `模型 ${engine.magpieModel}` : "");
+  const ageText = ageSec == null
+    ? "无近期写入"
+    : ageSec < 60
+      ? `${ageSec}s 前写入`
+      : ageSec < 3600
+        ? `${Math.round(ageSec / 60)}m 前写入`
+        : ageSec < 86400
+          ? `${Math.round(ageSec / 3600)}h 前写入`
+          : `${Math.round(ageSec / 86400)}天前写入`;
+
+  return {
+    stage,
+    summary: String(summary || "").slice(0, 64),
+    folder,
+    ageSec,
+    ageText,
+    sourceKind: rawKind,
+    sourceLabel: sourceKindLabel(rawKind, engine.runningProc),
+    verified,
+  };
+}
 
 function normalizeClientId(id) {
   if (id === "deepseek") return "dsh";
@@ -112,7 +170,7 @@ export function resolveHudEngines({ agents, state, channel, settings } = {}) {
     if (e) e.runningProc = true;
   }
 
-  // 5. 计算最终六态状态机：waiting > working > done(仅依据真实会话3分钟内写入) > online(已开·待命) > idle > offline
+  // 5. 计算最终六态状态机：waiting > working > done(仅依据真实会话3分钟内写入) > online(已开·空闲挂机) > idle > offline
   const now = Date.now();
   const pinnedIds = new Set((Array.isArray(settings?.hudPinnedAgents) ? settings.hudPinnedAgents : []).map(normalizeClientId).filter(Boolean));
   for (const e of map.values()) {
@@ -130,12 +188,15 @@ export function resolveHudEngines({ agents, state, channel, settings } = {}) {
     } else {
       e.status = "offline";
     }
+    e.proof = buildWorkProof(e, now);
   }
 
   // 6. 决定哪些 Engine 上屏以及排序
   const userList = Array.isArray(settings?.hudAgents) ? settings.hudAgents.map(normalizeClientId).filter(Boolean) : [];
   const maxEngines = Math.min(12, Math.max(2, Number(settings?.hudMaxEngines ?? 6)));
   const onlyActive = settings?.hudShowOnlyActive !== false;
+  const includeBgProcs = settings?.hudShowBackgroundProcs === true;
+  const isEligibleActive = (e) => ACTIVE_STATUSES.has(e.status) || (includeBgProcs && e.status === "online");
 
   const byRank = (a, b) =>
     (STATUS_RANK[a.status] - STATUS_RANK[b.status]) ||
@@ -153,11 +214,11 @@ export function resolveHudEngines({ agents, state, channel, settings } = {}) {
       const e = map.get(id);
       if (!e) continue;
       if (NON_AGENT_UTILITIES.has(e.id) && !e.pinned && !userList.includes(e.id)) continue;
-      if (ACTIVE_STATUSES.has(e.status) || e.pinned) chosen.set(e.id, e);
+      if (isEligibleActive(e) || e.pinned) chosen.set(e.id, e);
     }
     for (const e of map.values()) {
       if (NON_AGENT_UTILITIES.has(e.id) && !e.pinned && !userList.includes(e.id)) continue;
-      if ((ACTIVE_STATUSES.has(e.status) || e.pinned) && !chosen.has(e.id)) chosen.set(e.id, e);
+      if ((isEligibleActive(e) || e.pinned) && !chosen.has(e.id)) chosen.set(e.id, e);
     }
     selected = [...chosen.values()].sort(byRank);
   } else if (userList.length > 0) {
@@ -178,14 +239,19 @@ export function resolveHudEngines({ agents, state, channel, settings } = {}) {
 
   const shown = selected.slice(0, maxEngines);
   const shownIds = new Set(shown.map((e) => e.id));
+  const backgroundProcs = [...map.values()]
+    .filter((e) => e.status === "online" && !shownIds.has(e.id) && !NON_AGENT_UTILITIES.has(e.id))
+    .sort(byRank);
+  const bgIds = new Set(backgroundProcs.map((e) => e.id));
   const inactiveInstalled = [...map.values()]
-    .filter((e) => e.installed && !shownIds.has(e.id))
+    .filter((e) => e.installed && !shownIds.has(e.id) && !bgIds.has(e.id) && !NON_AGENT_UTILITIES.has(e.id))
     .sort(byRank)
     .slice(0, 8);
 
   return {
     all: [...map.values()].sort(byRank),
     shown,
+    backgroundProcs,
     inactiveInstalled,
     activeCount: [...map.values()].filter((e) => ACTIVE_STATUSES.has(e.status)).length,
   };
@@ -203,7 +269,7 @@ export function statusLabel(status) {
   if (status === "waiting") return "等你处理";
   if (status === "working") return "工作中";
   if (status === "done") return "刚完成";
-  if (status === "online") return "已开·待命";
+  if (status === "online") return "已开·空闲";
   if (status === "idle") return "空闲";
   return "未启动";
 }
@@ -253,14 +319,15 @@ export function buildEngineChip(engine, { selected = false, size = 30, showLabel
     onLaunch?.(engine);
   });
 
+  const proof = engine.proof;
   const tip = [
-    `${engine.name} · ${statusLabel(engine.status)}`,
+    `${engine.name} · ${proof?.stage || statusLabel(engine.status)}`,
+    proof?.summary ? `任务: ${proof.summary}` : null,
     engine.waitingCount > 0 ? `${engine.waitingCount} 项审批/提问等你处理` : null,
     engine.runningSessions > 0 ? `${engine.runningSessions} 个会话进行中` : null,
-    engine.totalSessions > 0 ? `共 ${engine.totalSessions} 个会话` : null,
+    proof ? `证据来源: ${proof.sourceLabel} · ${proof.ageText}` : null,
     engine.magpieModel ? `模型: ${engine.magpieModel}` : null,
-    engine.latestMs ? `最近活跃: ${ago(engine.latestMs)}` : null,
-    "单击查看会话 · 双击打开/前置应用",
+    "单击查看工作证明 · 双击打开/前置应用",
   ].filter(Boolean).join("\n");
   btn.title = tip;
   attachTooltip(btn, tip);

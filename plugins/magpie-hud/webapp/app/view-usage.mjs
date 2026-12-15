@@ -1,6 +1,6 @@
 // 视图 4：用量、费用、缓存省钱、网关健康（TTFT/错误率）与活跃热力图
 import { agentAvatar, attachTooltip, el, linearMeter } from "../shared/components.mjs";
-import { fmtLatency, fmtMoney, fmtPct, shortNum } from "../shared/format.mjs";
+import { ago, fmtLatency, fmtMoney, fmtPct, shortNum } from "../shared/format.mjs";
 import { clientMeta } from "../shared/icons.mjs";
 
 const PERIODS = [
@@ -57,16 +57,57 @@ export function renderUsageView(body, actEl, ctx) {
   const health = tokens.health ?? {};
   const cost = tokens.cost;
 
-  // 0. 双口径对齐对照横幅（让「全本机」与「Magpie 网关账簿 usage.jsonl」数字透明可核验）
+  // 0. 双口径对齐对照横幅 + 可展开口径核对抽屉（网关账簿 vs 本地转录 vs 重叠去重 vs 净补增量）
   const dual = tokens.dualScope;
+  const recon = tokens.reconciliation;
   if (dual && (dual.gateway || dual.local)) {
     const dBar = el("div", "rec-banner info");
     const left = el("div", "rec-left");
     const gwT = dual.gateway ? `Magpie 网关账簿 ${shortNum(dual.gateway.total)} tok（${dual.gateway.events} 次 · ${fmtMoney(dual.gateway.usd, settings)}）` : "Magpie 网关暂无账簿";
     const locT = dual.local ? `本地直连转录 ${shortNum(dual.local.total)} tok` : "无本地转录增量";
-    left.append(el("span", "", `双口径透明对照 · 当前查看「${curScope === "gateway" ? "Magpie 网关严格口径" : "全本机总计（网关+直连去重）"}」：${gwT} ｜ ${locT}`));
+    const ovT = recon?.overlapDedupedTokens > 0 ? ` · 已按时间桶去重 ${shortNum(recon.overlapDedupedTokens)}` : "";
+    left.append(el("span", "", `双口径透明对照 · 当前「${curScope === "gateway" ? "Magpie 网关严格口径" : "全本机总计（网关+直连按桶去重）"}」：${gwT} ｜ ${locT}${ovT}`));
     dBar.append(left);
     frag.append(dBar);
+  }
+  if (recon && (recon.perClient?.length || recon.latestLedgerSample || recon.latestLocalSample)) {
+    const det = el("details", "card recon-box");
+    const sum = el("summary", "recon-summary");
+    sum.append(
+      el("b", "", "口径核对明细（网关账簿 vs 本地转录差分）"),
+      el("span", "hint", `刷新于 ${ago(recon.syncedAt) || "刚刚"} · 净补本地 ${shortNum(recon.addedLocalTokens)} · 去重重叠 ${shortNum(recon.overlapDedupedTokens)}`),
+    );
+    det.append(sum);
+    if (recon.perClient?.length) {
+      const tbl = el("div", "recon-table");
+      const hdr = el("div", "recon-row head");
+      hdr.append(el("span", "", "客户端"), el("span", "", "网关账簿"), el("span", "", "本地转录"), el("span", "", "去重重叠"), el("span", "", "净补增量"), el("span", "", "口径"));
+      tbl.append(hdr);
+      for (const r of recon.perClient) {
+        const row = el("div", "recon-row");
+        row.append(
+          el("span", "", clientMeta(r.client).short),
+          el("span", "tabular", shortNum(r.gateway)),
+          el("span", "tabular", shortNum(r.local)),
+          el("span", "tabular", shortNum(r.overlap)),
+          el("span", "tabular", shortNum(r.added)),
+          el("span", "mh-pill", r.source === "hybrid" ? "混合去重" : r.source === "local" ? "纯直连" : "纯网关"),
+        );
+        tbl.append(row);
+      }
+      det.append(tbl);
+    }
+    const sampleBits = [];
+    if (recon.latestLedgerSample) {
+      const s = recon.latestLedgerSample;
+      sampleBits.push(`最新网关样本：${clientMeta(s.client).short}/${s.model || "?"} (${shortNum(s.in + s.out)} tok · ${ago(s.at)})`);
+    }
+    if (recon.latestLocalSample) {
+      const s = recon.latestLocalSample;
+      sampleBits.push(`最新转录样本：${clientMeta(s.client).short}/${s.model || "?"} (${shortNum(s.in + s.out)} tok · ${ago(s.at)})`);
+    }
+    if (sampleBits.length) det.append(el("div", "recon-samples", sampleBits.join(" ｜ ")));
+    frag.append(det);
   }
 
   // 1. 4 块核心分析 KPI

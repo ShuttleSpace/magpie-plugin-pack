@@ -272,6 +272,8 @@ fn main() {
     let current_position = Rc::new(RefCell::new(cfg.position.clone()));
     let drag_request: Rc<Cell<Option<Instant>>> = Rc::new(Cell::new(None));
     let pet_drag_request: Rc<Cell<Option<Instant>>> = Rc::new(Cell::new(None));
+    let pet_env_request: Rc<Cell<bool>> = Rc::new(Cell::new(false));
+    let pet_ct_request: Rc<Cell<Option<bool>>> = Rc::new(Cell::new(None));
     let pet_size: Rc<Cell<(f64, f64)>> = Rc::new(Cell::new((124.0, 132.0)));
     let hud_ready = Rc::new(Cell::new(false));
     let pet_ready = Rc::new(Cell::new(false));
@@ -288,7 +290,19 @@ fn main() {
     };
     let pet_webview = pet_window
         .as_ref()
-        .and_then(|pw| build_pet_webview(pw, &pet_size, &pet_url, port, &pet_drag_request, &pet_ready).ok());
+        .and_then(|pw| {
+            build_pet_webview(
+                pw,
+                &pet_size,
+                &pet_url,
+                port,
+                &pet_drag_request,
+                &pet_ready,
+                &pet_env_request,
+                &pet_ct_request,
+            )
+            .ok()
+        });
 
     // 显示器清单上报给插件，页面才能渲染「显示器」选择器（>1 块屏时才显示）
     report_displays(port, &window);
@@ -345,11 +359,14 @@ fn main() {
     let mut pet_user_hidden = false;
     // 穿透后窗口收不到鼠标，唯一能把它关掉的入口就是托盘菜单——所以状态放在这里
     let mut click_through = false;
+    let mut pet_click_through = cfg.pet_click_through;
+    let mut pet_ct_applied = false;
     let mut last_visible = false;
     let mut last_pet_visible = false;
+    let mut last_pet_env_push = Instant::now();
 
     event_loop.run(move |event, _target, control_flow| {
-        let active_drag = drag.is_some() || pet_drag.is_some();
+        let active_drag = drag.is_some() || pet_drag.is_some() || pet_env_request.get();
         *control_flow = ControlFlow::WaitUntil(Instant::now() + if active_drag { DRAG_TICK } else { TICK });
         // 保持 WebView2 实例存活至事件循环退出
         let _keep_alive = (&webview, &pet_webview);
@@ -504,6 +521,11 @@ fn main() {
                                     cfg.snap_bottom = next.snap_bottom;
                                     cfg.pet_enabled = next.pet_enabled;
                                     cfg.pet_sleep = next.pet_sleep;
+                                    cfg.pet_free_flight = next.pet_free_flight;
+                                    if next.pet_click_through != cfg.pet_click_through {
+                                        cfg.pet_click_through = next.pet_click_through;
+                                        pet_click_through = next.pet_click_through;
+                                    }
                                     cfg.pet_x = next.pet_x;
                                     cfg.pet_y = next.pet_y;
                                 }
@@ -572,6 +594,30 @@ fn main() {
                 }
 
                 if let Some(pw) = &pet_window {
+                    // 桌宠鼠标穿透 + Alt+Shift 临时暂停穿透（借鉴 Coopanion）
+                    if let Some(want_ct) = pet_ct_request.take() {
+                        pet_click_through = want_ct;
+                    }
+                    let effective_pet_ct = pet_click_through && !platform::alt_shift_down();
+                    if effective_pet_ct != pet_ct_applied {
+                        if platform::set_click_through(pw, effective_pet_ct) {
+                            pet_ct_applied = effective_pet_ct;
+                        }
+                    }
+
+                    // 响应桌宠环境坐标请求（工作区 / HUD 位置 / 桌宠位置 / 全局光标）
+                    let should_push_env = pet_env_request.take()
+                        || (cfg.pet_enabled && cfg.pet_free_flight && last_pet_env_push.elapsed() >= Duration::from_secs(2));
+                    if should_push_env {
+                        last_pet_env_push = Instant::now();
+                        if let Some(pwv) = &pet_webview {
+                            let env_json = build_pet_env_json(pw, &window, pet_click_through);
+                            let _ = pwv.evaluate_script(&format!(
+                                "window.__magpiePetEnv&&window.__magpiePetEnv({env_json});"
+                            ));
+                        }
+                    }
+
                     if pet_drag.is_none() {
                         if let Some(at) = pet_drag_request.take() {
                             pet_drag = Some(PetDragWatch::started_at(at));
@@ -715,7 +761,12 @@ fn build_webview(
                 Ipc::Notify { title, body } => spawn_native_notify(port, title, body),
                 Ipc::Hide => hide(&win),
                 Ipc::Log(text) => eprintln!("HUD 页面：{text}"),
-                Ipc::DragPet | Ipc::ResizePet { .. } => {}
+                Ipc::DragPet
+                | Ipc::ResizePet { .. }
+                | Ipc::MovePet { .. }
+                | Ipc::SavePetPos { .. }
+                | Ipc::QueryPetEnv
+                | Ipc::SetPetClickThrough { .. } => {}
                 Ipc::Unknown(other) => eprintln!("未知 IPC 指令：{other:?}"),
             }
         });
@@ -732,7 +783,7 @@ fn build_webview(
     }
 }
 
-/// 装上互动桌宠「小鹊」独立窗口 WebView，支持底部锚定缩放与自由拖拽。
+/// 装上互动桌宠「小鹊」独立窗口 WebView，支持 60fps 自由飞行位移、底部锚定缩放、环境坐标查询与穿透控制。
 fn build_pet_webview(
     window: &Rc<Window>,
     pet_size: &Rc<Cell<(f64, f64)>>,
@@ -740,11 +791,15 @@ fn build_pet_webview(
     port: u16,
     started: &Rc<Cell<Option<Instant>>>,
     ready: &Rc<Cell<bool>>,
+    env_request: &Rc<Cell<bool>>,
+    ct_request: &Rc<Cell<Option<bool>>>,
 ) -> Result<wry::WebView, wry::Error> {
     let win = Rc::clone(window);
     let ps = Rc::clone(pet_size);
     let started_ipc = Rc::clone(started);
     let ready_ipc = Rc::clone(ready);
+    let env_ipc = Rc::clone(env_request);
+    let ct_ipc = Rc::clone(ct_request);
     let builder = WebViewBuilder::new()
         .with_url(url)
         .with_transparent(true)
@@ -757,10 +812,29 @@ fn build_pet_webview(
             match msg {
                 Ipc::Ready => {
                     ready_ipc.set(true);
+                    env_ipc.set(true);
                 }
                 Ipc::DragPet | Ipc::Drag => {
                     let _ = win.drag_window();
                     started_ipc.set(Some(Instant::now()));
+                }
+                Ipc::MovePet { x, y } => {
+                    let (w, h) = ps.get();
+                    let work = work_rect_for_window(&win);
+                    let nx = x.clamp(work.x + 2.0, (work.right() - w - 2.0).max(work.x + 2.0));
+                    let ny = y.clamp(work.y + 2.0, (work.bottom() - h - 2.0).max(work.y + 2.0));
+                    platform::set_window_pos_fast(&win, nx, ny);
+                }
+                Ipc::SavePetPos { x, y } => {
+                    std::thread::spawn(move || {
+                        let _ = settings::save_pet_placement(port, x, y);
+                    });
+                }
+                Ipc::QueryPetEnv => {
+                    env_ipc.set(true);
+                }
+                Ipc::SetPetClickThrough { enabled } => {
+                    ct_ipc.set(Some(enabled));
                 }
                 Ipc::ResizePet { w, h } => {
                     let (old_w, old_h) = ps.get();
@@ -777,10 +851,11 @@ fn build_pet_webview(
                         let raw_ny = ly - (h - old_h);
                         let nx = raw_nx.clamp(work.x + 6.0, (work.right() - w - 6.0).max(work.x + 6.0));
                         let ny = raw_ny.clamp(work.y + 6.0, (work.bottom() - h - 6.0).max(work.y + 6.0));
-                        win.set_outer_position(LogicalPosition::new(nx, ny));
+                        platform::set_window_bounds(&win, nx, ny, w, h);
+                    } else {
+                        win.set_inner_size(LogicalSize::new(w, h));
                     }
                     ps.set((w, h));
-                    win.set_inner_size(LogicalSize::new(w, h));
                 }
                 Ipc::Open(target) => open_url::open(&target),
                 Ipc::OpenSession(id) => open_url::session(port, &id),
@@ -825,6 +900,10 @@ enum Ipc {
         position: Option<String>,
     },
     ResizePet { w: f64, h: f64 },
+    MovePet { x: f64, y: f64 },
+    SavePetPos { x: f64, y: f64 },
+    QueryPetEnv,
+    SetPetClickThrough { enabled: bool },
     Open(String),
     /// 点会话行：打开完整面板并定位到这条会话（id 由 Rust 侧编码，页面不用管转义）
     OpenSession(String),
@@ -870,6 +949,21 @@ fn parse_ipc(body: &str, port: u16) -> Option<Ipc> {
             let want_w = msg.get("w").and_then(|x| x.as_f64()).unwrap_or(124.0).clamp(96.0, 460.0);
             let want_h = msg.get("h").and_then(|x| x.as_f64()).unwrap_or(132.0).clamp(96.0, 560.0);
             Ipc::ResizePet { w: want_w, h: want_h }
+        }
+        Some("move_pet") => {
+            let x = msg.get("x").and_then(|x| x.as_f64()).unwrap_or(0.0).clamp(-8192.0, 16384.0);
+            let y = msg.get("y").and_then(|x| x.as_f64()).unwrap_or(0.0).clamp(-8192.0, 16384.0);
+            Ipc::MovePet { x, y }
+        }
+        Some("save_pet_pos") => {
+            let x = msg.get("x").and_then(|x| x.as_f64()).unwrap_or(0.0).clamp(-8192.0, 16384.0);
+            let y = msg.get("y").and_then(|x| x.as_f64()).unwrap_or(0.0).clamp(-8192.0, 16384.0);
+            Ipc::SavePetPos { x, y }
+        }
+        Some("get_pet_env") => Ipc::QueryPetEnv,
+        Some("set_pet_click_through") => {
+            let enabled = msg.get("enabled").and_then(|x| x.as_bool()).unwrap_or(false);
+            Ipc::SetPetClickThrough { enabled }
         }
         Some("notify") => Ipc::Notify {
             title: msg.get("title").and_then(|x| x.as_str()).unwrap_or("鹊楼 Magpie HUD").to_string(),
@@ -1105,6 +1199,31 @@ fn work_rect_for_window(window: &Window) -> settings::Rect {
     mon_work_for_window(window).1
 }
 
+/// 组装桌宠环境快照 JSON（工作区逻辑坐标、桌宠自身位置、HUD 窗口位置、全局光标位置）。
+fn build_pet_env_json(pet_window: &Window, hud_window: &Window, click_through: bool) -> String {
+    let scale = pet_window.scale_factor().max(1.0);
+    let work = work_rect_for_window(pet_window);
+    let pet_pos = pet_window.outer_position().ok().map(|p| (p.x as f64 / scale, p.y as f64 / scale));
+    let pet_sz = pet_window.inner_size();
+    let (pw, ph) = (pet_sz.width as f64 / scale, pet_sz.height as f64 / scale);
+    let hud_scale = hud_window.scale_factor().max(1.0);
+    let hud_pos = hud_window.outer_position().ok().map(|p| (p.x as f64 / hud_scale, p.y as f64 / hud_scale));
+    let hud_sz = hud_window.inner_size();
+    let (hw, hh) = (hud_sz.width as f64 / hud_scale, hud_sz.height as f64 / hud_scale);
+    let cursor = platform::cursor_pos().map(|(cx, cy)| serde_json::json!({
+        "x": (cx as f64 / scale).round(),
+        "y": (cy as f64 / scale).round(),
+    }));
+    serde_json::json!({
+        "work": { "x": work.x, "y": work.y, "w": work.w, "h": work.h },
+        "pet": pet_pos.map(|(x, y)| serde_json::json!({ "x": x, "y": y, "w": pw, "h": ph })),
+        "hud": hud_pos.map(|(x, y)| serde_json::json!({ "x": x, "y": y, "w": hw, "h": hh })),
+        "cursor": cursor,
+        "clickThrough": click_through,
+    })
+    .to_string()
+}
+
 fn apply_geometry(window: &Window, cfg: &settings::Settings, dyn_width: f64, height: f64) {
     let eff_mode = cfg.effective_mode();
     let (cfg_w, _) = cfg.size_f();
@@ -1303,6 +1422,19 @@ mod ipc_tests {
         assert_eq!(
             at(3477, r#"{"cmd":"resize_pet","w":240,"h":320}"#),
             Ipc::ResizePet { w: 240.0, h: 320.0 }
+        );
+        assert_eq!(
+            at(3477, r#"{"cmd":"move_pet","x":520.5,"y":210}"#),
+            Ipc::MovePet { x: 520.5, y: 210.0 }
+        );
+        assert_eq!(
+            at(3477, r#"{"cmd":"save_pet_pos","x":600,"y":400}"#),
+            Ipc::SavePetPos { x: 600.0, y: 400.0 }
+        );
+        assert_eq!(at(3477, r#"{"cmd":"get_pet_env"}"#), Ipc::QueryPetEnv);
+        assert_eq!(
+            at(3477, r#"{"cmd":"set_pet_click_through","enabled":true}"#),
+            Ipc::SetPetClickThrough { enabled: true }
         );
         assert_eq!(
             at(3477, r#"{"cmd":"notify","title":"T","body":"B"}"#),

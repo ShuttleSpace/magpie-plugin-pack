@@ -1,6 +1,6 @@
 // 视图 3：额度与多账号管理（明确极性切换 + 仅看在用/全部切换 + 防爆备用推荐）
 import { agentAvatar, el, linearMeter, quotaRing, sparkline } from "../shared/components.mjs";
-import { ago, percentOf, quotaMetric, until } from "../shared/format.mjs";
+import { ago, freshnessInfo, percentOf, quotaMetric, until } from "../shared/format.mjs";
 import { clientMeta, uiIcon } from "../shared/icons.mjs";
 
 function renderFallbackClients(host, quotas, history, polarity) {
@@ -97,7 +97,17 @@ export function renderQuotasView(body, actEl, ctx) {
   btnUse.type = "button";
   btnUse.addEventListener("click", () => actions.updateSettings({ quotaPolarity: "used" }, true));
   polSeg.append(btnRem, btnUse);
-  actEl.append(filterSeg, polSeg);
+  const forceBtn = el("button", "mh-btn ghost");
+  forceBtn.type = "button";
+  forceBtn.append(uiIcon("refresh", 13), el("span", "", "强制刷新额度"));
+  forceBtn.addEventListener("click", async () => {
+    forceBtn.disabled = true;
+    forceBtn.lastChild.textContent = "刷新中…";
+    await actions.forceRefreshQuotas?.();
+    forceBtn.disabled = false;
+    forceBtn.lastChild.textContent = "强制刷新额度";
+  });
+  actEl.append(filterSeg, polSeg, forceBtn);
 
   const frag = document.createDocumentFragment();
 
@@ -237,16 +247,22 @@ export function renderQuotasView(body, actEl, ctx) {
       top.append(agentAvatar(providerId, 44));
     }
     const id = el("div", "qcard-id");
-    const title = el("div", "qcard-title");
-    title.append(agentAvatar(providerId, 18), el("h3", "", list[0].name || meta.name));
-    if (list[0].plan) title.append(el("span", "mh-pill live", list[0].plan));
-    id.append(title);
-
-    const bits = [];
-    if (list.length > 1) bits.push(`${list.length} 个账号`);
     const lastRead = list.map((a) => a.readAt).filter(Boolean).sort().pop();
     const arbAt = Math.max(0, ...list.flatMap((a) => (a.windows ?? []).map((w) => w.arb?.observedAt ?? 0)));
     const readAt = Math.max(lastRead ? Date.parse(lastRead) : 0, arbAt);
+    const fresh = freshnessInfo(list[0].freshness, readAt || null);
+    if (fresh.stale) card.classList.add("is-stale");
+
+    const title = el("div", "qcard-title");
+    title.append(agentAvatar(providerId, 18), el("h3", "", list[0].name || meta.name));
+    if (list[0].plan) title.append(el("span", "mh-pill live", list[0].plan));
+    if (readAt) {
+      title.append(el("span", `mh-pill ${fresh.stale ? "warn" : fresh.cls}`, fresh.stale ? "陈旧 >30m" : fresh.label));
+    }
+    id.append(title);
+
+    const bits = ["个人实时额度"];
+    if (list.length > 1) bits.push(`${list.length} 个账号`);
     if (readAt) bits.push("读于 " + ago(readAt));
     if (bits.length) id.append(el("div", "qcard-sub", bits.join(" · ")));
     top.append(id);

@@ -1,9 +1,10 @@
 // 视图 1：总览（5 KPI 卡片 + 防爆建议 + 待办审批 + 活跃会话 + 核心额度快览）
 import { agentAvatar, askCard, attachTooltip, el, equalizer, linearMeter } from "../shared/components.mjs";
-import { ago, fmtLatency, fmtMoney, fmtPct, phaseText, quotaMetric, shortNum, until } from "../shared/format.mjs";
+import { ago, fmtLatency, fmtMoney, fmtPct, freshnessInfo, phaseText, quotaMetric, shortNum, until } from "../shared/format.mjs";
 import { clientMeta, uiIcon } from "../shared/icons.mjs";
 import { api } from "../shared/api.mjs";
 import { mountOrUpdate3DReceipt } from "../shared/receipt3d.mjs";
+import { resolveHudEngines, statusLabel } from "../hud/engine-bar.mjs";
 
 function buildChannelSetupCard(channels, onChanged) {
   const hooked = channels?.hooked ?? [];
@@ -60,6 +61,82 @@ export function renderOverview(body, actEl, ctx) {
   actEl.append(refreshBtn);
 
   const frag = document.createDocumentFragment();
+
+  // 0. 数据可信度自检栏（会话 / Token 口径 / 额度新鲜度 / 网络画像透明一眼核验）
+  const trustBar = el("div", "trust-bar");
+  const trustItems = el("div", "trust-items");
+  const sessSync = store.state?.at ? ago(store.state.at) : "等待扫描";
+  const qFresh = freshnessInfo(store.quotas?.freshness, store.quotas?.providerAt);
+  const qStaleN = store.quotas?.staleCount ?? 0;
+  const tokModeLbl = tokens?.source === "hybrid" ? "网关+本地去重" : tokens?.source === "ledger" ? "网关账簿" : "本地转录";
+  const netLbl = store.network?.label || "自动探测";
+  trustItems.append(
+    el("span", "trust-chip", `会话同步：${sessSync}`),
+    el("span", "trust-chip", `Token 口径：${tokModeLbl}`),
+    el("span", `trust-chip ${qStaleN > 0 ? "warn" : qFresh.cls}`, `个人额度：${qFresh.label}${qStaleN > 0 ? ` (${qStaleN} 项陈旧)` : ""}`),
+    el("span", `trust-chip ${store.network?.profile === "offline" ? "warn" : "ok"}`, `网络画像：${netLbl}`),
+  );
+  const trustActs = el("div", "trust-acts");
+  const qSyncBtn = el("button", "mh-btn ghost xs", "强刷额度");
+  qSyncBtn.type = "button";
+  qSyncBtn.addEventListener("click", async () => {
+    qSyncBtn.disabled = true;
+    qSyncBtn.textContent = "刷新中…";
+    await actions.forceRefreshQuotas?.();
+    qSyncBtn.disabled = false;
+    qSyncBtn.textContent = "强刷额度";
+  });
+  const sSyncBtn = el("button", "mh-btn ghost xs", "重扫会话");
+  sSyncBtn.type = "button";
+  sSyncBtn.addEventListener("click", async () => {
+    sSyncBtn.disabled = true;
+    sSyncBtn.textContent = "扫描中…";
+    await actions.forceRefreshState?.();
+    sSyncBtn.disabled = false;
+    sSyncBtn.textContent = "重扫会话";
+  });
+  trustActs.append(sSyncBtn, qSyncBtn);
+  trustBar.append(trustItems, trustActs);
+  frag.append(trustBar);
+
+  // 0.5 实时工作台（谁在真干活 / 工作证明 / 一键操作；后台挂机进程单独隔离不误导）
+  const liveEngines = resolveHudEngines({
+    agents: store.agents,
+    state: store.state,
+    channel: store.channel,
+    settings,
+  });
+  const workingNow = liveEngines.all.filter((e) => e.status === "waiting" || e.status === "working" || e.status === "done");
+  const bgIdle = liveEngines.backgroundProcs ?? [];
+  const wbCard = el("section", "card");
+  const wbHead = el("div", "card-head");
+  wbHead.append(
+    el("h2", "", workingNow.length ? `实时工作台（${workingNow.length} 个活跃）` : "实时工作台（当前全部空闲）"),
+    el("span", "hint", bgIdle.length ? `另有 ${bgIdle.length} 个后台挂机进程（未工作）` : "严格真工作优先判定"),
+  );
+  wbCard.append(wbHead);
+  if (workingNow.length) {
+    const wbGrid = el("div", "wb-grid");
+    for (const eng of workingNow.slice(0, 6)) {
+      const item = el("div", `wb-item st-${eng.status}`);
+      const top = el("div", "wb-top");
+      const id = el("div", "rank-name");
+      id.append(agentAvatar(eng.id, 20), el("b", "", eng.name), el("span", `mh-pill ${eng.status === "waiting" ? "warn" : eng.status === "working" ? "ok" : "live"}`, eng.proof?.stage || statusLabel(eng.status)));
+      const focusBtn = el("button", "mh-btn ghost xs", "前置窗口");
+      focusBtn.type = "button";
+      focusBtn.addEventListener("click", () => api.launchAgent({ client: eng.id, sessionId: eng.latestSession?.id || "", project: eng.latestSession?.project || "", mode: "focus" }));
+      top.append(id, focusBtn);
+      item.append(top);
+      item.append(el("div", "wb-proof", [eng.proof?.summary || "无会话摘要", eng.proof?.sourceLabel, eng.proof?.ageText].filter(Boolean).join(" · ")));
+      wbGrid.append(item);
+    }
+    wbCard.append(wbGrid);
+  } else {
+    wbCard.append(el("div", "empty-box", bgIdle.length
+      ? `当前无 Agent 在生成或等待审批。后台已打开但空闲的进程：${bgIdle.map((e) => e.short).join("、")}。`
+      : "当前没有运行中的 Agent 任务，打开任意编码工具开始对话后会实时呈现工作证明。"));
+  }
+  frag.append(wbCard);
 
   // 1. 顶部 5 块 KPI 瓦片
   const worst = summaryProviders[0] ?? null;

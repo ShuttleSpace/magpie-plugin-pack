@@ -76,6 +76,18 @@ export function fmtPct(ratio) {
   return Math.round(ratio * 1000) / 10 + "%";
 }
 
+export function freshnessInfo(freshness, readAtMs, now = Date.now()) {
+  let st = freshness;
+  let ageMs = Number.isFinite(readAtMs) && readAtMs > 0 ? Math.max(0, now - readAtMs) : null;
+  if (!st && ageMs != null) {
+    st = ageMs <= 10 * 60_000 ? "fresh" : ageMs <= 30 * 60_000 ? "aging" : "stale";
+  }
+  if (st === "fresh") return { state: "fresh", label: "实时", cls: "ok", stale: false, ageMs };
+  if (st === "aging") return { state: "aging", label: "较旧", cls: "warn", stale: false, ageMs };
+  if (st === "stale") return { state: "stale", label: "陈旧", cls: "stale", stale: true, ageMs };
+  return { state: "unknown", label: "未知", cls: "", stale: false, ageMs };
+}
+
 export function ago(ms) {
   if (!Number.isFinite(ms) || ms <= 0) return "";
   const d = Math.max(0, Date.now() - ms);
@@ -211,6 +223,10 @@ export function buildResetCarouselItems(providers, quotas, { limit = 12, intelRe
       resetsAt: hasReset ? rawReset : null,
       resetMs: hasReset ? parsedReset : Number.MAX_SAFE_INTEGER,
       runsOut: p.runsOut || "",
+      readAt: p.readAt || null,
+      readAtMs: p.readAtMs || null,
+      freshness: p.freshness || "unknown",
+      stale: Boolean(p.stale),
     });
   }
 
@@ -309,7 +325,7 @@ export function summarizeProviders(quotas, opts = {}) {
     ? allAccounts
     : allAccounts.filter((a) => usedSet.has(a.provider));
 
-  const add = (provider, name, plan, user, w) => {
+  const add = (provider, name, plan, user, w, meta = {}) => {
     const p = percentOf(w);
     if (p == null) return;
     const prev = byProvider.get(provider);
@@ -323,6 +339,10 @@ export function summarizeProviders(quotas, opts = {}) {
         usedPct: p,
         resetsAt: w.resetsAt || w.resetAt || null,
         runsOut: w.runsOut || null,
+        readAt: meta.readAt || null,
+        readAtMs: meta.readAtMs || null,
+        freshness: meta.freshness || "unknown",
+        stale: Boolean(meta.stale),
         windows: (prev?.windows ?? []).concat({ name: w.name || w.shortLabel || "额度", usedPct: p, resetsAt: w.resetsAt || w.resetAt || null }),
       });
     } else {
@@ -336,7 +356,16 @@ export function summarizeProviders(quotas, opts = {}) {
     // 优先使用非 aside 主窗口（如 WorkBuddy 的 Total credits），没有主窗口时再退回 sub-windows
     const primaries = ws.filter((w) => !w.aside);
     const chosen = primaries.length ? primaries : ws;
-    for (const w of chosen) add(a.provider, a.name, a.plan, a.user, w);
+    const readAtMs = a.readAtMs ?? (a.readAt ? Date.parse(a.readAt) || null : null);
+    const fresh = freshnessInfo(a.freshness, readAtMs);
+    for (const w of chosen) {
+      add(a.provider, a.name, a.plan, a.user, w, {
+        readAt: a.readAt || null,
+        readAtMs,
+        freshness: fresh.state,
+        stale: fresh.stale,
+      });
+    }
   }
   // 兜底：若 magpie 聚合额度为空，用自家 CLI 读取的 claude/codex 额度
   if (!byProvider.size) {

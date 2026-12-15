@@ -122,6 +122,119 @@
 .pet-svg.mood-happy .pet-body-group { animation: pet-happy 0.55s ease-in-out infinite; }
 .pet-svg.mood-alert .pet-body-group { animation: pet-shake 1.4s ease-in-out infinite; }
 
+/* 拟真喜鹊多姿态关节动效（展翅飞翔 / 滑翔 / 蹦跳 / 歪头 / 理羽 / 拎起扑腾） */
+.pet-sprite-wrap.facing-right .pet-svg {
+  transform: scaleX(-1) rotate(var(--pet-tilt, 0deg));
+}
+.pet-sprite-wrap.facing-left .pet-svg {
+  transform: scaleX(1) rotate(var(--pet-tilt, 0deg));
+}
+.pet-svg.pose-fly .pet-body-group { animation: pet-fly-bob 0.34s ease-in-out infinite; }
+.pet-svg.pose-glide .pet-body-group { animation: pet-glide-float 1.1s ease-in-out infinite; }
+.pet-svg.pose-hop .pet-body-group { animation: pet-hop-arc 0.42s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+.pet-svg.pose-picked .pet-body-group { animation: pet-flutter 0.18s linear infinite; }
+.pet-svg.pose-tilt .pet-head-group { transform-origin: 43px 46px; animation: pet-head-tilt 1.8s ease-in-out infinite; }
+.pet-svg.pose-preen .pet-head-group { transform-origin: 43px 46px; animation: pet-preen 0.7s ease-in-out infinite; }
+.pet-svg.pose-fly .pet-wing-front,
+.pet-svg.pose-picked .pet-wing-front,
+.pet-svg.pose-celebrate .pet-wing-front {
+  transform-origin: 58px 62px;
+  animation: pet-wing-beat-front 0.26s ease-in-out infinite;
+}
+.pet-svg.pose-fly .pet-wing-back,
+.pet-svg.pose-picked .pet-wing-back,
+.pet-svg.pose-celebrate .pet-wing-back {
+  transform-origin: 56px 60px;
+  animation: pet-wing-beat-back 0.26s ease-in-out infinite;
+}
+.pet-svg.pose-glide .pet-wing-front {
+  transform-origin: 58px 62px;
+  animation: pet-wing-glide 1.4s ease-in-out infinite;
+}
+.pet-svg .pet-tail-group {
+  transform-origin: 74px 76px;
+  animation: pet-tail-balance 2.8s ease-in-out infinite;
+}
+.pet-svg.pose-fly .pet-tail-group,
+.pet-svg.pose-glide .pet-tail-group {
+  animation: pet-tail-balance 0.7s ease-in-out infinite;
+}
+
+.pet-treat-fx {
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 16px;
+  pointer-events: none;
+  z-index: 6;
+  animation: pet-treat-drop 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.pet-say.is-action {
+  cursor: pointer;
+  border-color: rgba(56, 189, 248, 0.45);
+}
+.pet-say.is-action:hover {
+  border-color: var(--primary);
+  background: rgba(var(--hud-rgb), 0.98);
+}
+.pet-affinity-tag {
+  font-size: 9.5px;
+  font-weight: 650;
+  color: #f472b6;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(244, 114, 182, 0.14);
+}
+
+@keyframes pet-fly-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes pet-glide-float {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-3px) rotate(2deg); }
+}
+@keyframes pet-hop-arc {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  45% { transform: translateY(-10px) scale(0.95, 1.06); }
+  85% { transform: translateY(1px) scale(1.06, 0.93); }
+}
+@keyframes pet-flutter {
+  0%, 100% { transform: rotate(-4deg) translateY(0); }
+  50% { transform: rotate(4deg) translateY(-2px); }
+}
+@keyframes pet-head-tilt {
+  0%, 100% { transform: rotate(0deg); }
+  35%, 65% { transform: rotate(-14deg); }
+}
+@keyframes pet-preen {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(18deg) translate(3px, 4px); }
+}
+@keyframes pet-wing-beat-front {
+  0%, 100% { transform: rotate(-16deg) scaleY(1); }
+  50% { transform: rotate(26deg) scaleY(0.76); }
+}
+@keyframes pet-wing-beat-back {
+  0%, 100% { transform: rotate(14deg) scaleY(1); }
+  50% { transform: rotate(-22deg) scaleY(0.78); }
+}
+@keyframes pet-wing-glide {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(3deg); }
+}
+@keyframes pet-tail-balance {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(7deg); }
+}
+@keyframes pet-treat-drop {
+  0% { opacity: 0; transform: translate(-50%, -14px) scale(0.8); }
+  25% { opacity: 1; }
+  80% { opacity: 1; transform: translate(-50%, 18px) scale(1.1); }
+  100% { opacity: 0; transform: translate(-50%, 26px) scale(0.5); }
+}
+
 .pet-svg .pet-eyes {
   transform-origin: 64px 58px;
   animation: pet-blink 4.5s infinite;

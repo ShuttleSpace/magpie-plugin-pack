@@ -46,6 +46,7 @@ let menuOpen = false;
 let readySignaled = false;
 let sseConnected = false;
 let chitchat = "";
+let chitchatAction = null; // { label, onClick } 可点击语义气泡（直达会话/窗口）
 let chitchatTimer = null;
 let blurTimer = null;
 let happyUntil = 0;
@@ -54,9 +55,263 @@ let seenAskIds = new Set();
 let baselineDone = false;
 let seenForecastIds = new Set();
 let forecastBaselineDone = false;
+let prevWorkingMap = new Map(); // client -> { sessionId, title, project }
+let workBaselineDone = false;
 let lastRenderSig = "";
 let deferredRender = false;
 let todoPriority = "normal";
+
+// ── 自由飞行、拟真姿态与深度互动状态 ──────────────────────────
+let petPose = "perch"; // perch | tilt | hop | fly | glide | preen | picked | sleep | celebrate
+let petFacing = "left"; // left | right
+let petTiltDeg = 0;
+let petEnv = {
+  work: { x: 0, y: 0, w: 1920, h: 1040 },
+  pet: null,
+  hud: null,
+  cursor: null,
+  clickThrough: false,
+};
+let flightAnim = null; // { raf, x, y, tx, ty, startAt, dur }
+let autoBehaviorTimer = null;
+let treatFxTimer = null;
+let showTreatFx = false;
+let rubState = { lastX: 0, flips: 0, lastDir: 0, since: 0 };
+
+function affinityLevel(exp = 0) {
+  const n = Math.max(0, Number(exp) || 0);
+  if (n >= 120) return { lv: 5, title: "灵魂挚友", next: null };
+  if (n >= 60) return { lv: 4, title: "默契搭档", next: 120 };
+  if (n >= 25) return { lv: 3, title: "亲密伙伴", next: 60 };
+  if (n >= 8) return { lv: 2, title: "熟络小鹊", next: 25 };
+  return { lv: 1, title: "初遇林鹊", next: 8 };
+}
+
+function addAffinity(delta = 1) {
+  const petCfg = store.settings?.pet ?? {};
+  const next = Math.min(100000, (Number(petCfg.affinity) || 0) + delta);
+  store.settings = { ...(store.settings ?? {}), pet: { ...petCfg, affinity: next } };
+  api.saveSettings({ pet: { affinity: next } }).catch(() => {});
+  return next;
+}
+
+window.__magpiePetEnv = (env) => {
+  if (!env || typeof env !== "object") return;
+  petEnv = {
+    work: env.work || petEnv.work,
+    pet: env.pet || petEnv.pet,
+    hud: env.hud || petEnv.hud,
+    cursor: env.cursor || petEnv.cursor,
+    clickThrough: Boolean(env.clickThrough),
+  };
+};
+
+function stopFlight() {
+  if (flightAnim?.raf) cancelAnimationFrame(flightAnim.raf);
+  flightAnim = null;
+  petTiltDeg = 0;
+}
+
+function setSpriteTransformLive() {
+  const wrap = root.querySelector(".pet-sprite-wrap");
+  if (!wrap) return;
+  wrap.classList.toggle("facing-right", petFacing === "right");
+  wrap.classList.toggle("facing-left", petFacing !== "right");
+  wrap.style.setProperty("--pet-tilt", `${petTiltDeg.toFixed(1)}deg`);
+}
+
+function flyTo(tx, ty, { durationMs = 1150, hopOnly = false, onArrive = null } = {}) {
+  if (store.settings?.pet?.sleep || cardOpen || menuOpen) return;
+  stopFlight();
+  const work = petEnv.work || { x: 0, y: 0, w: 1920, h: 1040 };
+  const pw = petEnv.pet?.w || 124;
+  const ph = petEnv.pet?.h || 132;
+  const sx = petEnv.pet?.x ?? (work.x + work.w - pw - 24);
+  const sy = petEnv.pet?.y ?? (work.y + work.h - ph - 18);
+  const clampedTx = Math.min(work.x + work.w - pw - 8, Math.max(work.x + 8, tx));
+  const clampedTy = Math.min(work.y + work.h - ph - 8, Math.max(work.y + 8, ty));
+  const dx = clampedTx - sx;
+  const dy = clampedTy - sy;
+  if (Math.hypot(dx, dy) < 12) {
+    onArrive?.();
+    return;
+  }
+
+  petFacing = dx >= 0 ? "right" : "left";
+  const arch = hopOnly ? Math.min(34, Math.abs(dx) * 0.25 + 14) : Math.min(140, Math.hypot(dx, dy) * 0.28 + 40);
+  const cx = (sx + clampedTx) / 2;
+  const cy = Math.max(work.y + 8, Math.min(sy, clampedTy) - arch);
+  const startAt = performance.now();
+  petPose = hopOnly ? "hop" : "fly";
+  render(true);
+
+  const step = (now) => {
+    const t = Math.min(1, (now - startAt) / durationMs);
+    const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    const inv = 1 - ease;
+    const x = inv * inv * sx + 2 * inv * ease * cx + ease * ease * clampedTx;
+    const y = inv * inv * sy + 2 * inv * ease * cy + ease * ease * clampedTy;
+
+    // 抛物线切线计算俯仰倾角与前半段振翅、后半段滑翔切换
+    const vx = 2 * inv * (cx - sx) + 2 * ease * (clampedTx - cx);
+    const vy = 2 * inv * (cy - sy) + 2 * ease * (clampedTy - cy);
+    petTiltDeg = Math.max(-18, Math.min(18, (vy / (Math.abs(vx) + 120)) * 24));
+    const wantPose = hopOnly ? "hop" : (t > 0.56 && t < 0.92 ? "glide" : "fly");
+    if (wantPose !== petPose) {
+      petPose = wantPose;
+      render(true);
+    } else {
+      setSpriteTransformLive();
+    }
+
+    petEnv.pet = { ...(petEnv.pet || { w: pw, h: ph }), x, y };
+    if (bridge.ok) {
+      bridge.post({ cmd: "move_pet", x: Math.round(x), y: Math.round(y) });
+    }
+
+    if (t < 1) {
+      flightAnim = { raf: requestAnimationFrame(step), x, y, tx: clampedTx, ty: clampedTy, startAt, dur: durationMs };
+    } else {
+      flightAnim = null;
+      petPose = "perch";
+      petTiltDeg = 0;
+      if (bridge.ok) bridge.post({ cmd: "save_pet_pos", x: Math.round(clampedTx), y: Math.round(clampedTy) });
+      render(true);
+      triggerSquash(0.86);
+      onArrive?.();
+    }
+  };
+  flightAnim = { raf: requestAnimationFrame(step), x: sx, y: sy, tx: clampedTx, ty: clampedTy, startAt, dur: durationMs };
+}
+
+function summonToCursor() {
+  bridge.post({ cmd: "get_pet_env" });
+  setTimeout(() => {
+    const work = petEnv.work || { x: 0, y: 0, w: 1920, h: 1040 };
+    const cur = petEnv.cursor;
+    const tx = cur ? cur.x + 28 : work.x + work.w * 0.55;
+    const ty = cur ? cur.y - 46 : work.y + work.h * 0.5;
+    playSound("pet", store.settings?.sound);
+    flyTo(tx, ty, {
+      durationMs: 850,
+      onArrive: () => {
+        happyUntil = Date.now() + 2400;
+        say("啾！飞到你身边啦，有什么吩咐？", 2800);
+      },
+    });
+  }, 60);
+}
+
+function feedPet() {
+  const treats = [
+    ["🫐", "蓝莓浆果", "酸甜爆汁！亲密度 +3 ♥"],
+    ["🌰", "香烤松子", "咔哧咔哧太香啦！亲密度 +3 ♥"],
+    ["🍒", "林间樱桃", "谢谢投喂，干活更有劲啦！亲密度 +3 ♥"],
+  ];
+  const [, name, line] = treats[Math.floor(Math.random() * treats.length)];
+  const nextExp = addAffinity(3);
+  const lv = affinityLevel(nextExp);
+  happyUntil = Date.now() + 3000;
+  showTreatFx = true;
+  clearTimeout(treatFxTimer);
+  treatFxTimer = setTimeout(() => { showTreatFx = false; render(true); }, 950);
+  playSound("complete", store.settings?.sound);
+  triggerSquash(0.76);
+  say(`投喂${name} · ${line}（Lv.${lv.lv} ${lv.title}）`, 3200);
+}
+
+function toggleClickThrough() {
+  const cur = Boolean(store.settings?.pet?.clickThrough);
+  const next = !cur;
+  store.settings = { ...(store.settings ?? {}), pet: { ...(store.settings?.pet ?? {}), clickThrough: next } };
+  bridge.post({ cmd: "set_pet_click_through", enabled: next });
+  api.saveSettings({ pet: { clickThrough: next } }).catch(() => {});
+  if (next) {
+    say("已开启鼠标穿透 · 按住 Alt+Shift 可随时点我", 3400);
+  } else {
+    say("已关闭鼠标穿透，可以正常摸头互动啦～", 2400);
+  }
+}
+
+function scheduleAutoBehavior() {
+  clearTimeout(autoBehaviorTimer);
+  const petCfg = store.settings?.pet ?? {};
+  const mode = petCfg.flightMode || "calm";
+  const baseDelay = mode === "lively" ? 9_000 : 20_000;
+  const jitter = mode === "lively" ? 7_000 : 14_000;
+  autoBehaviorTimer = setTimeout(() => {
+    runAutoBehaviorTick();
+    scheduleAutoBehavior();
+  }, baseDelay + Math.random() * jitter);
+}
+
+function runAutoBehaviorTick() {
+  const petCfg = store.settings?.pet ?? {};
+  if (document.visibilityState === "hidden") return;
+  if (cardOpen || menuOpen || flightAnim) return;
+
+  // 打盹模式偶尔冒一句说梦话（借鉴 dsh-pet）
+  if (petCfg.sleep) {
+    if (Math.random() < 0.25 && petCfg.workChatter !== false) {
+      const dreams = ["Zzz… Token 永远用不完…", "Zzz… 0 个 bug 一次通过…", "Zzz… 好多松子…"];
+      chitchat = dreams[Math.floor(Math.random() * dreams.length)];
+      chitchatAction = null;
+      render(true);
+      clearTimeout(chitchatTimer);
+      chitchatTimer = setTimeout(() => { chitchat = ""; render(true); }, 2800);
+    }
+    return;
+  }
+
+  if (petCfg.freeFlight === false || petCfg.flightMode === "off") {
+    // 静止模式只做原地歪头或理羽微动作
+    petPose = Math.random() < 0.5 ? "tilt" : "preen";
+    render(true);
+    setTimeout(() => { if (!flightAnim) { petPose = "perch"; render(true); } }, 2200);
+    return;
+  }
+
+  bridge.post({ cmd: "get_pet_env" });
+  const work = petEnv.work || { x: 0, y: 0, w: 1920, h: 1040 };
+  const pw = petEnv.pet?.w || 124;
+  const ph = petEnv.pet?.h || 132;
+  const roll = Math.random();
+
+  if (roll < 0.22) {
+    // 原地歪头凝视或理羽抖毛
+    petPose = Math.random() < 0.55 ? "tilt" : "preen";
+    render(true);
+    setTimeout(() => { if (!flightAnim) { petPose = "perch"; render(true); } }, 2400);
+  } else if (roll < 0.45 && petEnv.pet) {
+    // 沿当前高度轻巧蹦跳一小段
+    const stepX = (Math.random() < 0.5 ? -1 : 1) * (90 + Math.random() * 140);
+    flyTo(petEnv.pet.x + stepX, petEnv.pet.y, { durationMs: 650, hopOnly: true });
+  } else if (roll < 0.68 && petCfg.perchOnHud !== false && petEnv.hud) {
+    // 飞到 HUD 栏上方/边缘停栖！
+    const hx = petEnv.hud.x + Math.random() * Math.max(20, petEnv.hud.w - pw);
+    const hy = petEnv.hud.y > work.y + ph + 16 ? petEnv.hud.y - ph + 12 : petEnv.hud.y + petEnv.hud.h + 4;
+    flyTo(hx, hy, { durationMs: 1200 });
+  } else {
+    // 全屏安全区自由巡航停靠（底部/左右边缘为主，不遮挡屏幕正中代码区）
+    const edge = Math.random();
+    let tx;
+    let ty;
+    if (edge < 0.5) {
+      // 停靠底部边缘
+      tx = work.x + 24 + Math.random() * Math.max(100, work.w - pw - 48);
+      ty = work.y + work.h - ph - 14;
+    } else if (edge < 0.75) {
+      // 停靠右侧边缘
+      tx = work.x + work.w - pw - 16;
+      ty = work.y + 80 + Math.random() * Math.max(100, work.h - ph - 140);
+    } else {
+      // 停靠左侧边缘
+      tx = work.x + 16;
+      ty = work.y + 80 + Math.random() * Math.max(100, work.h - ph - 140);
+    }
+    flyTo(tx, ty, { durationMs: 1350 });
+  }
+}
 
 // 阻尼眼动追踪状态（静止 1.5s 自动停止 rAF，空闲 0% CPU）
 let gazeTarget = { x: 0, y: 0 };
@@ -116,16 +371,16 @@ function triggerSquash(depth = 0.84) {
 }
 
 const CHITCHAT_LINES = [
-  "啾啾！我在盯着所有本地 Agent，审批与限流第一时间叫你～",
-  "摸摸头电量 +100%！按 T 打开管家卡，按 D 打开待办清单哦。",
-  "点任意 Agent 图标即可一键前置或启动，省去到处切窗口的麻烦～",
-  "按 S 可以让我打个盹，右键随时换「星轨灵鹊」等 5 套皮肤哦。",
+  "啾啾！林间喜鹊已就位，审批与限流第一时间飞来叫你～",
+  "摸摸头亲密度 +1！按 C 唤我飞到光标旁，按 T 开管家，按 D 记待办。",
+  "开启「自由飞翔」后我会在屏幕边缘和 HUD 上方巡航停栖哦～",
+  "按 X 可开启鼠标穿透（按住 Alt+Shift 随时临时恢复点击）。",
 ];
 
 function sizePx(size) {
-  if (size === "sm") return 72;
-  if (size === "lg") return 104;
-  return 88;
+  if (size === "sm") return 76;
+  if (size === "lg") return 112;
+  return 94;
 }
 
 function resolveMood(engines, asks, petCfg, recommendations) {
@@ -136,16 +391,18 @@ function resolveMood(engines, asks, petCfg, recommendations) {
   if (hasAlert) return "alert";
   const running = (engines?.all ?? []).some((e) => e.status === "working");
   if (running) return "working";
-  if (Date.now() - lastActivityAt > 90_000) return "sleep";
+  if (Date.now() - lastActivityAt > 180_000) return "sleep";
   return "idle";
 }
 
-function say(text, ms = 3600) {
+function say(text, ms = 3600, action = null) {
   if (store.settings?.pet?.sleep) return;
   chitchat = text;
+  chitchatAction = action;
   clearTimeout(chitchatTimer);
   chitchatTimer = setTimeout(() => {
     chitchat = "";
+    chitchatAction = null;
     render(true);
   }, ms);
   render(true);
@@ -322,8 +579,13 @@ function buildQuickCard({ settings, petCfg, skin, asks, engines, providers, toke
     : mood === "working"
       ? "小鹊值守"
       : "小鹊管家";
+  const lv = affinityLevel(petCfg.affinity);
   const titleWrap = el("div", "pet-ctitle-wrap");
-  titleWrap.append(el("span", `pet-mood-dot m-${mood}`), el("span", "pet-btitle", titleText));
+  titleWrap.append(
+    el("span", `pet-mood-dot m-${mood}`),
+    el("span", "pet-btitle", titleText),
+    el("span", "pet-affinity-tag", `Lv.${lv.lv}`),
+  );
 
   // 双标签切换：管家 / 待办
   const tabs = el("div", "pet-tabs");
@@ -611,6 +873,42 @@ function buildContextMenu({ settings, petCfg, skin }) {
   sizeRow.append(sleepOpt, todoOpt);
   menu.append(sizeRow);
 
+  menu.append(el("div", "pet-menu-title", "自由飞行与互动"));
+  const flyRow = el("div", "pet-menu-row");
+  const freeOn = petCfg.freeFlight !== false;
+  const flyOpt = el("button", `pet-chip-opt${freeOn ? " on" : ""}`, freeOn ? "自由飞 · 开" : "自由飞 · 关");
+  flyOpt.type = "button";
+  flyOpt.addEventListener("click", async () => {
+    const next = !freeOn;
+    store.settings = { ...settings, pet: { ...petCfg, freeFlight: next } };
+    if (!next) stopFlight();
+    menuOpen = false;
+    render(true);
+    await api.saveSettings({ pet: { freeFlight: next } });
+    say(next ? "自由飞翔已开启，准备巡航啦！" : "已切换为安静停栖模式", 2400);
+  });
+  const callOpt = el("button", "pet-chip-opt", "唤到光标 (C)");
+  callOpt.type = "button";
+  callOpt.addEventListener("click", () => {
+    menuOpen = false;
+    render(true);
+    summonToCursor();
+  });
+  const feedOpt = el("button", "pet-chip-opt", "投喂浆果");
+  feedOpt.type = "button";
+  feedOpt.addEventListener("click", () => {
+    menuOpen = false;
+    feedPet();
+  });
+  const ctOpt = el("button", `pet-chip-opt${petCfg.clickThrough ? " on" : ""}`, petCfg.clickThrough ? "穿透 · 开" : "鼠标穿透 (X)");
+  ctOpt.type = "button";
+  ctOpt.addEventListener("click", () => {
+    menuOpen = false;
+    toggleClickThrough();
+  });
+  flyRow.append(flyOpt, callOpt, feedOpt, ctOpt);
+  menu.append(flyRow);
+
   const actRow = el("div", "pet-menu-acts");
   const openBtn = el("button", "mh-btn xs primary", "打开指挥台");
   openBtn.type = "button";
@@ -646,7 +944,7 @@ function render(forceDom = false) {
 
   const settings = store.settings ?? {};
   const petCfg = settings.pet ?? {};
-  const skin = params.get("skin") || petCfg.skin || "cyber";
+  const skin = params.get("skin") || petCfg.skin || "real";
   const spriteSize = sizePx(petCfg.size || "md");
   document.documentElement.dataset.theme = effectiveTheme(settings);
   document.documentElement.style.setProperty("--hud-alpha", String(settings.opacity ?? 0.94));
@@ -665,7 +963,9 @@ function render(forceDom = false) {
   const providers = summarizeProvidersSafe(store.quotas, usedProviders, settings);
 
   const mood = resolveMood(engines, asks, petCfg, store.recommendations);
+  const effectivePose = mood === "sleep" ? "sleep" : petPose;
   root.dataset.mood = mood;
+  root.dataset.pose = effectivePose;
 
   const autoShowAsk = asks.length > 0 && petCfg.autoBubble !== false;
   const showCard = autoShowAsk || cardOpen;
@@ -674,7 +974,13 @@ function render(forceDom = false) {
     skin,
     petCfg.size,
     petCfg.sleep,
+    petCfg.freeFlight,
+    petCfg.clickThrough,
+    petCfg.affinity ?? 0,
     mood,
+    effectivePose,
+    petFacing,
+    showTreatFx,
     showCard,
     activeTab,
     menuOpen,
@@ -695,22 +1001,33 @@ function render(forceDom = false) {
 
   const stage = el("div", "pet-stage");
 
-  // ── 1. 上方弹层：右键菜单 > 快捷指挥卡 > 轻气泡台词 ─────────
+  // ── 1. 上方弹层：右键菜单 > 快捷指挥卡 > 轻气泡/语义直达气泡 ──
   if (!showCard) stopCarousel("pet-card-reset");
   if (menuOpen) {
     stage.append(buildContextMenu({ settings, petCfg, skin }));
   } else if (showCard) {
     stage.append(buildQuickCard({ settings, petCfg, skin, asks, engines, providers, tokens: store.tokens, quotas: store.quotas, mood }));
-  } else if (chitchat && !petCfg.sleep) {
-    stage.append(el("div", "hud-glass pet-say", chitchat));
+  } else if (chitchat) {
+    const bubble = el("div", `hud-glass pet-say${chitchatAction ? " is-action" : ""}`, chitchat);
+    if (chitchatAction?.onClick) {
+      bubble.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        chitchatAction.onClick();
+      });
+    }
+    stage.append(bubble);
   }
 
   // ── 2. 小鹊本体 + 悬停快捷浮坞 + 底部信息胶囊 ───────────
   const spriteBox = el("div", "pet-sprite-box");
 
-  const spriteBtn = el("div", "pet-sprite-wrap");
+  const spriteBtn = el("div", `pet-sprite-wrap facing-${petFacing}`);
+  spriteBtn.style.setProperty("--pet-tilt", `${petTiltDeg.toFixed(1)}deg`);
   spriteBtn.setAttribute("role", "button");
-  spriteBtn.append(buildPetSvg(skin, mood, spriteSize));
+  spriteBtn.append(buildPetSvg(skin, mood, spriteSize, effectivePose));
+  if (showTreatFx) {
+    spriteBtn.append(el("span", "pet-treat-fx", "🫐"));
+  }
 
   const workingN = engines.all.reduce((n, e) => n + e.runningSessions, 0);
   const openTodos = store.todos?.openCount ?? 0;
@@ -732,12 +1049,60 @@ function render(forceDom = false) {
     didDrag = false;
   });
   spriteBtn.addEventListener("mousemove", (ev) => {
-    if (!dragStart || didDrag || petCfg.interactive === false) return;
-    if (Math.hypot(ev.screenX - dragStart.x, ev.screenY - dragStart.y) > 4) {
-      didDrag = true;
-      suppressClick = true;
-      dragStart = null;
-      bridge.post({ cmd: "drag_pet" });
+    // 1. 拖拽拎起检测
+    if (dragStart && !didDrag && petCfg.interactive !== false) {
+      if (Math.hypot(ev.screenX - dragStart.x, ev.screenY - dragStart.y) > 4) {
+        didDrag = true;
+        suppressClick = true;
+        dragStart = null;
+        stopFlight();
+        petPose = "picked";
+        render(true);
+        bridge.post({ cmd: "drag_pet" });
+        setTimeout(() => {
+          if (petPose === "picked") {
+            petPose = "glide";
+            render(true);
+            setTimeout(() => {
+              if (!flightAnim) {
+                petPose = "perch";
+                render(true);
+                triggerSquash(0.84);
+              }
+            }, 420);
+          }
+        }, 650);
+        return;
+      }
+    }
+    // 2. 抚摸头顶识别（借鉴 Coopanion：在头部上方来回轻拂触发蹭蹭与亲密度 +1）
+    if (!dragStart && !petCfg.sleep && petCfg.interactive !== false) {
+      const rect = spriteBtn.getBoundingClientRect();
+      const relY = ev.clientY - rect.top;
+      if (relY >= 0 && relY <= rect.height * 0.48) {
+        const now = Date.now();
+        if (now - rubState.since > 1400) rubState = { lastX: ev.clientX, flips: 0, lastDir: 0, since: now };
+        const dx = ev.clientX - rubState.lastX;
+        if (Math.abs(dx) > 9) {
+          const dir = dx > 0 ? 1 : -1;
+          if (rubState.lastDir && dir !== rubState.lastDir) {
+            rubState.flips++;
+            if (rubState.flips >= 3) {
+              rubState = { lastX: ev.clientX, flips: 0, lastDir: 0, since: 0 };
+              const nextExp = addAffinity(1);
+              const lv = affinityLevel(nextExp);
+              happyUntil = Date.now() + 2600;
+              petPose = "tilt";
+              playSound("pet", settings.sound);
+              triggerSquash(0.78);
+              say(`啾啾～好舒服！(亲密度 Lv.${lv.lv} · ${nextExp})`, 2800);
+              setTimeout(() => { if (!flightAnim) { petPose = "perch"; render(true); } }, 1800);
+            }
+          }
+          rubState.lastDir = dir;
+          rubState.lastX = ev.clientX;
+        }
+      }
     }
   });
   spriteBtn.addEventListener("mouseup", () => {
@@ -765,9 +1130,11 @@ function render(forceDom = false) {
     }
     cardOpen = false;
     menuOpen = false;
+    const nextExp = addAffinity(1);
+    const lv = affinityLevel(nextExp);
     happyUntil = Date.now() + 2600;
     playSound("pet", settings.sound);
-    say(CHITCHAT_LINES[Math.floor(Math.random() * CHITCHAT_LINES.length)], 3200);
+    say(`${CHITCHAT_LINES[Math.floor(Math.random() * CHITCHAT_LINES.length)]}（Lv.${lv.lv}）`, 3200);
     triggerSquash(0.76);
   });
   spriteBtn.addEventListener("contextmenu", (ev) => {
@@ -835,6 +1202,26 @@ function render(forceDom = false) {
     toggleSleepMode();
   });
 
+  const dFeed = el("button", "pet-dock-btn");
+  dFeed.type = "button";
+  dFeed.textContent = "🫐";
+  dFeed.style.fontSize = "11px";
+  attachTooltip(dFeed, "投喂浆果（亲密度 +3）");
+  dFeed.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    feedPet();
+  });
+
+  const dFly = el("button", "pet-dock-btn");
+  dFly.type = "button";
+  dFly.textContent = "🕊";
+  dFly.style.fontSize = "11px";
+  attachTooltip(dFly, "唤小鹊飞到光标旁 (C)");
+  dFly.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    summonToCursor();
+  });
+
   const dDash = el("button", "pet-dock-btn");
   dDash.type = "button";
   dDash.append(uiIcon("external", 12));
@@ -844,7 +1231,7 @@ function render(forceDom = false) {
     openDashboard();
   });
 
-  dock.append(dCard, dTodo, dSkin, dSleep, dDash);
+  dock.append(dCard, dTodo, dFeed, dFly, dSkin, dSleep, dDash);
   spriteBox.append(dock);
 
   // 地面信息胶囊（6 档工作状态联动 + 待办与重置遥测）
@@ -939,11 +1326,21 @@ window.addEventListener("keydown", (ev) => {
   } else if (k === "s") {
     ev.preventDefault();
     toggleSleepMode();
+  } else if (k === "c") {
+    ev.preventDefault();
+    summonToCursor();
+  } else if (k === "f") {
+    ev.preventDefault();
+    feedPet();
+  } else if (k === "x") {
+    ev.preventDefault();
+    toggleClickThrough();
   } else if (ev.key === " ") {
     ev.preventDefault();
     if (store.settings?.pet?.sleep) {
       toggleSleepMode();
     } else {
+      addAffinity(1);
       happyUntil = Date.now() + 2400;
       playSound("pet", store.settings?.sound);
       say(CHITCHAT_LINES[Math.floor(Math.random() * CHITCHAT_LINES.length)], 3000);
@@ -1091,6 +1488,51 @@ async function pollAll(force = false) {
           });
         }
       }
+      // 真实 Agent 语义伴随播报（借鉴 dsh-pet：工作起飞报信 + 完成衔枝报喜 + 点击直达会话）
+      const enginesNow = resolveHudEngines({
+        agents: store.agents,
+        state: store.state,
+        channel: store.channel,
+        settings: store.settings,
+      });
+      const curWorking = new Map();
+      for (const e of enginesNow.all) {
+        if (e.status === "working") {
+          curWorking.set(e.id, {
+            id: e.id,
+            short: e.short,
+            sessionId: e.latestSession?.id || "",
+            summary: e.proof?.summary || e.latestSession?.title || e.proof?.stage || "处理任务",
+          });
+        }
+      }
+      if (!workBaselineDone) {
+        prevWorkingMap = curWorking;
+        workBaselineDone = true;
+      } else if (store.settings?.pet?.workChatter !== false && !store.settings?.pet?.sleep) {
+        // 新开始工作的 Agent：弹出语义气泡
+        for (const [cid, info] of curWorking.entries()) {
+          if (!prevWorkingMap.has(cid)) {
+            lastActivityAt = Date.now();
+            say(`⚡ ${info.short} 正在忙：${info.summary.slice(0, 26)}`, 4200, info.sessionId ? { onClick: () => openSession(info.sessionId) } : null);
+            break;
+          }
+        }
+        // 刚完成的 Agent：衔枝报喜 + 可点击直达
+        for (const [cid, prev] of prevWorkingMap.entries()) {
+          if (!curWorking.has(cid)) {
+            lastActivityAt = Date.now();
+            happyUntil = Date.now() + 3400;
+            petPose = "celebrate";
+            playSound("complete", store.settings?.sound);
+            say(`🎉 ${prev.short} 跑完啦：${prev.summary.slice(0, 24)}（点我直达）`, 5200, prev.sessionId ? { onClick: () => openSession(prev.sessionId) } : null);
+            setTimeout(() => { if (!flightAnim) { petPose = "perch"; render(true); } }, 3200);
+            break;
+          }
+        }
+        prevWorkingMap = curWorking;
+      }
+
       render();
     } catch {
       store.offline = true;
@@ -1105,6 +1547,7 @@ async function pollAll(force = false) {
 }
 
 pollAll(true);
+scheduleAutoBehavior();
 api.subscribeEvents((type) => {
   if (type === "hello") {
     sseConnected = true;

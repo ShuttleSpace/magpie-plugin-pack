@@ -31,14 +31,16 @@ export const HUD_MODES = ["bar", "notch", "orb", "dock"];
 export const POLARITIES = ["remaining", "used"];
 export const CURRENCIES = ["USD", "CNY"];
 export const SOUND_PRESETS = ["magpie", "chime", "wood", "cyber", "mute"];
-export const PET_SKINS = ["cyber", "ink", "pixel", "spirit", "mecha"];
+export const PET_SKINS = ["real", "cyber", "ink", "pixel", "spirit", "mecha"];
 export const PET_SIZES = ["sm", "md", "lg"];
+export const PET_FLIGHT_MODES = ["off", "calm", "lively"];
 export const USAGE_SCOPES = ["all", "gateway"];
 export const RECEIPT_THEMES = ["thermal", "cyber"];
 export const INTEL_PROVIDER_IDS = ["aihot", "si-reset", "vendor-status", "openrouter", "hn", "hf"];
 export const UPDATE_MODES = ["notify", "auto"];
 export const UPDATE_MIRRORS = ["auto", "cn", "official"];
 export const UPDATE_INTERVALS = [0, 6, 12, 24];
+export const NETWORK_PROFILE_MODES = ["auto", "cn-direct", "global-direct", "proxy", "offline"];
 
 export const DEFAULTS = {
   enabled: true,          // 是否拉起桌面桥
@@ -79,6 +81,7 @@ export const DEFAULTS = {
   hudAgents: [],          // 桌面 HUD 里显示并排序的 Engine 列表（空 = 自动精选活跃/已装 Engine）
   hudPinnedAgents: [],    // 用户钉选常驻在 HUD 上的 Engine（即使空闲也保持显示）
   hudShowOnlyActive: true, // 默认仅展示运行中/活跃 Engine + 钉选常驻，零冗余图标
+  hudShowBackgroundProcs: false, // 默认把仅后台进程挂机（无活跃会话）的客户端收纳进抽屉「已打开·空闲」
   hudMaxEngines: 6,       // HUD 最多展示的 Engine 数量（2..12）
   onlyActive: false,      // 只看活跃（在跑 / 等你 / 最近 2 小时有动静）
   showAllProviders: false, // 额度区是否显示「没在用」的 provider（默认只显示在用的）
@@ -113,15 +116,24 @@ export const DEFAULTS = {
   },
   pet: {
     enabled: true,        // 互动桌宠「小鹊」独立窗口（可与顶部 HUD 并存）
-    skin: "cyber",        // cyber（赛博灵鹊）| ink（水墨团鹊）| pixel（像素机甲鹊）| spirit（极简星灵）| mecha（星轨灵鹊）
+    skin: "real",         // real（林间喜鹊）| cyber（赛博灵鹊）| ink（水墨团鹊）| pixel（像素机甲鹊）| spirit（极简星灵）| mecha（星轨灵鹊）
     size: "md",           // sm | md | lg
     x: -1,                // -1 = 自动右下角
     y: -1,
     autoBubble: true,     // 审批/提问/完成时自动在桌宠头顶弹气泡
     showRing: true,       // 点击/悬停可展开圆形 Engine 快捷环
-    interactive: true,    // 允许摸头互动与自由拖拽
+    interactive: true,    // 允许摸头互动、投喂与自由拖拽
     sleep: false,         // 睡觉勿扰模式（点击或按 S 唤醒）
     workChatter: true,    // 跟随工作状态播报动态台词
+    freeFlight: true,     // 允许小鹊在桌面上展翅自由飞行、蹦跳散步与停栖
+    flightMode: "calm",   // off（静止）| calm（舒缓巡游）| lively（活泼高频）
+    perchOnHud: true,     // 允许飞到顶部/底部 HUD 边缘停栖互动
+    clickThrough: false,  // 鼠标穿透（需要操作底层窗口时开启）
+    affinity: 0,          // 亲密度经验值（摸头 / 投喂 / 协作累积）
+  },
+  network: {
+    profile: "auto",      // auto | cn-direct | global-direct | proxy | offline
+    offlineMode: false,   // 强制纯本地离线模式（零外网请求）
   },
   updates: {
     autoCheck: true,          // 自动检查新版本
@@ -226,6 +238,7 @@ export function sanitize(raw) {
     hudAgents: cleanIds(r.hudAgents, 24),
     hudPinnedAgents: [...new Set(cleanIds(r.hudPinnedAgents, 12).map((v) => v.toLowerCase()))],
     hudShowOnlyActive: typeof r.hudShowOnlyActive === "boolean" ? r.hudShowOnlyActive : DEFAULTS.hudShowOnlyActive,
+    hudShowBackgroundProcs: typeof r.hudShowBackgroundProcs === "boolean" ? r.hudShowBackgroundProcs : DEFAULTS.hudShowBackgroundProcs,
     hudMaxEngines: int(r.hudMaxEngines, DEFAULTS.hudMaxEngines, 2, 12),
     agents: cleanIds(r.agents, 24),
     notifications: {
@@ -268,7 +281,19 @@ export function sanitize(raw) {
       interactive: typeof pet.interactive === "boolean" ? pet.interactive : DEFAULTS.pet.interactive,
       sleep: typeof pet.sleep === "boolean" ? pet.sleep : DEFAULTS.pet.sleep,
       workChatter: typeof pet.workChatter === "boolean" ? pet.workChatter : DEFAULTS.pet.workChatter,
+      freeFlight: typeof pet.freeFlight === "boolean" ? pet.freeFlight : DEFAULTS.pet.freeFlight,
+      flightMode: PET_FLIGHT_MODES.includes(pet.flightMode) ? pet.flightMode : DEFAULTS.pet.flightMode,
+      perchOnHud: typeof pet.perchOnHud === "boolean" ? pet.perchOnHud : DEFAULTS.pet.perchOnHud,
+      clickThrough: typeof pet.clickThrough === "boolean" ? pet.clickThrough : DEFAULTS.pet.clickThrough,
+      affinity: int(pet.affinity, DEFAULTS.pet.affinity, 0, 100000),
     },
+    network: (() => {
+      const net = r.network && typeof r.network === "object" ? r.network : {};
+      return {
+        profile: NETWORK_PROFILE_MODES.includes(net.profile) ? net.profile : DEFAULTS.network.profile,
+        offlineMode: typeof net.offlineMode === "boolean" ? net.offlineMode : DEFAULTS.network.offlineMode,
+      };
+    })(),
     updates: (() => {
       const upd = r.updates && typeof r.updates === "object" ? r.updates : {};
       const iv = Number(upd.checkIntervalHours);
@@ -325,6 +350,7 @@ export function writeSettings(patch) {
       : cur.intel,
     sound: p.sound && typeof p.sound === "object" ? { ...cur.sound, ...p.sound } : cur.sound,
     pet: p.pet && typeof p.pet === "object" ? { ...cur.pet, ...p.pet } : cur.pet,
+    network: p.network && typeof p.network === "object" ? { ...cur.network, ...p.network } : cur.network,
     updates: p.updates && typeof p.updates === "object" ? { ...cur.updates, ...p.updates } : cur.updates,
   };
   const next = sanitize(merged);

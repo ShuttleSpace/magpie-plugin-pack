@@ -282,7 +282,27 @@ test("matchProcessName rejects unrelated web wrappers, launcher supports MSIX Co
     channel: { asks: [], sessions: [] },
     settings: sanitize({ hudShowOnlyActive: true }),
   });
-  assert.equal(resOnlineSort.shown[0]?.id, "antigravity", "more recently active online agent ranks ahead of stale background-resident app");
+  assert.equal(resOnlineSort.shown.length, 0, "idle background processes stay off HUD main bar by default");
+  assert.equal(resOnlineSort.backgroundProcs[0]?.id, "antigravity", "more recently active online agent ranks ahead of stale background-resident app");
+
+  const resOnlineShown = resolveHudEngines({
+    agents: {
+      agents: [
+        { id: "codex", name: "Codex", installed: true, running: true },
+        { id: "antigravity", name: "Antigravity", installed: true, running: true },
+      ],
+    },
+    state: {
+      sessions: [],
+      byClient: {
+        codex: { total: 69, running: 0, waiting: 0, latestMs: now - 7_200_000 },
+        antigravity: { total: 47, running: 0, waiting: 0, latestMs: now - 300_000 },
+      },
+    },
+    channel: { asks: [], sessions: [] },
+    settings: sanitize({ hudShowOnlyActive: true, hudShowBackgroundProcs: true }),
+  });
+  assert.equal(resOnlineShown.shown[0]?.id, "antigravity", "when hudShowBackgroundProcs is enabled, recently active online agent ranks first");
 });
 
 test("shortUntil and upcomingResets format and sort reset forecasts accurately", () => {

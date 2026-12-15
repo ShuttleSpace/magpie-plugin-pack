@@ -9,21 +9,29 @@
 // 率靠它）。unref 不挡进程退出；读失败静默跳过（下轮再试）。返回停手
 // 函数（测试用）。
 export function startQuotaSampler(engine) {
+  // 测试隔离环境或临时端口下跳过无谓的真实 CLI 采样，避免测试结束时遗留子进程
+  if (process.env.MAGPIE_AGENTS_HOME || process.env.MAGPIE_HUD_PAGE_PORT === "0") {
+    return () => {};
+  }
   const tick = async () => {
     try {
       const { QuotaHistory } = await import("./usage/history.mjs");
       new QuotaHistory().record(await engine.listQuotas());
     } catch { /* 读不动就跳过这轮 */ }
   };
-  tick(); // 立即首采
+  const initTimer = setTimeout(tick, 1200);
+  initTimer.unref?.();
   const timer = setInterval(tick, 10 * 60_000);
   timer.unref?.();
-  return () => clearInterval(timer);
+  return () => {
+    clearTimeout(initTimer);
+    clearInterval(timer);
+  };
 }
 
 export async function bridgeEngine() {
   try {
-    const [{ listSessions }, { Journal }, { listQuotas }, { createMessaging }, { QuotaHistory }, { tokenUsage }, { providerQuotas }, { quotaHistory: providerQuotaHistory }, { sessionDetail }, { detectAgents, refreshAgentsRuntime }] = await Promise.all([
+    const [{ listSessions }, { Journal }, { listQuotas }, { createMessaging }, { QuotaHistory }, { tokenUsage }, { providerQuotas, resetProviderQuotaCache }, { quotaHistory: providerQuotaHistory }, { sessionDetail }, { detectAgents, refreshAgentsRuntime }] = await Promise.all([
       import("./sessions.mjs"),
       import("./journal.mjs"),
       import("./usage/index.mjs"),
@@ -41,7 +49,11 @@ export async function bridgeEngine() {
       listQuotas,
       quotaHistory: () => new QuotaHistory(),
       tokenUsage: (period, opts) => tokenUsage(period, opts),
-      providerQuotas: () => providerQuotas(),
+      providerQuotas: (opts) => {
+        if (opts?.force) resetProviderQuotaCache();
+        return providerQuotas();
+      },
+      resetProviderQuotaCache,
       agents: (opts) => detectAgents(opts),
       refreshAgents: (force) => refreshAgentsRuntime(force),
       providerQuotaHistory: (sinceMs) => providerQuotaHistory(sinceMs),

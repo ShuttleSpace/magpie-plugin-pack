@@ -15,8 +15,16 @@ import { agentsRoot, atomicWriteJson } from "./delivery/claude.mjs";
 import { channelRoot } from "./channel.mjs";
 import { autoConnectAll, channelsOverview, syncInstalledHooks, uninstallAllHooks } from "./channel-auto.mjs";
 import { clearFailMark, desktopBinary, desktopCacheDir, desktopStatus, retryDesktop, stopAllHudProcesses } from "./desktop.mjs";
-import { readSettings, resetSettings, settingsPath } from "./settings.mjs";
+import { readSettings, resetSettings, settingsPath, writeSettings } from "./settings.mjs";
 import { listTodos, todosPath } from "./todos.mjs";
+import {
+  adaptiveTimeoutMs,
+  getNetworkSnapshot,
+  isCircuitOpen,
+  recordNetworkFailure,
+  recordNetworkSuccess,
+  resetNetworkState,
+} from "./network.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url)); // lib/
 export const PLUGIN_ROOT = resolve(HERE, "..");
@@ -390,7 +398,8 @@ export async function checkForUpdates({
   const intervalMs = Math.max(0, Number(updCfg.checkIntervalHours ?? 6)) * 3_600_000;
   const now = nowFn();
 
-  const offline = env.MAGPIE_HUD_OFFLINE === "1" || env.MAGPIE_HUD_INTEL_OFFLINE === "1";
+  const netSnap = getNetworkSnapshot({ settings, env });
+  const offline = env.MAGPIE_HUD_OFFLINE === "1" || env.MAGPIE_HUD_INTEL_OFFLINE === "1" || netSnap.profile === "offline";
   if (offline) {
     const cachedSources = Array.isArray(cachedData?.sources) ? cachedData.sources : [];
     const out = buildUpdatePayload({
@@ -412,7 +421,7 @@ export async function checkForUpdates({
     return { ...cachedData, cached: true, offline: false };
   }
 
-  const preferCn = updCfg.useMirror === "cn" || (updCfg.useMirror !== "official" && host.chinaMirror);
+  const preferCn = updCfg.useMirror === "cn" || (updCfg.useMirror !== "official" && (host.chinaMirror || netSnap.recommendedMirror === "cn"));
   const npmPrimary = preferCn
     ? { id: "npmmirror", label: "npm 国内镜像", url: `https://registry.npmmirror.com/${encodeURIComponent(pkg.name)}/latest` }
     : { id: "npmjs", label: "npm 官方源", url: `https://registry.npmjs.org/${encodeURIComponent(pkg.name)}/latest` };
@@ -421,21 +430,33 @@ export async function checkForUpdates({
     : { id: "npmmirror", label: "npm 国内镜像", url: `https://registry.npmmirror.com/${encodeURIComponent(pkg.name)}/latest` };
 
   const ghUrl = `https://api.github.com/repos/${GITHUB_REPO}/releases?per_page=10`;
+  const useCustomFetch = typeof fetchFn === "function" && fetchFn !== fetch;
 
   const probeNpm = async (spec) => {
-    const r = await fetchJsonWithTimeout(spec.url, fetchFn);
+    if (!force && !useCustomFetch && isCircuitOpen(spec.id)) {
+      return { id: spec.id, label: spec.label, status: "circuit-open", error: "熔断冷却中（已跳过防阻塞）", checkedAt: now };
+    }
+    const t0 = Date.now();
+    const r = await fetchJsonWithTimeout(spec.url, fetchFn, adaptiveTimeoutMs(spec.id, { settings, env }));
     if (r.ok && r.json?.version) {
+      recordNetworkSuccess(spec.id, Date.now() - t0);
       return { id: spec.id, label: spec.label, status: "ok", version: String(r.json.version), checkedAt: now };
     }
     if (r.status === 404) {
       return { id: spec.id, label: spec.label, status: "not-published", error: "尚未发布到该 npm 仓库", checkedAt: now };
     }
+    recordNetworkFailure(spec.id, r.error || `HTTP ${r.status}`);
     return { id: spec.id, label: spec.label, status: "error", error: r.error || `HTTP ${r.status}`, checkedAt: now };
   };
 
   const probeGitHub = async () => {
-    const r = await fetchJsonWithTimeout(ghUrl, fetchFn);
+    if (!force && !useCustomFetch && isCircuitOpen("github")) {
+      return { id: "github", label: "GitHub Releases", status: "circuit-open", error: "熔断冷却中（已跳过防阻塞）", checkedAt: now };
+    }
+    const t0 = Date.now();
+    const r = await fetchJsonWithTimeout(ghUrl, fetchFn, adaptiveTimeoutMs("github", { settings, env }));
     if (r.ok && Array.isArray(r.json)) {
+      recordNetworkSuccess("github", Date.now() - t0);
       const rel = r.json.find((item) => !item.draft && typeof item.tag_name === "string" && item.tag_name.startsWith(RELEASE_TAG_PREFIX));
       if (!rel) {
         return { id: "github", label: "GitHub Releases", status: "not-published", error: "未找到 hud-v* 正式发行版", checkedAt: now };
@@ -455,6 +476,7 @@ export async function checkForUpdates({
     if (r.status === 403 || r.status === 429) {
       return { id: "github", label: "GitHub Releases", status: "rate-limited", error: `GitHub API 限流 (HTTP ${r.status})`, checkedAt: now };
     }
+    recordNetworkFailure("github", r.error || `HTTP ${r.status}`);
     return { id: "github", label: "GitHub Releases", status: "error", error: r.error || `HTTP ${r.status}`, checkedAt: now };
   };
 
@@ -1106,6 +1128,32 @@ export function runDoctor({ env = process.env, pkgDir = PLUGIN_ROOT, root = chan
     healable: !todosOk,
   });
 
+  // 9. 网络环境画像与外网熔断容灾状态
+  const net = getNetworkSnapshot({ settings, env });
+  const openCount = net.openBreakers?.length ?? 0;
+  let netStatus = "ok";
+  let netDetail = `${net.label}${net.proxyDetected ? ` (${net.proxyHint})` : ""}`;
+  let netHealable = false;
+  if (openCount > 0) {
+    netStatus = "warn";
+    netDetail = `${net.label} · ${openCount} 个外网源处于熔断冷却（${net.openBreakers.map((b) => b.id).join(", ")}）`;
+    netHealable = true;
+  } else if (net.profile === "offline") {
+    netStatus = "ok";
+    netDetail = "离线纯本地模式（本机会话/Token/额度/桌宠零阻塞）";
+  } else if (net.profile === "cn-direct" && settings.updates?.useMirror === "official") {
+    netStatus = "warn";
+    netDetail = "检测到国内直连，但更新源固定为官方 npmjs（建议切国内镜像防慢请求）";
+    netHealable = true;
+  }
+  checks.push({
+    id: "network-connectivity",
+    label: "网络画像与外网熔断自愈",
+    status: netStatus,
+    detail: netDetail,
+    healable: netHealable,
+  });
+
   const okCount = checks.filter((c) => c.status === "ok").length;
   const badCount = checks.filter((c) => c.status === "bad").length;
   const warnCount = checks.filter((c) => c.status === "warn").length;
@@ -1122,7 +1170,8 @@ export function runDoctor({ env = process.env, pkgDir = PLUGIN_ROOT, root = chan
       healable: healableCount,
     },
     checks,
-    _internal: { badCaches, oldBinDirs, settingsOk, todosOk },
+    network: net,
+    _internal: { badCaches, oldBinDirs, settingsOk, todosOk, net },
   };
 }
 
@@ -1230,6 +1279,25 @@ export function healSystem({
       });
     } else {
       actions.push({ id: "desktop-engine", status: "fixed", detail: "已清除桌面 HUD 失败抑制标记" });
+    }
+  }
+
+  // 8. 网络熔断重置与国内直连镜像校准
+  const netCheck = before.checks.find((c) => c.id === "network-connectivity");
+  if (netCheck?.healable) {
+    const fixedBits = [];
+    if ((before._internal.net?.openBreakers?.length ?? 0) > 0) {
+      resetNetworkState();
+      fixedBits.push("已清空外网熔断冷却状态");
+    }
+    if (before._internal.net?.profile === "cn-direct" && settings.updates?.useMirror === "official") {
+      try {
+        writeSettings({ updates: { useMirror: "cn" } });
+        fixedBits.push("已切换更新镜像至国内 npmmirror");
+      } catch { /* ignore */ }
+    }
+    if (fixedBits.length) {
+      actions.push({ id: "network-connectivity", status: "fixed", detail: fixedBits.join(" · ") });
     }
   }
 

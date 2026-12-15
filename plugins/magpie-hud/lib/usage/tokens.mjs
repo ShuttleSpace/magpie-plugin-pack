@@ -20,7 +20,7 @@
 // 成本：本机没有可靠的每模型价格源（magpie 的目录不对外暴露单价），所以只报
 // token，不编造金额。
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { readdir as readdirAsync, stat as statAsync } from "node:fs/promises";
+import { readdir as readdirAsync, readFile as readFileAsync, stat as statAsync } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import { homedir } from "node:os";
 import { agentsRoot, atomicWriteJson } from "../delivery/claude.mjs";
@@ -31,6 +31,7 @@ import { hasZstd, zstdDecompress } from "../zstd.mjs";
 const HOUR = 3_600_000;
 const RESULT_TTL_MS = 15_000;
 const CANDIDATES_TTL_MS = 25_000;
+const TOKEN_CACHE_VERSION = 2; // v2: Codex total_token_usage 单调差分 + 模型 cacheRead 维度
 // 单个转录超过这个（压缩后）就跳过：34 秒的解压换一次性统计不值，宁可报 partial。
 const MAX_BYTES = Number(process.env.MAGPIE_HUD_TOKEN_MAX_BYTES || 2 * 1024 * 1024);
 
@@ -56,9 +57,9 @@ function loadCache() {
   if (cache) return cache;
   try {
     const raw = JSON.parse(readFileSync(cachePath(), "utf8"));
-    cache = raw && raw.version === 1 && raw.files ? raw : { version: 1, files: {} };
+    cache = raw && raw.version === TOKEN_CACHE_VERSION && raw.files ? raw : { version: TOKEN_CACHE_VERSION, files: {} };
   } catch {
-    cache = { version: 1, files: {} };
+    cache = { version: TOKEN_CACHE_VERSION, files: {} };
   }
   return cache;
 }
@@ -75,11 +76,18 @@ function readText(file) {
   try { return new TextDecoder().decode(zstdDecompress(new Uint8Array(raw))); } catch { return ""; }
 }
 
+async function readTextAsync(file) {
+  const raw = await readFileAsync(file);
+  if (!/\.zst|\.zstd$/.test(file)) return raw.toString("utf8");
+  if (!hasZstd) return "";
+  try { return new TextDecoder().decode(zstdDecompress(new Uint8Array(raw))); } catch { return ""; }
+}
+
 const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 const bucketOf = (ms) => Math.floor(ms / HOUR) * HOUR;
 
-// 一个文件里所有 token 事件按小时桶聚合：{"<bucketAt>": [in, out, cacheRead, {model: [in, out]}]}
-function hoursOf(file, client) {
+// 一个文件里所有 token 事件按小时桶聚合：{"<bucketAt>": [in, out, cacheRead, {model: [in, out, cacheRead]}]}
+function parseHoursText(text, client) {
   const hours = Object.create(null);
   const add = (at, i, o, c, model) => {
     if (!at) return;
@@ -87,12 +95,13 @@ function hoursOf(file, client) {
     const row = hours[k] ?? (hours[k] = [0, 0, 0, Object.create(null)]);
     row[0] += i; row[1] += o; row[2] += c;
     if (model) {
-      const m = row[3][model] ?? (row[3][model] = [0, 0]);
-      m[0] += i; m[1] += o;
+      const m = row[3][model] ?? (row[3][model] = [0, 0, 0]);
+      m[0] += i; m[1] += o; m[2] = (m[2] || 0) + c;
     }
   };
-  const text = readText(file);
   if (!text) return hours;
+  // Codex total_token_usage 为会话累计值，缺失 last_token_usage 时必须按单调差值（delta）扣减，防成倍虚增
+  let prevCodexTotal = null;
   for (const line of text.split("\n")) {
     if (!line) continue;
     let j;
@@ -115,9 +124,32 @@ function hoursOf(file, client) {
         if (!u) continue;
         add(at, num(u.input_tokens), num(u.output_tokens), num(u.cached_input_tokens) + num(u.cache_write_input_tokens), j.payload?.model ?? null);
       } else if (j?.type === "event_msg" && j.payload?.type === "token_count") {
-        const u = j.payload?.info?.last_token_usage ?? j.payload?.info?.total_token_usage;
-        if (!u) continue;
-        add(at, num(u.input_tokens), num(u.output_tokens), num(u.cached_input_tokens), j.payload?.info?.model ?? null);
+        const info = j.payload?.info;
+        if (!info || typeof info !== "object") continue;
+        const lastU = info.last_token_usage;
+        const totU = info.total_token_usage;
+        if (lastU && typeof lastU === "object") {
+          add(at, num(lastU.input_tokens), num(lastU.output_tokens), num(lastU.cached_input_tokens), info.model ?? null);
+          if (totU && typeof totU === "object") {
+            prevCodexTotal = {
+              in: num(totU.input_tokens),
+              out: num(totU.output_tokens),
+              cache: num(totU.cached_input_tokens),
+            };
+          }
+        } else if (totU && typeof totU === "object") {
+          const curIn = num(totU.input_tokens);
+          const curOut = num(totU.output_tokens);
+          const curCache = num(totU.cached_input_tokens);
+          const reset = prevCodexTotal && (curIn < prevCodexTotal.in || curOut < prevCodexTotal.out);
+          const dIn = prevCodexTotal && !reset ? Math.max(0, curIn - prevCodexTotal.in) : curIn;
+          const dOut = prevCodexTotal && !reset ? Math.max(0, curOut - prevCodexTotal.out) : curOut;
+          const dCache = prevCodexTotal && !reset ? Math.max(0, curCache - prevCodexTotal.cache) : curCache;
+          prevCodexTotal = { in: curIn, out: curOut, cache: curCache };
+          if (dIn + dOut + dCache > 0) {
+            add(at, dIn, dOut, dCache, info.model ?? null);
+          }
+        }
       }
     } else if (client === "antigravity") {
       if (j?.type !== "PLANNER_RESPONSE") continue;
@@ -145,11 +177,19 @@ function hoursOf(file, client) {
   return hours;
 }
 
+function hoursOf(file, client) {
+  return parseHoursText(readText(file), client);
+}
+
+async function hoursOfAsync(file, client) {
+  return parseHoursText(await readTextAsync(file), client);
+}
+
 // Gemini CLI 结构化 JSON 会话 token 提取（~/.gemini/tmp/<proj>/chats/session-*.json）
-function hoursOfGeminiJson(file) {
+function parseGeminiJsonText(rawText) {
   const hours = Object.create(null);
   let j;
-  try { j = JSON.parse(readFileSync(file, "utf8")); } catch { return hours; }
+  try { j = JSON.parse(rawText); } catch { return hours; }
   const msgs = Array.isArray(j?.messages) ? j.messages : [];
   for (const m of msgs) {
     const t = m?.tokens ?? m?.usageMetadata ?? m?.usage;
@@ -165,11 +205,19 @@ function hoursOfGeminiJson(file) {
     row[0] += inp; row[1] += out; row[2] += cache;
     const model = m.model ?? j.model ?? null;
     if (model) {
-      const mr = row[3][model] ?? (row[3][model] = [0, 0]);
-      mr[0] += inp; mr[1] += out;
+      const mr = row[3][model] ?? (row[3][model] = [0, 0, 0]);
+      mr[0] += inp; mr[1] += out; mr[2] = (mr[2] || 0) + cache;
     }
   }
   return hours;
+}
+
+function hoursOfGeminiJson(file) {
+  try { return parseGeminiJsonText(readFileSync(file, "utf8")); } catch { return Object.create(null); }
+}
+
+async function hoursOfGeminiJsonAsync(file) {
+  try { return parseGeminiJsonText(await readFileAsync(file, "utf8")); } catch { return Object.create(null); }
 }
 
 // DSH_HOME 指向的是 DSH 的家目录（里面才有 sessions/），不是 sessions 本身
@@ -335,9 +383,11 @@ function aggregate(period, files) {
   const bucketMs = period === "24h" ? HOUR : period === "7d" ? 6 * HOUR : 24 * HOUR;
   const buckets = new Map();
   const byClient = Object.create(null);
+  const byClientBucket = new Map(); // `${client}|${b}` -> { client, at, in, out, cacheRead, total }
   const byModel = new Map();
   const totals = { in: 0, out: 0, cacheRead: 0, total: 0, events: 0 };
   const fromBucket = Math.floor(from / bucketMs) * bucketMs;
+  let latestSample = null;
 
   for (const f of files) {
     if (!f.hours) continue;
@@ -349,13 +399,28 @@ function aggregate(period, files) {
       const row = buckets.get(b);
       row.in += i; row.out += o; row.cacheRead += c;
 
+      const cbKey = `${f.client}|${b}`;
+      let cb = byClientBucket.get(cbKey);
+      if (!cb) {
+        cb = { client: f.client, at: b, in: 0, out: 0, cacheRead: 0, total: 0 };
+        byClientBucket.set(cbKey, cb);
+      }
+      cb.in += i; cb.out += o; cb.cacheRead += c; cb.total += i + o;
+
       const cl = byClient[f.client] ?? (byClient[f.client] = { in: 0, out: 0, cacheRead: 0, total: 0, events: 0 });
       cl.in += i; cl.out += o; cl.cacheRead += c; cl.total += i + o; cl.events++;
 
+      const sampleAt = Math.max(at, f.mtimeMs || 0);
+      if (!latestSample || sampleAt > latestSample.at) {
+        const firstModel = Object.keys(models ?? {})[0] ?? null;
+        latestSample = { at: sampleAt, client: f.client, model: firstModel, in: i, out: o, cacheRead: c, source: "local" };
+      }
+
       for (const [model, io] of Object.entries(models ?? {})) {
-        const m = byModel.get(model) ?? (byModel.set(model, { model, client: f.client, in: 0, out: 0 }), byModel.get(model));
-        // models 现在是 [in, out] 数组（见 hoursOf 的 add），不再把 in+out 全记到 in 上。
-        m.in += io[0]; m.out += io[1];
+        const m = byModel.get(model) ?? (byModel.set(model, { model, client: f.client, in: 0, out: 0, cacheRead: 0 }), byModel.get(model));
+        m.in += io[0] || 0;
+        m.out += io[1] || 0;
+        m.cacheRead += io[2] || 0;
       }
       totals.in += i; totals.out += o; totals.cacheRead += c; totals.total += i + o; totals.events++;
     }
@@ -377,7 +442,9 @@ function aggregate(period, files) {
     buckets: list,
     peakHour,
     byClient,
-    byModel: [...byModel.values()].sort((a, b) => b.in - a.in).slice(0, 8),
+    _byClientBucket: byClientBucket,
+    _latestSample: latestSample,
+    byModel: [...byModel.values()].sort((a, b) => (b.in + b.out) - (a.in + a.out)).slice(0, 12),
     totals,
   };
 }
@@ -409,10 +476,12 @@ function fromLedger(period) {
   const buckets = new Map();
   const dailyMap = new Map();
   const byClient = Object.create(null);
+  const byClientBucket = new Map();
   const byModel = new Map();
   const byProvider = Object.create(null);
   const providerTtft = new Map();
   const totals = { in: 0, out: 0, cacheRead: 0, cacheWrite: 0, total: 0, events: 0 };
+  let latestSample = null;
   let cost = 0;
   let cacheSavedUsd = 0;
   let internal = 0;
@@ -441,6 +510,17 @@ function fromLedger(period) {
     const cl = byClient[r.agent] ?? (byClient[r.agent] = { in: 0, out: 0, cacheRead: 0, cacheWrite: 0, total: 0, cost: 0, requests: 0 });
     cl.in += r.in; cl.out += r.out; cl.cacheRead += r.cacheRead; cl.cacheWrite += r.cacheWrite ?? 0; cl.total += r.in + r.out; cl.requests++;
     if (r.cost != null) cl.cost += r.cost;
+
+    const cbKey = `${r.agent}|${b}`;
+    let cb = byClientBucket.get(cbKey);
+    if (!cb) {
+      cb = { client: r.agent, at: b, in: 0, out: 0, cacheRead: 0, total: 0 };
+      byClientBucket.set(cbKey, cb);
+    }
+    cb.in += r.in; cb.out += r.out; cb.cacheRead += r.cacheRead; cb.total += r.in + r.out;
+    if (!latestSample || r.at > latestSample.at) {
+      latestSample = { at: r.at, client: r.agent, provider: r.provider, model: r.model, in: r.in, out: r.out, cacheRead: r.cacheRead, cost: r.cost, source: "ledger" };
+    }
 
     const key = r.model;
     const m = byModel.get(key) ?? (byModel.set(key, { model: key, client: r.agent, provider: r.provider, in: 0, out: 0, cacheRead: 0, cost: 0, requests: 0 }), byModel.get(key));
@@ -495,6 +575,8 @@ function fromLedger(period) {
     peakHour,
     daily: [...dailyMap.values()].sort((a, b) => a.day.localeCompare(b.day)),
     byClient,
+    _byClientBucket: byClientBucket,
+    _latestSample: latestSample,
     byModel: [...byModel.values()].sort((a, b) => b.in + b.out - (a.in + a.out)).slice(0, 12),
     totals,
     byProvider,
@@ -545,26 +627,44 @@ export function tokenUsage(period = "24h", options = {}) {
   }
 
   const viaLedger = fromLedger(period);
+  const { _byClientBucket: _dropLB, _latestSample: ledSampleTop, ...publicLedger } = viaLedger;
   if (scope === "gateway") {
     const gwOut = {
-      ...viaLedger,
+      ...publicLedger,
       scope: "gateway",
       source: "ledger",
       dualScope: {
         gateway: {
-          total: viaLedger.totals.total,
-          events: viaLedger.totals.events,
-          usd: viaLedger.cost?.usd ?? 0,
-          avgTtftMs: viaLedger.health?.avgTtftMs ?? null,
-          errorRate: viaLedger.health?.errorRate ?? null,
+          total: publicLedger.totals.total,
+          events: publicLedger.totals.events,
+          usd: publicLedger.cost?.usd ?? 0,
+          avgTtftMs: publicLedger.health?.avgTtftMs ?? null,
+          errorRate: publicLedger.health?.errorRate ?? null,
         },
         local: null,
       },
+      reconciliation: {
+        syncedAt: Date.now(),
+        gatewayTokens: publicLedger.totals.total,
+        localTokens: 0,
+        addedLocalTokens: 0,
+        overlapDedupedTokens: 0,
+        perClient: Object.entries(publicLedger.byClient).map(([client, v]) => ({
+          client,
+          gateway: v.total,
+          local: 0,
+          added: 0,
+          overlap: 0,
+          source: "ledger",
+        })),
+        latestLedgerSample: ledSampleTop ?? null,
+        latestLocalSample: null,
+      },
       sources: {
         mode: "gateway",
-        ledgerTokens: viaLedger.totals.total,
+        ledgerTokens: publicLedger.totals.total,
         localTokens: 0,
-        enginesCovered: Object.keys(viaLedger.byClient),
+        enginesCovered: Object.keys(publicLedger.byClient),
       },
     };
     if (!isTestIsolated()) results.set(cacheKey, { at: Date.now(), value: gwOut });
@@ -572,61 +672,96 @@ export function tokenUsage(period = "24h", options = {}) {
   }
 
   const viaTranscripts = fromTranscripts(period);
+  const { _byClientBucket: _dropTB, _latestSample: locSampleTop, ...publicTranscripts } = viaTranscripts;
   if (scope === "local") {
     const localOut = {
-      ...viaTranscripts,
+      ...publicTranscripts,
       scope: "local",
       source: "transcripts",
       dualScope: {
-        gateway: viaLedger.ledger
+        gateway: publicLedger.ledger
           ? {
-              total: viaLedger.totals.total,
-              events: viaLedger.totals.events,
-              usd: viaLedger.cost?.usd ?? 0,
-              avgTtftMs: viaLedger.health?.avgTtftMs ?? null,
-              errorRate: viaLedger.health?.errorRate ?? null,
+              total: publicLedger.totals.total,
+              events: publicLedger.totals.events,
+              usd: publicLedger.cost?.usd ?? 0,
+              avgTtftMs: publicLedger.health?.avgTtftMs ?? null,
+              errorRate: publicLedger.health?.errorRate ?? null,
             }
           : null,
-        local: { total: viaTranscripts.totals.total, events: viaTranscripts.totals.events },
+        local: { total: publicTranscripts.totals.total, events: publicTranscripts.totals.events },
+      },
+      reconciliation: {
+        syncedAt: Date.now(),
+        gatewayTokens: publicLedger.totals.total,
+        localTokens: publicTranscripts.totals.total,
+        addedLocalTokens: publicTranscripts.totals.total,
+        overlapDedupedTokens: 0,
+        perClient: Object.entries(publicTranscripts.byClient).map(([client, v]) => ({
+          client,
+          gateway: 0,
+          local: v.total,
+          added: v.total,
+          overlap: 0,
+          source: "local",
+        })),
+        latestLedgerSample: ledSampleTop ?? null,
+        latestLocalSample: locSampleTop ?? null,
       },
       sources: {
         mode: "local",
         ledgerTokens: 0,
-        localTokens: viaTranscripts.totals.total,
-        enginesCovered: Object.keys(viaTranscripts.byClient),
+        localTokens: publicTranscripts.totals.total,
+        enginesCovered: Object.keys(publicTranscripts.byClient),
       },
     };
     if (!isTestIsolated()) results.set(cacheKey, { at: Date.now(), value: localOut });
     return localOut;
   }
 
-  const hasLedger = Boolean(viaLedger.ledger && viaLedger.totals.events > 0);
-  const hasLocal = viaTranscripts.totals.total > 0;
+  const hasLedger = Boolean(publicLedger.ledger && publicLedger.totals.events > 0);
+  const hasLocal = publicTranscripts.totals.total > 0;
   const dualScope = {
     gateway: {
-      total: viaLedger.totals.total,
-      events: viaLedger.totals.events,
-      usd: viaLedger.cost?.usd ?? 0,
-      avgTtftMs: viaLedger.health?.avgTtftMs ?? null,
-      errorRate: viaLedger.health?.errorRate ?? null,
+      total: publicLedger.totals.total,
+      events: publicLedger.totals.events,
+      usd: publicLedger.cost?.usd ?? 0,
+      avgTtftMs: publicLedger.health?.avgTtftMs ?? null,
+      errorRate: publicLedger.health?.errorRate ?? null,
     },
     local: {
-      total: viaTranscripts.totals.total,
-      events: viaTranscripts.totals.events,
+      total: publicTranscripts.totals.total,
+      events: publicTranscripts.totals.events,
     },
   };
 
   if (!hasLedger) {
     const out = {
-      ...viaTranscripts,
+      ...publicTranscripts,
       scope: "all",
       source: "transcripts",
       dualScope,
+      reconciliation: {
+        syncedAt: Date.now(),
+        gatewayTokens: 0,
+        localTokens: publicTranscripts.totals.total,
+        addedLocalTokens: publicTranscripts.totals.total,
+        overlapDedupedTokens: 0,
+        perClient: Object.entries(publicTranscripts.byClient).map(([client, v]) => ({
+          client,
+          gateway: 0,
+          local: v.total,
+          added: v.total,
+          overlap: 0,
+          source: "local",
+        })),
+        latestLedgerSample: null,
+        latestLocalSample: locSampleTop ?? null,
+      },
       sources: {
         mode: "transcripts",
         ledgerTokens: 0,
-        localTokens: viaTranscripts.totals.total,
-        enginesCovered: Object.keys(viaTranscripts.byClient),
+        localTokens: publicTranscripts.totals.total,
+        enginesCovered: Object.keys(publicTranscripts.byClient),
       },
     };
     if (!isTestIsolated()) results.set(cacheKey, { at: Date.now(), value: out });
@@ -634,67 +769,195 @@ export function tokenUsage(period = "24h", options = {}) {
   }
   if (!hasLocal) {
     const out = {
-      ...viaLedger,
+      ...publicLedger,
       scope: "all",
       dualScope,
+      reconciliation: {
+        syncedAt: Date.now(),
+        gatewayTokens: publicLedger.totals.total,
+        localTokens: 0,
+        addedLocalTokens: 0,
+        overlapDedupedTokens: 0,
+        perClient: Object.entries(publicLedger.byClient).map(([client, v]) => ({
+          client,
+          gateway: v.total,
+          local: 0,
+          added: 0,
+          overlap: 0,
+          source: "ledger",
+        })),
+        latestLedgerSample: ledSampleTop ?? null,
+        latestLocalSample: null,
+      },
       sources: {
         mode: "ledger",
-        ledgerTokens: viaLedger.totals.total,
+        ledgerTokens: publicLedger.totals.total,
         localTokens: 0,
-        enginesCovered: Object.keys(viaLedger.byClient),
+        enginesCovered: Object.keys(publicLedger.byClient),
       },
     };
     if (!isTestIsolated()) results.set(cacheKey, { at: Date.now(), value: out });
     return out;
   }
 
-  // 混合合并：保留全部 Magpie 网关供应商/健康度/费用数据，并把未走网关的本地 Engine 消耗平滑补齐
-  const byClient = { ...viaLedger.byClient };
-  const byModelMap = new Map(viaLedger.byModel.map((m) => [m.model, { ...m }]));
-  const totals = { ...viaLedger.totals };
+  // 混合合并：按 (client, bucket) 精细时间桶去重对齐，杜绝整客户端粗阈值误差与缓存省钱口径撕裂
+  const { _byClientBucket: ledCB, _latestSample: ledSample, ...cleanLedger } = viaLedger;
+  const { _byClientBucket: locCB, _latestSample: locSample } = viaTranscripts;
+  const byClient = {};
+  for (const [k, v] of Object.entries(cleanLedger.byClient)) {
+    byClient[k] = { ...v, source: "ledger" };
+  }
+  const byModelMap = new Map(cleanLedger.byModel.map((m) => [m.model, { ...m }]));
+  const totals = { ...cleanLedger.totals };
+  const bucketMap = new Map(cleanLedger.buckets.map((b) => [b.at, { ...b }]));
   let addedLocalTokens = 0;
+  let overlapDedupedTokens = 0;
   let extraUsd = 0;
   let extraSavedUsd = 0;
+  const perClientRecon = [];
 
-  for (const [cid, localCl] of Object.entries(viaTranscripts.byClient)) {
-    const ledCl = byClient[cid];
+  const allClients = new Set([...Object.keys(byClient), ...Object.keys(viaTranscripts.byClient)]);
+  for (const cid of allClients) {
+    const ledCl = byClient[cid] ?? null;
+    const localCl = viaTranscripts.byClient[cid] ?? null;
+    if (!localCl) {
+      perClientRecon.push({
+        client: cid,
+        gateway: ledCl.total,
+        local: 0,
+        added: 0,
+        overlap: 0,
+        source: "ledger",
+      });
+      continue;
+    }
+
+    let cAddIn = 0;
+    let cAddOut = 0;
+    let cAddCache = 0;
+    let cOverlap = 0;
+
     if (!ledCl) {
-      byClient[cid] = { ...localCl, cost: 0, requests: localCl.events || 0, source: "local" };
-      totals.in += localCl.in;
-      totals.out += localCl.out;
-      totals.cacheRead += localCl.cacheRead;
-      totals.total += localCl.total;
-      totals.events += localCl.events || 0;
-      addedLocalTokens += localCl.total;
-    } else if (localCl.total > ledCl.total * 1.15) {
-      // 该客户端既有走网关也有直连，只补差额防重复计数
-      const dIn = Math.max(0, localCl.in - ledCl.in);
-      const dOut = Math.max(0, localCl.out - ledCl.out);
-      const dCache = Math.max(0, localCl.cacheRead - ledCl.cacheRead);
-      const dTot = dIn + dOut;
-      byClient[cid] = { ...ledCl, in: ledCl.in + dIn, out: ledCl.out + dOut, cacheRead: ledCl.cacheRead + dCache, total: ledCl.total + dTot, source: "hybrid" };
-      totals.in += dIn;
-      totals.out += dOut;
-      totals.cacheRead += dCache;
+      // 该客户端完全未走网关：全量按各自真实时间桶补齐
+      for (const cb of locCB?.values() ?? []) {
+        if (cb.client !== cid) continue;
+        cAddIn += cb.in;
+        cAddOut += cb.out;
+        cAddCache += cb.cacheRead;
+        const bRow = bucketMap.get(cb.at);
+        if (bRow) {
+          bRow.in += cb.in;
+          bRow.out += cb.out;
+          bRow.cacheRead += cb.cacheRead;
+        }
+      }
+      if (cAddIn + cAddOut === 0 && localCl.total > 0) {
+        cAddIn = localCl.in;
+        cAddOut = localCl.out;
+        cAddCache = localCl.cacheRead;
+      }
+      const dTot = cAddIn + cAddOut;
+      byClient[cid] = {
+        in: cAddIn,
+        out: cAddOut,
+        cacheRead: cAddCache,
+        total: dTot,
+        cost: 0,
+        requests: localCl.events || 0,
+        events: localCl.events || 0,
+        source: "local",
+      };
+      totals.in += cAddIn;
+      totals.out += cAddOut;
+      totals.cacheRead += cAddCache;
       totals.total += dTot;
+      totals.events += localCl.events || 0;
       addedLocalTokens += dTot;
+      perClientRecon.push({
+        client: cid,
+        gateway: 0,
+        local: localCl.total,
+        added: dTot,
+        overlap: 0,
+        source: "local",
+      });
+    } else {
+      // 该客户端既有走网关也有直连：按小时/时间桶逐桶去重补差（超出 5% 且 >= 50 token 才计入直连增量）
+      for (const cb of locCB?.values() ?? []) {
+        if (cb.client !== cid) continue;
+        const lb = ledCB?.get(`${cid}|${cb.at}`);
+        const ledIn = lb?.in ?? 0;
+        const ledOut = lb?.out ?? 0;
+        const ledCache = lb?.cacheRead ?? 0;
+        const ledTot = ledIn + ledOut;
+        const rawDiffIn = Math.max(0, cb.in - ledIn);
+        const rawDiffOut = Math.max(0, cb.out - ledOut);
+        const rawDiffCache = Math.max(0, cb.cacheRead - ledCache);
+        const rawDiffTot = rawDiffIn + rawDiffOut;
+        const significant = !lb || (cb.total > ledTot * 1.05 && rawDiffTot >= 50);
+        if (significant && rawDiffTot > 0) {
+          cAddIn += rawDiffIn;
+          cAddOut += rawDiffOut;
+          cAddCache += rawDiffCache;
+          cOverlap += Math.min(cb.total, ledTot);
+          const bRow = bucketMap.get(cb.at);
+          if (bRow) {
+            bRow.in += rawDiffIn;
+            bRow.out += rawDiffOut;
+            bRow.cacheRead += rawDiffCache;
+          }
+        } else {
+          cOverlap += Math.min(cb.total, ledTot || cb.total);
+        }
+      }
+      const dTot = cAddIn + cAddOut;
+      overlapDedupedTokens += cOverlap;
+      if (dTot > 0) {
+        byClient[cid] = {
+          ...ledCl,
+          in: ledCl.in + cAddIn,
+          out: ledCl.out + cAddOut,
+          cacheRead: ledCl.cacheRead + cAddCache,
+          total: ledCl.total + dTot,
+          source: "hybrid",
+        };
+        totals.in += cAddIn;
+        totals.out += cAddOut;
+        totals.cacheRead += cAddCache;
+        totals.total += dTot;
+        addedLocalTokens += dTot;
+      }
+      perClientRecon.push({
+        client: cid,
+        gateway: ledCl.total,
+        local: localCl.total,
+        added: dTot,
+        overlap: cOverlap,
+        source: dTot > 0 ? "hybrid" : "ledger",
+      });
     }
   }
 
-  // 补充本地转录模型明细与标价估算（只对新补入的本地模型估算）
+  // 补充本地转录模型明细、标价估算与缓存省钱估算（保持费用与缓存省钱口径一致）
   const now = Date.now();
   for (const m of viaTranscripts.byModel ?? []) {
     if (!byModelMap.has(m.model)) {
-      const est = snapshotCost({ model: m.model, in: m.in, out: m.out, cacheRead: 0 }, now);
+      const cacheRead = m.cacheRead ?? 0;
+      const est = snapshotCost({ model: m.model, in: m.in, out: m.out, cacheRead }, now);
       const usd = est?.usd ?? 0;
+      const saved = cacheRead > 0 ? cacheSavedOf({ model: m.model, cacheRead }, now) : 0;
       if (usd > 0) extraUsd += usd;
+      if (saved > 0) extraSavedUsd += saved;
+      if (byClient[m.client] && byClient[m.client].source === "local" && usd > 0) {
+        byClient[m.client].cost = (byClient[m.client].cost || 0) + usd;
+      }
       byModelMap.set(m.model, {
         model: m.model,
         client: m.client,
         provider: "direct",
         in: m.in,
         out: m.out,
-        cacheRead: 0,
+        cacheRead,
         cost: usd,
         requests: 0,
       });
@@ -704,47 +967,49 @@ export function tokenUsage(period = "24h", options = {}) {
   const cacheDenom = totals.in + totals.cacheRead;
   totals.cacheHitRate = cacheDenom > 0 ? totals.cacheRead / cacheDenom : null;
 
-  // 若本地补入了增量，按时间桶补充（避免图表为空而汇总有数）
-  const buckets = viaLedger.buckets.map((b, idx) => {
-    const lb = viaTranscripts.buckets[idx];
-    if (!lb || addedLocalTokens <= 0) return b;
-    const ratio = viaTranscripts.totals.total > 0 ? addedLocalTokens / viaTranscripts.totals.total : 0;
-    return {
-      at: b.at,
-      in: b.in + Math.round(lb.in * ratio),
-      out: b.out + Math.round(lb.out * ratio),
-      cacheRead: b.cacheRead + Math.round(lb.cacheRead * ratio),
-    };
-  });
+  const buckets = cleanLedger.buckets.map((b) => bucketMap.get(b.at) ?? b);
   const peakHour = peakHourOf(buckets);
   totals.peakHour = peakHour;
 
+  const reconciliation = {
+    syncedAt: now,
+    gatewayTokens: cleanLedger.totals.total,
+    localTokens: viaTranscripts.totals.total,
+    addedLocalTokens,
+    overlapDedupedTokens,
+    perClient: perClientRecon.sort((a, b) => (b.gateway + b.added) - (a.gateway + a.added)),
+    latestLedgerSample: ledSample ?? null,
+    latestLocalSample: locSample ?? null,
+  };
+
   const merged = {
-    ...viaLedger,
+    ...cleanLedger,
     scope: "all",
     source: addedLocalTokens > 0 ? "hybrid" : "ledger",
     buckets,
     peakHour,
     dualScope,
+    reconciliation,
     byClient,
     byModel: [...byModelMap.values()].sort((a, b) => (b.in + b.out) - (a.in + a.out)).slice(0, 14),
     totals,
     scanning: viaTranscripts.scanning,
-    cost: viaLedger.cost
+    cost: cleanLedger.cost
       ? {
-          ...viaLedger.cost,
-          usd: viaLedger.cost.usd + extraUsd,
-          cacheSavedUsd: (viaLedger.cost.cacheSavedUsd ?? 0) + extraSavedUsd,
+          ...cleanLedger.cost,
+          usd: cleanLedger.cost.usd + extraUsd,
+          cacheSavedUsd: (cleanLedger.cost.cacheSavedUsd ?? 0) + extraSavedUsd,
           basis: addedLocalTokens > 0
-            ? "Magpie 网关账簿 + 本地各 Engine 转录混合计量（已去重防重复计算）"
-            : viaLedger.cost.basis,
+            ? "Magpie 网关账簿 + 本地各 Engine 转录（按客户端×时间桶精确去重）"
+            : cleanLedger.cost.basis,
         }
       : null,
     sources: {
       mode: addedLocalTokens > 0 ? "hybrid" : "ledger",
-      ledgerTokens: viaLedger.totals.total,
+      ledgerTokens: cleanLedger.totals.total,
       localTokens: viaTranscripts.totals.total,
       addedLocalTokens,
+      overlapDedupedTokens,
       enginesCovered: Object.keys(byClient),
     },
   };
@@ -763,15 +1028,16 @@ function fromTranscripts(period = "24h") {
   let missing = [];
   let syncParsed = 0;
   let dirty = false;
-  const SYNC_BATCH_LIMIT = 12;
-  const SYNC_FILE_MAX = 1.5 * 1024 * 1024;
+  const SYNC_BATCH_LIMIT = isTestIsolated() ? 16 : 4;
+  const SYNC_FILE_MAX = isTestIsolated() ? 1.5 * 1024 * 1024 : 256 * 1024;
+  const syncDeadline = Date.now() + (isTestIsolated() ? 250 : 25);
   for (const f of files) {
     if (f.size > MAX_BYTES) { skipped++; continue; }
     const hit = store.files[f.path];
     if (hit && hit.mtimeMs === f.mtimeMs && hit.size === f.size) {
       usable.push({ ...f, hours: hit.hours });
-    } else if (syncParsed < SYNC_BATCH_LIMIT && f.size <= SYNC_FILE_MAX && !/\.zst|\.zstd$/.test(f.path)) {
-      // 首屏立刻同步解析最新 12 份明文小转录（耗时 <40ms），杜绝首次打开用量/小票全显示 0
+    } else if (syncParsed < SYNC_BATCH_LIMIT && Date.now() < syncDeadline && f.size <= SYNC_FILE_MAX && !/\.zst|\.zstd$/.test(f.path)) {
+      // 首屏仅在严格 25ms 预算内同步解析最新极小明文转录，彻底消灭长阻塞
       try {
         const hours = f.isGeminiJson ? hoursOfGeminiJson(f.path) : hoursOf(f.path, f.client);
         store.files[f.path] = { mtimeMs: f.mtimeMs, size: f.size, client: f.client, hours };
@@ -787,23 +1053,29 @@ function fromTranscripts(period = "24h") {
   }
   if (dirty) saveCache();
 
-  // 若是纯本地转录模式，也用 pricing.mjs 给带 model 的明细折算估算费用（诚实标注 basis）
+  // 若是纯本地转录模式，也用 pricing.mjs 给带 model 的明细折算估算费用与缓存省钱（诚实标注 basis）
   const agg = aggregate(period, usable);
   let estUsd = 0;
+  let estSavedUsd = 0;
   let estPriced = 0;
   const now = Date.now();
   for (const m of agg.byModel) {
-    const p = snapshotCost({ model: m.model, in: m.in, out: m.out, cacheRead: 0 }, now);
+    const cacheRead = m.cacheRead ?? 0;
+    const p = snapshotCost({ model: m.model, in: m.in, out: m.out, cacheRead }, now);
     if (p?.usd != null) {
       m.cost = p.usd;
       estUsd += p.usd;
       estPriced++;
     }
+    if (cacheRead > 0) {
+      const sv = cacheSavedOf({ model: m.model, cacheRead }, now);
+      if (sv > 0) estSavedUsd += sv;
+    }
   }
 
   const snapshot = {
     ...agg,
-    cost: estPriced > 0 ? { usd: estUsd, cacheSavedUsd: 0, priced: estPriced, unpriced: 0, currency: "USD", basis: "本地转录按 models.dev 快照单价估算" } : null,
+    cost: estPriced > 0 ? { usd: estUsd, cacheSavedUsd: estSavedUsd, priced: estPriced, unpriced: 0, currency: "USD", basis: "本地转录按 models.dev 快照单价估算" } : null,
     scanning: missing.length > 0 || inflight.has(period) || (!isTestIsolated() && Boolean(candInflight)),
     parsed: usable.length,
     total: usable.length + missing.length,
@@ -812,17 +1084,19 @@ function fromTranscripts(period = "24h") {
 
   if (missing.length && !inflight.has(period)) {
     inflight.add(period);
-    // 后台逐个解析：每个文件之间让出事件循环，页面服务照常响应。
-    const step = () => {
+    // 后台纯异步逐个解析：每个文件之间让出事件循环，页面服务毫秒级零阻塞。
+    const step = async () => {
       const next = missing.shift();
       if (!next) { inflight.delete(period); saveCache(); results.clear(); return; }
       try {
-        const hours = next.isGeminiJson ? hoursOfGeminiJson(next.path) : hoursOf(next.path, next.client);
+        const hours = next.isGeminiJson ? await hoursOfGeminiJsonAsync(next.path) : await hoursOfAsync(next.path, next.client);
         store.files[next.path] = { mtimeMs: next.mtimeMs, size: next.size, client: next.client, hours };
       } catch { /* 坏文件跳过 */ }
-      setImmediate(step);
+      const t = setTimeout(step, 4);
+      t.unref?.();
     };
-    setImmediate(step);
+    const t0 = setTimeout(step, 4);
+    t0.unref?.();
   }
   return snapshot;
 }

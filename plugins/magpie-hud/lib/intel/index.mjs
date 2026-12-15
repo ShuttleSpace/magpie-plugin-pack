@@ -1,5 +1,13 @@
-// 多源情报引擎总调度：分级缓存 + 故障自动容灾 + 健康度遥测 + 非阻塞 HUD 快照供给。
+// 多源情报引擎总调度：分级缓存 + 网络画像自适应 + 熔断容灾 + 健康度遥测 + 非阻塞 HUD 快照供给。
 import { readSettings } from "../settings.mjs";
+import {
+  adaptiveTimeoutMs,
+  getCircuitState,
+  getNetworkSnapshot,
+  isCircuitOpen,
+  recordNetworkFailure,
+  recordNetworkSuccess,
+} from "../network.mjs";
 import { providerQuotas } from "../usage/provider-quotas.mjs";
 import {
   fetchAihotBriefing,
@@ -44,8 +52,10 @@ export function resetIntelCache() {
   providerHealth = new Map();
 }
 
-function isOfflineEnv() {
-  return process.env.MAGPIE_HUD_INTEL_OFFLINE === "1";
+function isOfflineEnv(settings = null) {
+  if (process.env.MAGPIE_HUD_INTEL_OFFLINE === "1" || process.env.MAGPIE_HUD_OFFLINE === "1") return true;
+  if (settings?.network?.offlineMode || settings?.network?.profile === "offline") return true;
+  return getNetworkSnapshot({ settings }).profile === "offline";
 }
 
 function isIntelEnabled(settings) {
@@ -93,29 +103,41 @@ function getProvidersHealthSnapshot(settings) {
     return {
       ...meta,
       enabled: true,
-      status: h?.status ?? (isOfflineEnv() ? "offline" : "idle"),
+      status: h?.status ?? (isOfflineEnv(settings) ? "offline" : isCircuitOpen(meta.id) ? "circuit-open" : "idle"),
       latencyMs: h?.latencyMs ?? null,
       fetchedAt: h?.fetchedAt ?? null,
       error: h?.error ?? null,
       itemCount: h?.itemCount ?? 0,
+      circuit: getCircuitState(meta.id),
     };
   });
 }
 
-async function runAdapter(id, settings, fn, countFn = () => 0) {
+async function runAdapter(id, settings, fn, countFn = () => 0, { force = false, useCustomFetch = false } = {}) {
   if (!isProviderEnabled(settings, id)) {
     setHealth(id, { status: "disabled", error: null });
     return null;
   }
-  if (isOfflineEnv()) {
+  if (isOfflineEnv(settings)) {
     setHealth(id, { status: "offline", error: "offline mode" });
     return null;
   }
+  if (!force && !useCustomFetch && isCircuitOpen(id)) {
+    const cst = getCircuitState(id);
+    setHealth(id, {
+      status: "circuit-open",
+      latencyMs: 0,
+      error: `已自动熔断降级（${Math.ceil(cst.remainingMs / 60_000)}m 后重试 · ${cst.lastError || "网络超时"}）`,
+    });
+    return null;
+  }
+  const timeoutMs = adaptiveTimeoutMs(id, { settings });
   const t0 = Date.now();
   try {
-    const data = await fn();
+    const data = await fn(timeoutMs);
     const latencyMs = Date.now() - t0;
     const itemCount = countFn(data);
+    if (!useCustomFetch) recordNetworkSuccess(id, latencyMs);
     setHealth(id, {
       status: "online",
       latencyMs,
@@ -126,8 +148,9 @@ async function runAdapter(id, settings, fn, countFn = () => 0) {
     return data;
   } catch (err) {
     const latencyMs = Date.now() - t0;
+    const cb = !useCustomFetch ? recordNetworkFailure(id, err) : { opened: false };
     setHealth(id, {
-      status: "offline",
+      status: cb.opened ? "circuit-open" : "offline",
       latencyMs,
       fetchedAt: Date.now(),
       error: String(err?.message ?? err),
@@ -179,24 +202,28 @@ async function loadResets(settings, { force = false, fetchImpl } = {}) {
 
   inflightSections.resets = (async () => {
     try {
+      const useCustomFetch = typeof fetchImpl === "function" && fetchImpl !== fetch;
       const [aihot, siReset, vendorStatus] = await Promise.all([
         runAdapter(
           "aihot",
           settings,
-          () => fetchAihotResets({ fetchImpl }),
+          (timeoutMs) => fetchAihotResets({ fetchImpl, timeoutMs }),
           (d) => Object.keys(d?.byProvider || {}).length,
+          { force, useCustomFetch },
         ),
         runAdapter(
           "si-reset",
           settings,
-          () => fetchSiResets({ fetchImpl }),
+          (timeoutMs) => fetchSiResets({ fetchImpl, timeoutMs }),
           (d) => Object.keys(d?.byProvider || {}).length,
+          { force, useCustomFetch },
         ),
         runAdapter(
           "vendor-status",
           settings,
-          () => fetchVendorStatus({ fetchImpl }),
+          (timeoutMs) => fetchVendorStatus({ fetchImpl, timeoutMs }),
           (d) => Object.keys(d || {}).length,
+          { force, useCustomFetch },
         ),
       ]);
       // 若 AIHOT 部分报错但部分成功，保留在线但可标 degraded
@@ -227,15 +254,17 @@ async function loadBriefing(settings, { force = false, fetchImpl } = {}) {
 
   inflightSections.briefing = (async () => {
     try {
+      const useCustomFetch = typeof fetchImpl === "function" && fetchImpl !== fetch;
       const [aiBrief, hn, hf] = await Promise.all([
         runAdapter(
           "aihot",
           settings,
-          () => fetchAihotBriefing({ fetchImpl }),
+          (timeoutMs) => fetchAihotBriefing({ fetchImpl, timeoutMs }),
           (d) => (d?.hotTopics?.length || 0) + (d?.daily?.sections?.length || 0),
+          { force, useCustomFetch },
         ),
-        runAdapter("hn", settings, () => fetchHnAi({ fetchImpl }), (d) => d?.length || 0),
-        runAdapter("hf", settings, () => fetchHfPapers({ fetchImpl }), (d) => d?.length || 0),
+        runAdapter("hn", settings, (timeoutMs) => fetchHnAi({ fetchImpl, timeoutMs }), (d) => d?.length || 0, { force, useCustomFetch }),
+        runAdapter("hf", settings, (timeoutMs) => fetchHfPapers({ fetchImpl, timeoutMs }), (d) => d?.length || 0, { force, useCustomFetch }),
       ]);
       const value = {
         at: Date.now(),
@@ -266,9 +295,10 @@ async function loadDeals(settings, { force = false, fetchImpl } = {}) {
 
   inflightSections.deals = (async () => {
     try {
+      const useCustomFetch = typeof fetchImpl === "function" && fetchImpl !== fetch;
       const [openrouter, aihotDeals] = await Promise.all([
-        runAdapter("openrouter", settings, () => fetchOpenRouterDeals({ fetchImpl }), (d) => d?.freeCount || 0),
-        runAdapter("aihot", settings, () => fetchAihotDeals({ fetchImpl }), (d) => d?.length || 0),
+        runAdapter("openrouter", settings, (timeoutMs) => fetchOpenRouterDeals({ fetchImpl, timeoutMs }), (d) => d?.freeCount || 0, { force, useCustomFetch }),
+        runAdapter("aihot", settings, (timeoutMs) => fetchAihotDeals({ fetchImpl, timeoutMs }), (d) => d?.length || 0, { force, useCustomFetch }),
       ]);
       const value = {
         at: Date.now(),
@@ -306,7 +336,8 @@ export async function getIntelSnapshot({ settings = readSettings(), section = "a
   return {
     at: Date.now(),
     enabled: isIntelEnabled(settings),
-    offline: isOfflineEnv(),
+    offline: isOfflineEnv(settings),
+    network: getNetworkSnapshot({ settings }),
     resets,
     briefing,
     deals,
@@ -332,7 +363,7 @@ export function getCachedResetRadar(settings = readSettings(), { fetchImpl } = {
   }
   const cached = sectionCache.resets;
   const stale = !cached || Date.now() - cached.at >= RESETS_TTL_MS;
-  if (stale && !isOfflineEnv() && !inflightSections.resets) {
+  if (stale && !isOfflineEnv(settings) && !inflightSections.resets) {
     loadResets(settings, { force: false, fetchImpl }).catch(() => {});
   }
   if (cached?.value) {
@@ -352,7 +383,7 @@ export function getCachedResetRadar(settings = readSettings(), { fetchImpl } = {
 }
 
 export async function getIntelStory(publicId, { settings = readSettings(), fetchImpl } = {}) {
-  if (!isProviderEnabled(settings, "aihot") || isOfflineEnv()) {
+  if (!isProviderEnabled(settings, "aihot") || isOfflineEnv(settings)) {
     return { ok: false, error: "AIHOT 情报源未启用或处于离线模式" };
   }
   if (!publicId || !/^[a-zA-Z0-9-]{4,80}$/.test(String(publicId))) {

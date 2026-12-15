@@ -724,9 +724,14 @@ export function renderSettingsView(body, actEl, ctx) {
   }
   g2.append(makeRow("HUD 最大显示 Engine 数", "灵动药丸、刘海双翼与圆形星环同时呈现的上限", maxSeg));
   g2.append(makeRow(
-    "HUD 仅展示运行中/活跃 Engine（推荐）",
-    "关闭桌面冗余图标：仅展示正在跑、待审批或 10 分钟内刚完成的 Engine；下方「钉选」的常用 Engine 始终保留",
+    "HUD 仅展示真正在工作的 Engine（推荐）",
+    "严格真工作优先：仅展示正在生成、待审批或 3 分钟内刚完成的 Engine；下方「钉选」的常用 Engine 始终保留",
     makeToggle(s.hudShowOnlyActive !== false, (v) => actions.updateSettings({ hudShowOnlyActive: v }, true)),
+  ));
+  g2.append(makeRow(
+    "将后台挂机进程也显示在 HUD 顶栏",
+    "默认关闭：仅打开 IDE/CLI 进程但无活跃任务时收纳进展开抽屉「已打开·空闲」，不挤占顶栏",
+    makeToggle(s.hudShowBackgroundProcs === true, (v) => actions.updateSettings({ hudShowBackgroundProcs: v }, true)),
   ));
 
   // 本机全部已检测 Agent 交互卡片矩阵
@@ -852,10 +857,10 @@ export function renderSettingsView(body, actEl, ctx) {
 
   const skinGrid = el("div", "pet-skin-grid");
   for (const sk of PET_SKIN_META) {
-    const active = (petCfg.skin || "cyber") === sk.id;
+    const active = (petCfg.skin || "real") === sk.id;
     const card = el("button", "pet-skin-card" + (active ? " on" : ""));
     card.type = "button";
-    card.append(buildPetSvg(sk.id, petPreviewMood, 58), el("b", "", sk.name), el("span", "", sk.desc));
+    card.append(buildPetSvg(sk.id, petPreviewMood, 58, petPreviewMood === "working" ? "fly" : "perch"), el("b", "", sk.name), el("span", "", sk.desc));
     card.addEventListener("click", () => {
       playSound("pet", s.sound);
       actions.updateSettings({ pet: { skin: sk.id } }, true);
@@ -878,6 +883,29 @@ export function renderSettingsView(body, actEl, ctx) {
     sizeSeg.append(b);
   }
   g3.append(makeRow("桌宠尺寸", "矢量渲染，任意尺寸均锐利无锯齿", sizeSeg));
+  g3.append(makeRow(
+    "自由飞翔与桌面巡航",
+    "开启后小鹊会自主起飞、展翅滑翔、沿屏幕边缘蹦跳，按 C 随时唤回光标旁",
+    makeToggle(petCfg.freeFlight !== false, (v) => actions.updateSettings({ pet: { freeFlight: v } }, true)),
+  ));
+  const flightSeg = el("div", "seg");
+  for (const [fv, fl] of [["off", "静止停栖"], ["calm", "舒缓巡游"], ["lively", "活泼高频"]]) {
+    const b = el("button", (petCfg.flightMode || "calm") === fv ? "on" : "", fl);
+    b.type = "button";
+    b.addEventListener("click", () => actions.updateSettings({ pet: { flightMode: fv, freeFlight: fv !== "off" } }, true));
+    flightSeg.append(b);
+  }
+  g3.append(makeRow("巡航活跃频率", "控制小鹊自主起飞、停靠边缘与理羽歪头的节奏", flightSeg));
+  g3.append(makeRow(
+    "允许停栖在 HUD 栏边缘",
+    "开启后小鹊会精准飞到顶部/底部 HUD 边缘停栖互动",
+    makeToggle(petCfg.perchOnHud !== false, (v) => actions.updateSettings({ pet: { perchOnHud: v } }, true)),
+  ));
+  g3.append(makeRow(
+    "桌宠鼠标穿透（快捷键 X）",
+    "穿透底层窗口不挡操作；按住 Alt+Shift 可随时临时暂停穿透点选小鹊",
+    makeToggle(!!petCfg.clickThrough, (v) => actions.updateSettings({ pet: { clickThrough: v } }, true)),
+  ));
   g3.append(makeRow("有审批/提问时自动弹气泡", "无需切换窗口，直接在小鹊头顶一键允许/拒绝或回复", makeToggle(petCfg.autoBubble !== false, (v) => actions.updateSettings({ pet: { autoBubble: v } }, true))));
   g3.append(makeRow("单击展开圆形 Engine 快捷环", "以小鹊为中心呈圆形展开已选 Engine，点击即控", makeToggle(petCfg.showRing !== false, (v) => actions.updateSettings({ pet: { showRing: v } }, true))));
   stack.append(g3);
@@ -1509,15 +1537,73 @@ export function renderSettingsView(body, actEl, ctx) {
     resetAllBtn,
   ));
 
-  // 8 维深度自检与一键自愈中心
+  // 9 维深度自检与一键自愈中心 + 网络连通矩阵
   const doc = store.doctor;
+  const net = store.network ?? doc?.network ?? null;
+  const netCfg = s.network ?? {};
+
+  const netCard = el("div", "lc-update-card");
+  const netTop = el("div", "lc-update-top");
+  const netTitleWrap = el("div", "s-ctrl");
+  netTitleWrap.append(
+    el("b", "", "网络环境自适应与连通矩阵"),
+    net
+      ? el("span", `mh-pill ${net.profile === "offline" ? "warn" : net.openBreakers?.length ? "warn" : "ok"}`, net.label || net.profile)
+      : el("span", "mh-pill", "未探测"),
+  );
+  const netActs = el("div", "s-ctrl");
+  const probeBtn = el("button", "mh-btn ghost xs", "重测连通性");
+  probeBtn.type = "button";
+  probeBtn.addEventListener("click", async () => {
+    probeBtn.disabled = true;
+    probeBtn.textContent = "探测中…";
+    const fresh = await actions.refreshNetwork?.(true, false);
+    probeBtn.disabled = false;
+    probeBtn.textContent = "重测连通性";
+    if (fresh) actions.toast?.({ title: `网络画像：${fresh.label}`, detail: fresh.summary, kind: "ok" });
+  });
+  const resetNetBtn = el("button", "mh-btn ghost xs", "重置熔断");
+  resetNetBtn.type = "button";
+  resetNetBtn.addEventListener("click", async () => {
+    await actions.refreshNetwork?.(true, true);
+    await actions.refreshDoctor?.();
+    actions.toast?.({ title: "已重置全部外网源熔断状态", kind: "ok" });
+  });
+  netActs.append(probeBtn, resetNetBtn);
+  netTop.append(netTitleWrap, netActs);
+  netCard.append(netTop);
+  if (net?.summary) netCard.append(el("div", "muted", net.summary));
+
+  const netModeSeg = el("div", "seg");
+  for (const [nv, nl] of [["auto", "自动探测"], ["cn-direct", "国内直连"], ["proxy", "代理环境"], ["global-direct", "国际直连"], ["offline", "离线纯本地"]]) {
+    const b = el("button", (netCfg.profile || "auto") === nv ? "on" : "", nl);
+    b.type = "button";
+    b.addEventListener("click", () => actions.updateSettings({ network: { profile: nv, offlineMode: nv === "offline" } }, true));
+    netModeSeg.append(b);
+  }
+  netCard.append(makeRow("网络模式策略", "离线纯本地将跳过全部外网请求，本机会话/Token/额度/桌宠 100% 离线零阻塞", netModeSeg));
+
+  if (Array.isArray(net?.endpoints) && net.endpoints.length) {
+    const epGrid = el("div", "net-matrix");
+    for (const ep of net.endpoints) {
+      const box = el("div", `net-ep ${ep.ok ? "ok" : "bad"}`);
+      box.append(
+        el("b", "", ep.name),
+        el("span", "tabular", ep.ok ? `${ep.latencyMs}ms · HTTP ${ep.status}` : (ep.error || "超时/不可达")),
+      );
+      epGrid.append(box);
+    }
+    netCard.append(epGrid);
+  }
+  g8.append(netCard);
+
   const docCard = el("div", "lc-update-card");
   const docTop = el("div", "lc-update-top");
   const docTitleWrap = el("div", "s-ctrl");
   docTitleWrap.append(
-    el("b", "", "8 维系统健康体检与一键自愈"),
+    el("b", "", "9 维系统健康体检与一键自愈"),
     doc
-      ? el("span", `mh-pill ${doc.summary?.bad > 0 ? "bad" : doc.summary?.warn > 0 ? "warn" : "ok"}`, `健康度 ${doc.score ?? 100}% · ${doc.summary?.ok ?? 0}/${doc.summary?.total ?? 8} 项正常`)
+      ? el("span", `mh-pill ${doc.summary?.bad > 0 ? "bad" : doc.summary?.warn > 0 ? "warn" : "ok"}`, `健康度 ${doc.score ?? 100}% · ${doc.summary?.ok ?? 0}/${doc.summary?.total ?? 9} 项正常`)
       : el("span", "mh-pill", "待体检"),
   );
   const docActs = el("div", "s-ctrl");

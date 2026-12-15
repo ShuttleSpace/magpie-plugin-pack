@@ -221,7 +221,7 @@ test("runDoctor and healSystem detect and repair corrupt settings, caches, old b
   assert.equal(healed.ok, true);
   assert.ok(healed.healedCount >= 4);
   assert.equal(existsSync(oldBinDir), false, "旧版本二进制缓存目录应被回收");
-  assert.equal(readSettings().pet.skin, "cyber", "损坏设置已重置为默认值");
+  assert.equal(readSettings().pet.skin, "real", "损坏设置已重置为默认值");
   assert.equal(listTodos().openCount, 0, "损坏待办文件已自愈重建");
 }));
 
