@@ -13,7 +13,7 @@
       <div class="container doc-meta-inner">
         <span class="doc-code">MAGPIE-PLUGIN-PACK</span>
         <span class="doc-sep" aria-hidden="true">/</span>
-        <span>REV 0.3.4</span>
+        <span>REV <span data-version="clean">0.3.5</span></span>
         <span class="doc-sep" aria-hidden="true">/</span>
         <span>LICENSE v2.0</span>
         <span class="doc-sep" aria-hidden="true">/</span>
@@ -38,7 +38,7 @@
           </svg>
         </span>
         <span class="brand-word">Magpie Plugin Pack</span>
-        <span class="version-pill">v0.3.4</span>
+        <span class="version-pill" data-version>v0.3.5</span>
       </a>
 
       <nav class="nav-links" aria-label="Primary Navigation">
@@ -47,7 +47,9 @@
         <a href="#channels"><span class="nav-num">03</span><span data-i18n="navChannels">Channels</span></a>
         <a href="#install"><span class="nav-num">04</span><span data-i18n="navInstall">Install</span></a>
         <a href="#contributing"><span class="nav-num">05</span><span data-i18n="navContrib">Contributing</span></a>
-        <a href="#community"><span class="nav-num">06</span><span data-i18n="navCommunity">Community</span></a>
+        <a href="#roadmap"><span class="nav-num">06</span><span data-i18n="navRoadmap">Roadmap</span></a>
+        <a href="#changelog"><span class="nav-num">07</span><span data-i18n="navChangelog">Changelog</span></a>
+        <a href="#community"><span class="nav-num">08</span><span data-i18n="navCommunity">Community</span></a>
       </nav>
 
       <div class="header-actions">
@@ -251,7 +253,7 @@
           <div class="sec-copy">
             <h2 class="sec-title"><span class="hash" aria-hidden="true">§</span> <span data-i18n="installTitle">Interactive install &amp; CLI builder</span></h2>
             <p class="sec-desc" data-i18n="installDesc">
-              Select the packages you want, choose a platform or workflow, and copy ready-to-run commands.
+              Select the packages you want, choose a platform or workflow, and copy ready-to-run commands. Every interactive flow shows a branded banner with the author and links; non-interactive flags output pure JSON.
             </p>
           </div>
           <div class="sec-tag mono" data-i18n="secTagInstall">COMMANDS</div>
@@ -267,6 +269,7 @@
             <div class="tab-group" role="tablist">
               <button type="button" class="tab-btn is-active" data-install-tab="windows" role="tab" aria-selected="true" data-i18n="tabWindows">Windows (PowerShell)</button>
               <button type="button" class="tab-btn" data-install-tab="unix" role="tab" aria-selected="false" data-i18n="tabUnix">macOS / Linux (Bash)</button>
+              <button type="button" class="tab-btn" data-install-tab="lifecycle" role="tab" aria-selected="false" data-i18n="tabLifecycle">Update &amp; uninstall</button>
               <button type="button" class="tab-btn" data-install-tab="cli-verify" role="tab" aria-selected="false" data-i18n="tabVerify">Login &amp; verify</button>
             </div>
             <button id="copyInstallBtn" type="button" class="btn btn-primary btn-sm" data-i18n="copyBtn">Copy</button>
@@ -311,11 +314,59 @@
       </div>
     </section>
 
-    <!-- ══════════════════════════ 06 / COMMUNITY ══════════════════════════ -->
-    <section class="section" id="community">
+    <!-- ══════════════════════════ 06 / ROADMAP ══════════════════════════ -->
+    <section class="section" id="roadmap">
       <div class="container">
         <div class="sec-head">
           <div class="sec-num mono">06</div>
+          <div class="sec-copy">
+            <h2 class="sec-title"><span class="hash" aria-hidden="true">§</span> <span data-i18n="roadmapTitle">Roadmap</span></h2>
+            <p class="sec-desc" data-i18n="roadmapDesc">
+              What is shipping now, what comes next and what is further out. A direction, not a contract — shipped work is recorded in the changelog.
+            </p>
+          </div>
+          <div class="sec-tag mono" data-i18n="secTagRoadmap">ROADMAP</div>
+        </div>
+
+        <div id="roadmapList" class="roadmap"></div>
+
+        <p class="release-note mono">
+          <span data-i18n="roadmapUpdated">Last updated</span> <span id="roadmapUpdated">2026-12-15</span>
+          <span aria-hidden="true"> · </span>
+          <a href="https://github.com/hongmaple0820/magpie-plugin-pack/blob/main/ROADMAP.md" target="_blank" rel="noreferrer noopener">ROADMAP.md ↗</a>
+        </p>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════ 07 / CHANGELOG ══════════════════════════ -->
+    <section class="section" id="changelog">
+      <div class="container">
+        <div class="sec-head">
+          <div class="sec-num mono">07</div>
+          <div class="sec-copy">
+            <h2 class="sec-title"><span class="hash" aria-hidden="true">§</span> <span data-i18n="changelogTitle">Changelog</span></h2>
+            <p class="sec-desc" data-i18n="changelogDesc">
+              Every release, newest first. Semantic versions, dated entries and bilingual notes; full history lives in CHANGELOG.md.
+            </p>
+          </div>
+          <div class="sec-tag mono" data-i18n="secTagChangelog">CHANGELOG</div>
+        </div>
+
+        <div id="changelogList" class="changelog"></div>
+
+        <p class="release-note mono">
+          <a href="https://github.com/hongmaple0820/magpie-plugin-pack/blob/main/CHANGELOG.md" target="_blank" rel="noreferrer noopener">CHANGELOG.md ↗</a>
+          <span aria-hidden="true"> · </span>
+          <a href="https://github.com/hongmaple0820/magpie-plugin-pack/releases" target="_blank" rel="noreferrer noopener" data-i18n="changelogReleases">GitHub Releases ↗</a>
+        </p>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════ 08 / COMMUNITY ══════════════════════════ -->
+    <section class="section" id="community">
+      <div class="container">
+        <div class="sec-head">
+          <div class="sec-num mono">08</div>
           <div class="sec-copy">
             <h2 class="sec-title"><span class="hash" aria-hidden="true">§</span> <span data-i18n="communityTitle">Community</span></h2>
             <p class="sec-desc" data-i18n="communityDesc">
@@ -524,7 +575,9 @@
         <a href="#channels">03</a>
         <a href="#install">04</a>
         <a href="#contributing">05</a>
-        <a href="#community">06</a>
+        <a href="#roadmap">06</a>
+        <a href="#changelog">07</a>
+        <a href="#community">08</a>
         <span class="footer-sep" aria-hidden="true">·</span>
         <a href="https://scale-os.hongmaple.top/" target="_blank" rel="noreferrer noopener">Website</a>
         <a href="https://my.feishu.cn/wiki/CtlXw9ZXQiDWf6kg8oVcBocfnWb" target="_blank" rel="noreferrer noopener" data-i18n="footerKb">Knowledge Base</a>
@@ -571,6 +624,7 @@
     </div>
   </div>
 
+  <script src="./releases.js"></script>
   <script src="./site.js"></script>
 </body>
 </html>

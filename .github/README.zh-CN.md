@@ -9,7 +9,7 @@
 <p align="center">两个独立插件：<strong>27 家网页版 / IDE AI 渠道（<code>magpie-nest</code>）</strong> + <strong>本机 AI coding agent 桌面 HUD 与 7 个 MCP 工具（<code>magpie-hud</code>）</strong></p>
 
 <p align="center">
-  <strong><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a></strong> · <strong><a href="https://hongmaple0820.github.io/magpie-plugin-pack/">在线静态官网</a></strong> · <strong><a href="CONTRIBUTING.zh-CN.md">参与开源贡献</a></strong>
+  <strong><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a></strong> · <strong><a href="https://hongmaple0820.github.io/magpie-plugin-pack/">在线静态官网</a></strong> · <strong><a href="../CHANGELOG.md">更新日志</a></strong> · <strong><a href="../ROADMAP.md">路线图</a></strong> · <strong><a href="../CONTRIBUTING.zh-CN.md">参与开源贡献</a></strong>
 </p>
 
 > \[ ✅ **制品免费（含商业使用，无需申请）** \] · 💼 \[ **源码商用需付费书面授权** \] · 📌 \[ **两种情形都必须署名与上游链接** \] · [完整协议](../LICENSE)
@@ -144,13 +144,19 @@
 
 ## 安装与登录
 
+> **环境要求**：Node.js `>= 22`、Magpie（或兼容 OpenCode v1 的宿主）。
+
 ```powershell
 git clone https://github.com/hongmaple0820/magpie-plugin-pack.git
 cd magpie-plugin-pack
 
-# 一键安装两个插件（重复执行安全）
+# 交互式入口：显示品牌横幅与作者信息，编号菜单选择 安装 / 更新 / 状态 / 体检 / 自愈 / 卸载
 .\install.ps1                  # Windows
 # ./install.sh                 # macOS / Linux
+
+# 静默一键安装两个插件（非交互，stdout 输出可直接 JSON.parse 的纯 JSON）
+.\install.ps1 -Action install -Yes
+# ./install.sh install --yes
 
 # 或分别添加单个插件
 magpie plugin add "<你的路径>/magpie-plugin-pack/plugins/magpie-nest"   # 27 渠道合订
@@ -171,22 +177,31 @@ magpie plugin                         # 看插件 / 账号 / 模型列表
 
 ### 标准安装、更新、卸载与体检
 
-仓库根目录脚本支持完整生命周期参数（Windows / macOS / Linux 通用），也可直接在**鹊楼设置页 → 第 8 节「版本、自动更新与安全卸载」**图形化操作：
+仓库根目录脚本与零依赖 `magpie-pack` CLI（`scripts/magpie-pack.mjs`，也配置为 `bin`，可 `node scripts/magpie-pack.mjs` 或 `npx .` 调用）共用同一套体验：首次进入任何交互式流程都会显示**品牌横幅**（产品名 + 当前版本、一句话价值、作者「鸿枫 / hongmaple」、作者官网、项目官网、开源协议）；安装向导带编号步骤、默认项、计划摘要与结果总结；`update` 先展示「当前版本 → 最新版本」再确认；`uninstall` 先列出移除清单与保留的数据路径，默认保留 `~/.magpie-agents`，清除数据必须二次确认；`NO_COLOR` 生效，Ctrl+C 会明确提示已取消。非 TTY 或传入 `-Yes` / `--yes` / `--json` 时**不输出横幅与提问**，stdout 为纯 JSON。也可直接在**鹊楼设置页 → 第 8 节「版本、自动更新与安全卸载」**图形化操作：
 
 ```powershell
+# 交互式菜单（直接回车 = 1 安装；可切换 更新 / 状态 / 体检 / 自愈 / 卸载）
+.\install.ps1                             # Windows
+# ./install.sh                            # macOS / Linux
+
 # 查看当前安装形态、版本、桌面 HUD 与钩子健康度
-.\install.ps1 -Action status              # Windows
-# ./install.sh status                   # macOS / Linux
+.\install.ps1 -Action status              # Windows（非 TTY 输出 JSON）
+# ./install.sh status                     # macOS / Linux
 
-# 安全更新（自动先停桌面 HUD 解除文件锁，保护未提交 Git 改动，再同步过期钩子）
+# 安全更新（TTY 下先显示 当前版本 → 最新版本 并确认；自动停 HUD、保护未提交 Git 改动、同步过期钩子）
 .\install.ps1 -Action update              # Windows
-# ./install.sh update                   # macOS / Linux
+# ./install.sh update                     # macOS / Linux
+.\install.ps1 -Action update -CheckOnly   # 仅检查版本，纯 JSON
+.\install.ps1 -Action update -Auto        # 非交互执行更新，纯 JSON
 
-# 安全卸载（分步停止 HUD、卸载托管钩子、从 Magpie 注销；默认保留个人设置与历史统计，加 -PurgeData / --purge-data 一并清除）
+# 安全卸载（分步停止 HUD、卸载托管钩子、从 Magpie 注销；默认保留 ~/.magpie-agents 个人设置与历史统计）
 .\uninstall.ps1                           # Windows
-# ./uninstall.sh                        # macOS / Linux
+.\uninstall.ps1 -DryRun                   # 只预览不删除
+# ./uninstall.sh --dry-run
+# ./uninstall.sh --purge-data             # 交互下需输入 PURGE 二次确认；非 TTY 必须显式 --yes
 ```
 
+- 零依赖 CLI 也可直接运行：`node scripts/magpie-pack.mjs <install|update|uninstall|status|doctor|heal> [--plugin all|hud|nest] [--magpie <path>] [--yes|--json|--check-only|--auto|--dry-run|--purge-data]`。
 - 通过 `npm` 或 `github:` 托管安装的插件，还可在鹊楼设置页开启**自动检查 / 自动静默更新**并同步设置 `magpie plugin autoupdate`。
 - 本地文件夹加载的插件在 GUI「插件 → 已安装」重载或重启 Magpie 后生效。
 
@@ -216,7 +231,8 @@ magpie plugin                         # 看插件 / 账号 / 模型列表
 ## 在线静态官网
 
 - **GitHub Pages 官网**：[https://hongmaple0820.github.io/magpie-plugin-pack/](https://hongmaple0820.github.io/magpie-plugin-pack/)
-- **源码位置**：[`docs/index.html`](../docs/index.html) / [`docs/site.css`](../docs/site.css) / [`docs/site.js`](../docs/site.js)（零构建「工程手册」视觉：纸质方格底、衬线 § 标题、文档印章、mono 元信息条与 VERIFIED 终端块；默认英文、支持 `中文 / EN` 与暗/亮色切换、27 渠道目录检索与筛选、交互式安装命令生成器、社区区）。
+- **源码位置**：[`docs/index.html`](../docs/index.html) / [`docs/site.css`](../docs/site.css) / [`docs/site.js`](../docs/site.js)（零构建「工程手册」视觉：纸质方格底、衬线 § 标题、文档印章、mono 元信息条与 VERIFIED 终端块；默认英文、支持 `中文 / EN` 与暗/亮色切换、27 渠道目录检索与筛选、交互式安装命令生成器、更新路线图、版本更新说明、社区区）。
+- **路线图与更新日志**：[官网 `#roadmap`](https://hongmaple0820.github.io/magpie-plugin-pack/#roadmap) / [官网 `#changelog`](https://hongmaple0820.github.io/magpie-plugin-pack/#changelog)，数据由 [`docs/releases.js`](../docs/releases.js) 单一维护，与根目录 [`ROADMAP.md`](../ROADMAP.md) / [`CHANGELOG.md`](../CHANGELOG.md) 同步。
 - **自动部署**：通过 [`.github/workflows/pages.yml`](./workflows/pages.yml) 自动托管至 GitHub Pages。
 - **本地直开预览**：直接用浏览器打开 `docs/index.html`，或运行 `npx serve docs`。
 
@@ -413,6 +429,13 @@ npm 包（`magpie-nest` / `magpie-hud`）、GitHub Release 四平台离线整包
 
 ---
 
+## 更新日志与路线图
+
+- **版本更新说明**：[`CHANGELOG.md`](../CHANGELOG.md)（Keep a Changelog，中英双语，最新版本与 `package.json` 对齐）· 官网 [`#changelog`](https://hongmaple0820.github.io/magpie-plugin-pack/#changelog)
+- **更新路线图**：[`ROADMAP.md`](../ROADMAP.md)（Now / Next / Later，路线图是方向不是承诺，已完成项回写更新日志）· 官网 [`#roadmap`](https://hongmaple0820.github.io/magpie-plugin-pack/#roadmap)
+
+---
+
 ## ⭐ Star History
 
 [![Star History Chart](https://api.star-history.com/svg?repos=hongmaple0820/magpie-plugin-pack&type=Date)](https://star-history.com/#hongmaple0820/magpie-plugin-pack&Date)
@@ -420,5 +443,5 @@ npm 包（`magpie-nest` / `magpie-hud`）、GitHub Release 四平台离线整包
 ---
 
 <p align="center">
-  <sub>Magpie Plugin Pack · 由 鸿枫 (hongmaple) 构建 · <a href="https://github.com/hongmaple0820/magpie-plugin-pack">GitHub</a> · <a href="https://hongmaple0820.github.io/magpie-plugin-pack/">官网</a> · <a href="https://my.feishu.cn/wiki/CtlXw9ZXQiDWf6kg8oVcBocfnWb">知识库</a> · <a href="https://t.zsxq.com/6T5Eq">知识星球</a></sub>
+  <sub>Magpie Plugin Pack · 由 鸿枫 (hongmaple) 构建 · <a href="https://github.com/hongmaple0820/magpie-plugin-pack">GitHub</a> · <a href="https://hongmaple0820.github.io/magpie-plugin-pack/">官网</a> · <a href="../CHANGELOG.md">更新日志</a> · <a href="../ROADMAP.md">路线图</a> · <a href="https://my.feishu.cn/wiki/CtlXw9ZXQiDWf6kg8oVcBocfnWb">知识库</a> · <a href="https://t.zsxq.com/6T5Eq">知识星球</a></sub>
 </p>

@@ -1,6 +1,9 @@
 (() => {
   const REPO_URL = 'https://github.com/hongmaple0820/magpie-plugin-pack'
   const KB_URL = 'https://my.feishu.cn/wiki/CtlXw9ZXQiDWf6kg8oVcBocfnWb'
+  // 版本与路线图/更新日志都来自 docs/releases.js（单一数据源），与 package.json 对齐
+  const RELEASES = (typeof window !== 'undefined' && window.MAGPIE_RELEASES) || { version: '0.3.5', updated: '', roadmap: [], changelog: [] }
+  const VERSION = String(RELEASES.version || '0.3.5')
   // 存储键保持历史值，避免老访客的主题/语言偏好丢失
   const STORAGE_LANG = 'magpie.pack.site.lang'
   const STORAGE_THEME = 'magpie.pack.site.theme'
@@ -13,7 +16,7 @@
   const PLUGINS = [
     {
       id: 'magpie-nest',
-      version: '0.3.0',
+      version: VERSION,
       depsLabel: { en: '0 runtime deps', zh: '零运行依赖' },
       testCmd: 'npm --workspace=plugins/magpie-nest test && npm run smoke:nest',
       installCmd: 'magpie plugin add "<path-to-repo>/plugins/magpie-nest"',
@@ -46,7 +49,7 @@
     },
     {
       id: 'magpie-hud',
-      version: '0.3.1',
+      version: VERSION,
       depsLabel: { en: '1 dep (fzstd)', zh: '1 个依赖 (fzstd)' },
       testCmd: 'npm --workspace=plugins/magpie-hud test && npm --workspace=plugins/magpie-hud run check',
       installCmd: 'magpie plugin add "<path-to-repo>/plugins/magpie-hud"',
@@ -116,6 +119,8 @@
       navChannels: 'Channels',
       navInstall: 'Install',
       navContrib: 'Contributing',
+      navRoadmap: 'Roadmap',
+      navChangelog: 'Changelog',
       navCommunity: 'Community',
 
       secTagOverview: 'OVERVIEW',
@@ -123,6 +128,8 @@
       secTagChannels: 'CATALOG',
       secTagInstall: 'COMMANDS',
       secTagPrinciples: 'PRINCIPLES',
+      secTagRoadmap: 'ROADMAP',
+      secTagChangelog: 'CHANGELOG',
       secTagCommunity: 'COMMUNITY',
 
       langLabel: '中文',
@@ -179,10 +186,11 @@
       copyHint: 'Click to copy',
 
       installTitle: 'Interactive install & CLI builder',
-      installDesc: 'Select the packages you want, choose a platform or workflow, and copy ready-to-run commands.',
+      installDesc: 'Select the packages you want, choose a platform or workflow, and copy ready-to-run commands. Every interactive flow shows a branded banner with the author and links; non-interactive flags output pure JSON.',
       selectAll: 'Select both',
       tabWindows: 'Windows (PowerShell)',
       tabUnix: 'macOS / Linux (Bash)',
+      tabLifecycle: 'Update & uninstall',
       tabVerify: 'Login & verify',
       copyBtn: 'Copy',
       copiedBtn: 'Copied ✓',
@@ -206,6 +214,21 @@
       contribIssueBtn: 'Open an issue',
       contribPrBtn: 'Submit a PR',
       contribLicenseBtn: 'Community License v2.0',
+
+      roadmapTitle: 'Roadmap',
+      roadmapDesc: 'What is shipping now, what comes next and what is further out. A direction, not a contract — shipped work is recorded in the changelog.',
+      roadmapUpdated: 'Last updated',
+      rmEmpty: 'Roadmap data is not loaded. Open docs/releases.js.',
+      rmNow: 'Now',
+      rmNext: 'Next',
+      rmLater: 'Later',
+
+      changelogTitle: 'Changelog',
+      changelogDesc: 'Every release, newest first. Semantic versions, dated entries and bilingual notes; full history lives in CHANGELOG.md.',
+      changelogReleases: 'GitHub Releases ↗',
+      changelogCurrent: 'CURRENT',
+      changelogViewRelease: 'Release notes',
+      clEmpty: 'Changelog data is not loaded. Open docs/releases.js.',
 
       communityTitle: 'Community',
       communityDesc: 'License, author, public knowledge base, more products, sponsorship and the community around them — one section, one name.',
@@ -283,6 +306,8 @@
       navChannels: '渠道目录',
       navInstall: '安装',
       navContrib: '参与开源',
+      navRoadmap: '路线图',
+      navChangelog: '更新日志',
       navCommunity: '社区',
 
       secTagOverview: '概览',
@@ -290,6 +315,8 @@
       secTagChannels: '渠道目录',
       secTagInstall: '命令',
       secTagPrinciples: '工程原则',
+      secTagRoadmap: '路线图',
+      secTagChangelog: '更新日志',
       secTagCommunity: '社区',
 
       langLabel: 'EN',
@@ -346,10 +373,11 @@
       copyHint: '点击复制',
 
       installTitle: '交互式安装与 CLI 命令生成器',
-      installDesc: '勾选需要安装的插件，切换操作系统或登录验证流程，即可一键复制可执行命令。',
+      installDesc: '勾选需要安装的插件，切换操作系统或登录验证流程，即可一键复制可执行命令。所有交互式流程都会显示含作者与官网的品牌横幅；非交互参数输出纯 JSON，方便脚本与 CI。',
       selectAll: '全选两个插件',
       tabWindows: 'Windows (PowerShell)',
       tabUnix: 'macOS / Linux (Bash)',
+      tabLifecycle: '更新与卸载',
       tabVerify: '登录与自测',
       copyBtn: '一键复制',
       copiedBtn: '已复制 ✓',
@@ -373,6 +401,21 @@
       contribIssueBtn: '提交 Issue',
       contribPrBtn: '发起 PR',
       contribLicenseBtn: '社区许可协议 v2.0',
+
+      roadmapTitle: '更新路线图',
+      roadmapDesc: '正在做什么、下一步做什么、更远处规划什么。路线图表达方向而非承诺；已完成的工作都记录在更新日志里。',
+      roadmapUpdated: '最后更新',
+      rmEmpty: '路线图数据未加载，请检查 docs/releases.js。',
+      rmNow: '正在进行',
+      rmNext: '下一步',
+      rmLater: '更远规划',
+
+      changelogTitle: '版本更新说明',
+      changelogDesc: '每次发版按时间倒序排列，语义化版本、带日期的条目、中英双语说明；完整历史见 CHANGELOG.md。',
+      changelogReleases: 'GitHub Releases ↗',
+      changelogCurrent: '当前版本',
+      changelogViewRelease: '查看发行说明',
+      clEmpty: '更新日志数据未加载，请检查 docs/releases.js。',
 
       communityTitle: '社区',
       communityDesc: '协议、作者、公开知识库、更多产品、赞赏与社群 —— 这一整块统一叫「社区」，只用一个名字。',
@@ -606,8 +649,11 @@
           'git clone https://github.com/hongmaple0820/magpie-plugin-pack.git',
           'cd magpie-plugin-pack',
           '',
-          '# One-shot install for both magpie-nest and magpie-hud (safe to re-run)',
+          '# Interactive menu (install / update / status / doctor / uninstall)',
           '.\\install.ps1',
+          '',
+          '# One-shot silent install for scripts & CI (pure JSON on stdout)',
+          '.\\install.ps1 -Action install -Yes',
         ].join('\n')
       }
       const lines = [
@@ -626,8 +672,11 @@
           'git clone https://github.com/hongmaple0820/magpie-plugin-pack.git',
           'cd magpie-plugin-pack',
           '',
-          '# One-shot install for both magpie-nest and magpie-hud (safe to re-run)',
+          '# Interactive menu (install / update / status / doctor / uninstall)',
           './install.sh',
+          '',
+          '# One-shot silent install for scripts & CI (pure JSON on stdout)',
+          './install.sh install --yes',
         ].join('\n')
       }
       const lines = [
@@ -638,6 +687,24 @@
       if (hasNest) lines.push('magpie plugin add "$PWD/plugins/magpie-nest"')
       if (hasHud) lines.push('magpie plugin add "$PWD/plugins/magpie-hud"')
       return lines.join('\n')
+    }
+
+    if (state.installTab === 'lifecycle') {
+      return [
+        '# Update: preview current → latest version, then confirm (interactive)',
+        '.\\install.ps1 -Action update              # Windows',
+        '# ./install.sh update                     # macOS / Linux',
+        '',
+        '# Scriptable update: check only / auto apply, pure JSON',
+        '.\\install.ps1 -Action update -CheckOnly',
+        '.\\install.ps1 -Action update -Auto',
+        '',
+        '# Uninstall: keeps ~/.magpie-agents personal data by default',
+        '.\\uninstall.ps1 -DryRun                   # preview only, deletes nothing',
+        '.\\uninstall.ps1                           # asks for confirmation',
+        '# ./uninstall.sh --dry-run',
+        '# ./uninstall.sh --purge-data              # asks a second confirmation to purge data',
+      ].join('\n')
     }
 
     const verifyLines = ['# Sign in, inspect quotas, and run automated checks']
@@ -780,12 +847,79 @@
     }
   }
 
+  function applyVersionPlaceholders() {
+    document.querySelectorAll('[data-version]').forEach((el) => {
+      const mode = String(el.getAttribute('data-version') || 'tag').toLowerCase()
+      el.textContent = mode === 'clean' ? VERSION : `v${VERSION}`
+    })
+    const updatedEl = document.getElementById('roadmapUpdated')
+    if (updatedEl && RELEASES.updated) updatedEl.textContent = RELEASES.updated
+  }
+
+  function renderReleases() {
+    const t = UI[state.lang]
+    const isZh = state.lang === 'zh'
+    const roadmapEl = document.getElementById('roadmapList')
+    if (roadmapEl) {
+      const phases = Array.isArray(RELEASES.roadmap) ? RELEASES.roadmap : []
+      if (!phases.length) {
+        roadmapEl.innerHTML = `<p class="release-empty">${esc(t.rmEmpty)}</p>`
+      } else {
+        roadmapEl.innerHTML = phases.map((phase) => {
+          const status = ['now', 'next', 'later'].includes(phase.status) ? phase.status : 'next'
+          const labelKey = status === 'now' ? 'rmNow' : status === 'next' ? 'rmNext' : 'rmLater'
+          const title = isZh ? phase.titleZh : phase.titleEn
+          const scope = isZh ? phase.scopeZh : phase.scopeEn
+          const items = Array.isArray(phase.items) ? phase.items : []
+          return `
+            <article class="phase phase-${status}">
+              <div class="phase-head">
+                <span class="phase-tag mono">[${status.toUpperCase()}] · ${esc(t[labelKey])}</span>
+                <h3 class="phase-title">${esc(title)}</h3>
+                <span class="phase-scope mono">${esc(scope)}</span>
+              </div>
+              <ul class="phase-items">
+                ${items.map((item, idx) => `<li><span class="phase-dot mono">${String(idx + 1).padStart(2, '0')}</span><span class="phase-text">${esc(isZh ? item.zh : item.en)}</span></li>`).join('')}
+              </ul>
+            </article>`
+        }).join('')
+      }
+    }
+
+    const changelogEl = document.getElementById('changelogList')
+    if (changelogEl) {
+      const entries = Array.isArray(RELEASES.changelog) ? RELEASES.changelog : []
+      if (!entries.length) {
+        changelogEl.innerHTML = `<p class="release-empty">${esc(t.clEmpty)}</p>`
+      } else {
+        changelogEl.innerHTML = entries.map((entry) => {
+          const lines = (isZh ? entry.itemsZh : entry.itemsEn) || []
+          const releaseUrl = `${REPO_URL}/releases/tag/v${entry.version}`
+          return `
+            <article class="cl-entry${entry.current ? ' cl-current' : ''}">
+              <div class="cl-meta">
+                <a class="cl-version mono" href="${esc(releaseUrl)}" target="_blank" rel="noreferrer noopener">v${esc(entry.version)}</a>
+                <span class="cl-date mono">${esc(entry.date)}</span>
+                ${entry.current ? `<span class="cl-badge mono">${esc(t.changelogCurrent)}</span>` : ''}
+              </div>
+              <div class="cl-body">
+                <ul class="cl-items">${lines.map((line) => `<li>${esc(line)}</li>`).join('')}</ul>
+                <a class="cl-link mono" href="${esc(releaseUrl)}" target="_blank" rel="noreferrer noopener">${esc(t.changelogViewRelease)} →</a>
+              </div>
+            </article>`
+        }).join('')
+      }
+    }
+  }
+
   function renderAll() {
     renderStaticCopy()
+    applyVersionPlaceholders()
     renderPlugins()
     renderChannels()
     renderInstallBuilder()
     renderPillarsAndSteps()
+    renderReleases()
     if (state.activePluginId) openDrawer(state.activePluginId)
   }
 

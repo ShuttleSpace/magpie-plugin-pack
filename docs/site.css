@@ -1750,6 +1750,194 @@ html[lang='zh-CN'] .hero-title-2 {
   padding: 8px;
 }
 
+/* ── 06 / 更新路线图 · 07 / 版本更新说明 ───────────────────────────────── */
+.roadmap {
+  border-top: 2px solid var(--ink);
+}
+
+.phase {
+  padding: 18px 0 22px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.phase-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px 14px;
+  margin-bottom: 12px;
+}
+
+.phase-tag {
+  flex: none;
+  padding: 1px 7px;
+  border: 1px solid var(--rule-2);
+  color: var(--ink-2);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+
+.phase-now .phase-tag {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.phase-next .phase-tag {
+  border-style: dashed;
+}
+
+.phase-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.phase-scope {
+  margin-left: auto;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+.phase-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 9px;
+}
+
+.phase-items li {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: var(--ink);
+}
+
+.phase-dot {
+  color: var(--ink-3);
+}
+
+.phase-now .phase-dot {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.phase-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.changelog {
+  border-top: 2px solid var(--ink);
+}
+
+.cl-entry {
+  display: grid;
+  grid-template-columns: 176px minmax(0, 1fr);
+  gap: 24px;
+  padding: 18px 0 22px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.cl-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-content: flex-start;
+  gap: 8px;
+}
+
+.cl-version {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+  border-bottom: 1px solid transparent;
+}
+
+.cl-version:hover {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+.cl-date {
+  color: var(--ink-3);
+}
+
+.cl-badge {
+  padding: 1px 6px;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.cl-current .cl-version {
+  color: var(--accent);
+}
+
+.cl-body {
+  min-width: 0;
+}
+
+.cl-items {
+  margin: 0 0 10px;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: var(--ink);
+}
+
+.cl-items li {
+  overflow-wrap: anywhere;
+}
+
+.cl-items li::marker {
+  color: var(--accent);
+}
+
+.cl-link {
+  display: inline-block;
+  color: var(--ink-2);
+  border-bottom: 1px solid var(--rule-2);
+}
+
+.cl-link:hover {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+.release-note {
+  margin: 16px 0 0;
+  color: var(--ink-3);
+  font-size: 10.5px;
+  line-height: 1.8;
+}
+
+.release-note a {
+  border-bottom: 1px solid var(--rule);
+}
+
+.release-note a:hover {
+  border-bottom-color: var(--accent);
+}
+
+.release-empty {
+  padding: 20px 0;
+  color: var(--ink-3);
+  font-size: 12.5px;
+}
+
 /* ── 响应式 ───────────────────────────────────────────────────────────── */
 @media (max-width: 1120px) {
   .nav-links {
@@ -1839,6 +2027,13 @@ html[lang='zh-CN'] .hero-title-2 {
   .index-row {
     grid-template-columns: 1fr;
     gap: 1px;
+  }
+  .cl-entry {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .phase-scope {
+    margin-left: 0;
   }
   .index-row dd {
     text-align: left;

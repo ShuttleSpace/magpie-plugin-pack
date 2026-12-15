@@ -1,0 +1,118 @@
+# 鸿枫开源项目规范 / Open Source Guidelines
+
+> **适用范围：** `magpie-plugin-pack`、`dsh-plugin-pack`、`memloom`、`maple-strike` 及其它由鸿枫维护的开源项目。
+> **版本：** v2.1 · 2026-12-15
+> **协议基准：** Community License v2.0 = PolyForm Perimeter License 1.0.1 + Additional Terms（制品免费 / 源码商用付费）。
+> **效力顺序：** 单个项目仓库的 `AGENTS.md`、`README*`、`LICENSE` 与本文冲突时，以项目文件为准，并同步修订本文。旧版本项目文件尚未升级时，仍按其自身版本执行。
+
+这份文档把过去散落在各项目 README、发版清单和长期约定里的规则收拢成一处，供新项目照抄、老项目对照。共 10 项。
+
+---
+
+## 1. 作者署名
+
+- 作者统一写 **鸿枫 / hongmaple**。
+- 版权行统一写 `Copyright 2026 鸿枫 (hongmaple)`。
+- **严禁**写成「黄枫」或 `huangmaple`，包括中文正文、英文正文、署名块、二维码说明和 git commit message。
+- 每个项目的 README 头部必须有作者块，至少含作者、上游仓库、许可证、作者官网、项目官网、商业授权邮箱。
+- 协议里的 `Required Notice:` 行必须原样保留，不得删改作者名或上游链接。
+
+## 2. 作者与商业授权入口
+
+| 用途 | 统一值 |
+| --- | --- |
+| 作者官网（更多产品） | <https://scale-os.hongmaple.top/> |
+| 商业授权邮箱 | <2496155694@qq.com> |
+| 微信 | `mapleCx330` |
+| QQ | `2496155694` |
+| QQ 群 | `628043364`，**仅限技术交流**；商业授权走邮箱、官网或作者微信 / QQ，不在群里谈授权 |
+
+商业授权必须走**付费书面授权**，不能用「赞赏」「加群」「加入付费社群」代替。这条边界在 README、官网和知识星球页面里都要写明。
+
+## 3. 自媒体与二维码
+
+- X (Twitter)：<https://x.com/hongmaple0820>
+- B 站（Bilibili）：<https://space.bilibili.com/435181713>
+- 微信公众号：**鸿枫技术栈**
+- 公众号二维码源图：`magpie-plugin-pack/docs/assets/wechat-mp.png` 或 `memloom/docs/assets/wechat-public.jpg`；新项目复制到自己的 `docs/assets/` 后展示。
+- **官网的公众号二维码禁用 `loading="lazy"`**：首屏可见的二维码若懒加载，灯箱和离线预览会出现空白框。
+- 所有二维码保留点击放大（`data-zoom-src`），并写入 `onerror` 的 raw.githubusercontent.com 兜底，避免 GitHub Pages 缓存旧资源时显示破图。
+
+## 4. 社区命名
+
+「**协议 + 作者 + 知识库 + 更多产品 + 赞赏 + 社群**」这一整块统一叫 **社区 / Community**。
+
+- 官网导航、章节标题（如 `08 / COMMUNITY`）、README 章节名、文档与对外沟通一律用这个名称；英文一律首字母大写 **Community**。
+- **不再使用**「许可与支持 / License & Support」「作者与打赏支持 / Author & Sponsorship」这类叫法；旧锚点与 i18n key 一并改名，不留旧键。
+- 协议**条款内容**本身仍放在「开源协议 / License」小节；「社区」只是这一块的统一名字，两者不冲突。
+
+## 5. 许可证双轨
+
+- 统一使用 **Community License v2.0**：PolyForm Perimeter License 1.0.1 + 附加条款。
+- **Artifact（制品）**：npm 包、Release 整包、`dist/`、文档站点 —— 任何用途含商业用途，**免费、无需申请**。
+- **Source Code（源码目录与清单文件）**：用于 fork、改造、再分发、白标托管等商业目的，**须付费书面授权**。
+- **两种情形都必须署名**：保留 LICENSE，保留作者与上游仓库链接，可粘贴署名块要原样提供。
+- 子包 `LICENSE` 必须是根 `LICENSE` 的逐字拷贝，发版前用 `sha256sum LICENSE plugins/*/LICENSE` 校验三份一致。
+- 旧版本副本仍按其取得时的旧条款执行（v1.0 副本按 v1.0）；但**新项目和新发布一律不得再引用 v1.0 / PolyForm Noncommercial 作为现行基准**。
+
+## 6. 公开知识库
+
+- 统一链接：<https://my.feishu.cn/wiki/CtlXw9ZXQiDWf6kg8oVcBocfnWb>
+- 内容范围：Agent OS 知识、工程治理、蓝图、实战、记忆与上下文策略、评测方法、开源精选与模型榜单。
+- 各项目的渠道协议笔记、踩坑记录和方案复盘归到知识库，README 与官网只放入口和一句价值说明，不堆长文。
+
+## 7. 更多产品
+
+在「社区」块里固定列出同源项目，链接统一指向 GitHub 主页：
+
+- Memloom — 分层认知与程序化记忆 OS
+- DSH Plugin Pack — DeepSeek Harness 原生插件套件
+- 枫击 MapleStrike — 零外部素材的浏览器策略游戏
+- 作者官网 — 其余产品与服务
+
+## 8. 赞赏、社群与边界
+
+- **赞赏是自愿的**，不解锁任何权利，也不替代商业授权。
+- 知识星球（枫琳agent社群，¥99/年）是**付费学习社群，不是商业授权通道**；缴费不产生任何源码商用权利，这句话必须在官网和 README 里显式写出。
+- QQ 群仅技术交流，不处理授权、不承诺响应时效。
+- 官网底部和 README 文末保留 Star History，仓库地址统一 `hongmaple0820/<repo>`。
+
+---
+
+## 9. 更新路线图与版本更新说明（官网 + 仓库双同步，缺一不可）
+
+- **仓库根必须存在 `ROADMAP.md` 与 `CHANGELOG.md`**：
+  - `CHANGELOG.md` 遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本，按版本倒序排列（含 `Unreleased`）；每条版本写清日期与「新增 / 修复 / 变更」，**中英双语**（`### 中文` / `### English` 或同条双语）；最新正式版本号必须与 `package.json` 对齐。
+  - `ROADMAP.md` 按 `Now / Next / Later` 分阶段，开头写清当前版本与最后更新日期；路线图表达方向而非承诺，**已完成项一律回写 `CHANGELOG.md`**。
+- **静态官网必须有 `#roadmap` 与 `#changelog` 两个章节，并进入顶部导航与页脚编号**：
+  - 章节编号、导航编号与 `SHEET xx` 按现有顺序顺延，锚点稳定可分享，不因改版丢失。
+  - 版式沿用站点自身设计语言（工程手册 / 规格书），不要另起一套卡片风格。
+- **数据单一来源**：版本列表、路线图条目集中在独立数据文件（`docs/releases.js` 或 `releases.json`），**禁止在 `index.html` 里手写版本号**；当前版本用 `[data-version]` 占位符绑定 `package.json`，避免版本漂移。
+- **每条更新日志必须有中英两套文案**；i18n 键集合两侧完全相等；路线图状态（已发布 / 进行中 / 计划中）要有可区分但**不依赖颜色**的标记（如 `NOW` / `NEXT` / `LATER` 或符号 + 文字）。
+- **README 家族必须链接到 `CHANGELOG.md`、`ROADMAP.md` 与官网 `#changelog` / `#roadmap` 锚点**；文末「更新日志 / 路线图」入口不可省略。
+- **自动化门禁**：仓库应提供零依赖校验脚本（如 `scripts/site-check.mjs`），至少校验：数据文件版本 == `package.json` == 最新日志版本、中英 i18n 键集合相等、DOM id 不重复且 JS 依赖 id 齐全、`index.html` 不含硬编码版本号。
+
+## 10. 交互式安装 / 更新 / 卸载体验（npx 与全局 CLI 同等对待）
+
+任何面向用户的安装入口（`npx` / 全局 CLI / `install.ps1` / `install.sh` / `uninstall.*`）都必须像正式产品一样对待，禁止「草台班子」式无署名输出：
+
+- **品牌横幅**：首次进入任何交互式流程（无参数入口、setup 向导、install 脚本）必须显示：产品名 + 当前版本、一句话价值、作者「鸿枫 / hongmaple」、作者官网、项目官网、开源协议。
+- **安装（install / setup）**：
+  - 步骤编号且显示总步数（`[1/3]`、`[2/3]`…）；
+  - 每步都有默认值且默认项有标记（`*` 或 `[默认]`）；支持编号切换与直接回车确认；
+  - 执行前给出**计划摘要**（已选插件 / 宿主、目标路径、是否同步 Hooks 等）；
+  - 执行后输出**结果总结**（成功项、跳过项、警告、下一步命令）。
+- **更新（update）**：TTY 下先显示「当前版本 → 最新版本」与将同步的内容，再询问确认；确认后执行并总结；`--check-only` / `--auto` / 非 TTY 保持纯 JSON。
+- **卸载（uninstall）**：先展示将要移除的清单与**将被保留的个人数据路径**；默认保留用户数据；清除数据必须**二次确认**（非 TTY 必须显式 `--yes`）；`--dry-run` 只预览不删除。
+- **脚本（`install.ps1` / `install.sh` / `uninstall.ps1` / `uninstall.sh`）**：统一转发至仓库内零依赖的 `scripts/magpie-pack.mjs`（同一套品牌横幅、步骤、摘要与退出码，避免各脚本各写一套）；交互菜单带品牌横幅与作者信息；静默模式（`-Yes` / `--yes`）不提问；总结块包含下一步命令与作者链接。
+- **非交互契约**：stdin/stdout 非 TTY、或传入 `--yes` / `--json` 时**不得输出横幅、进度动画或提问**，stdout 必须是可直接 `JSON.parse` 的纯 JSON；交互提示与进度只能走 stderr 或 TTY 分支。
+- **可访问性与降级**：`NO_COLOR` 生效；无颜色时用 `[x]` / `>` / `✓` / `!` / `-` 等文本符号表达状态；Ctrl+C 或输入流结束时输出明确提示（如「已取消」），退出码可判断（取消 130 / 参数或拒绝执行 2）。
+- **自动化门禁**：至少覆盖「TTY 有品牌横幅（含作者与官网）与步骤进度」「非 TTY / `--yes` stdout 可 `JSON.parse`」「卸载默认保留数据且清除数据需二次确认」，落地为 `scripts/magpie-pack.test.mjs` 并纳入 `npm test`；官网侧门禁为 `scripts/site-check.mjs`（见 §9）。
+
+---
+
+## 版本历史
+
+- **v2.1（2026-12-15）**：补齐正文缺失的 §9「更新路线图与版本更新说明」与 §10「交互式安装 / 更新 / 卸载体验」，把官网与仓库双同步、数据单一来源、品牌横幅、非 TTY 纯 JSON 契约与卸载二次确认写成可执行门禁。
+- **v2.0（2026-12-15）**：协议基准升级到 Community License v2.0 / PolyForm Perimeter；把规范从记忆和各项目 README 收拢成独立文档。
+- **v1.x（历史）**：基准为 Community License v1.0 / PolyForm Noncommercial 1.0.0 + Part II。该基准**已过时**；`docs/magpie-deck-v2-master-plan.md` 中一处引用仍写着 v1.0，仅作历史方案留档，不代表现行规范。

@@ -9,7 +9,7 @@
 <p align="center">Two independent Magpie / OpenCode v1 plugins: <strong>27 web-session &amp; IDE AI channels (<code>magpie-nest</code>)</strong> + <strong>Desktop HUD &amp; 7 MCP tools for local AI coding agents (<code>magpie-hud</code>)</strong></p>
 
 <p align="center">
-  <strong><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a></strong> · <strong><a href="https://hongmaple0820.github.io/magpie-plugin-pack/">Live Docs Website</a></strong> · <strong><a href="../CONTRIBUTING.md">Contributing</a></strong>
+  <strong><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a></strong> · <strong><a href="https://hongmaple0820.github.io/magpie-plugin-pack/">Live Docs Website</a></strong> · <strong><a href="../CHANGELOG.md">Changelog</a></strong> · <strong><a href="../ROADMAP.md">Roadmap</a></strong> · <strong><a href="../CONTRIBUTING.md">Contributing</a></strong>
 </p>
 
 > \[ ✅ **Artifacts free — any use, commercial included, no application** \] · 💼 \[ **Commercial use of the source requires a paid written license** \] · 📌 \[ **Attribution &amp; upstream link required either way** \] · [Full license](../LICENSE)
@@ -128,9 +128,13 @@ Two halves sharing one data engine (session scanner / journal / quota reader):
 git clone https://github.com/hongmaple0820/magpie-plugin-pack.git
 cd magpie-plugin-pack
 
-# One-shot install for both plugins (safe to re-run)
+# Interactive entry: branded banner with author info, numbered menu for install / update / status / doctor / heal / uninstall
 .\install.ps1                  # Windows
 # ./install.sh                 # macOS / Linux
+
+# Silent one-shot install for both plugins (non-interactive, stdout is pure parseable JSON)
+.\install.ps1 -Action install -Yes
+# ./install.sh install --yes
 
 # Or install individually
 magpie plugin add "<path-to-repo>/plugins/magpie-nest"   # 27-channel omnibus
@@ -151,17 +155,31 @@ magpie plugin                         # Inspect installed plugins, accounts, and
 
 ### Update, Status & Uninstall
 
+The root scripts and the zero-dependency `magpie-pack` CLI (`scripts/magpie-pack.mjs`, also exposed as `bin` via `node scripts/magpie-pack.mjs` or `npx .`) share one experience: every interactive flow opens with a **branded banner** (product + current version, one-line value, author 鸿枫 / hongmaple, author website, project website, license); the install wizard has numbered steps, defaults, a plan summary and a result recap; `update` previews current → latest before confirming; `uninstall` lists what is removed and which data path is kept (personal data under `~/.magpie-agents` is kept by default and purging requires a second confirmation); `NO_COLOR` is honoured and Ctrl+C reports cancellation clearly. Non-TTY runs or `-Yes` / `--yes` / `--json` print **no banner or prompts** and emit pure JSON on stdout.
+
 ```powershell
+# Interactive menu (Enter = 1 install; switch to update / status / doctor / heal / uninstall)
+.\install.ps1                             # Windows
+# ./install.sh                            # macOS / Linux
+
 # Inspect versions, registration, desktop HUD process & agent hook health
-.\install.ps1 -Action status              # Windows (or ./install.sh status)
+.\install.ps1 -Action status              # Windows (JSON when non-TTY)
+# ./install.sh status                     # macOS / Linux
 
-# Safe update (stops HUD to avoid Windows file locks, preserves dirty git trees, syncs outdated hooks)
-.\install.ps1 -Action update              # Windows (or ./install.sh update)
+# Safe update (TTY previews current → latest and confirms; stops HUD, protects dirty git trees, syncs outdated hooks)
+.\install.ps1 -Action update              # Windows
+# ./install.sh update                     # macOS / Linux
+.\install.ps1 -Action update -CheckOnly   # check only, pure JSON
+.\install.ps1 -Action update -Auto        # non-interactive update, pure JSON
 
-# Safe uninstall (stops HUD, removes managed hooks without overwriting user configs, keeps user data by default)
-.\uninstall.ps1                           # Windows (or ./uninstall.sh; add -PurgeData / --purge-data to clear data)
+# Safe uninstall (stops HUD, removes managed hooks without overwriting user configs, keeps ~/.magpie-agents by default)
+.\uninstall.ps1                           # Windows
+.\uninstall.ps1 -DryRun                   # preview only, deletes nothing
+# ./uninstall.sh --dry-run
+# ./uninstall.sh --purge-data             # interactive mode requires typing PURGE as a second confirmation; non-TTY requires --yes
 ```
 
+- CLI directly: `node scripts/magpie-pack.mjs <install|update|uninstall|status|doctor|heal> [--plugin all|hud|nest] [--magpie <path>] [--yes|--json|--check-only|--auto|--dry-run|--purge-data]`.
 - **Managed (`npm` / `github:`) installs**: Can enable automatic update checks & silent updates in **Magpie HUD Settings → Section 8 (Version, Auto-Update & Safe Uninstall)**, aligned with `magpie plugin autoupdate`.
 - **Local folder / Git installs**: Toggle off & back on in **Plugins → Installed**, or restart Magpie after pulling updates.
 
@@ -170,7 +188,8 @@ magpie plugin                         # Inspect installed plugins, accounts, and
 ## Static Documentation Website
 
 - **Live Website (GitHub Pages)**: [https://hongmaple0820.github.io/magpie-plugin-pack/](https://hongmaple0820.github.io/magpie-plugin-pack/)
-- **Source**: [`docs/index.html`](../docs/index.html) / [`docs/site.css`](../docs/site.css) / [`docs/site.js`](../docs/site.js) (zero build step, English default with live `中文 / EN` toggle, Dark/Light theme switcher, searchable 27-channel directory, interactive install command generator, and license & sponsorship section).
+- **Source**: [`docs/index.html`](../docs/index.html) / [`docs/site.css`](../docs/site.css) / [`docs/site.js`](../docs/site.js) (zero build step, English default with live `中文 / EN` toggle, Dark/Light theme switcher, searchable 27-channel directory, interactive install command generator, Roadmap, Changelog, and Community section).
+- **Roadmap & Changelog**: [site `#roadmap`](https://hongmaple0820.github.io/magpie-plugin-pack/#roadmap) / [site `#changelog`](https://hongmaple0820.github.io/magpie-plugin-pack/#changelog), driven by the single [`docs/releases.js`](../docs/releases.js) data file and kept in sync with [`ROADMAP.md`](../ROADMAP.md) / [`CHANGELOG.md`](../CHANGELOG.md).
 - **Auto-Deploy**: Configured via [`.github/workflows/pages.yml`](./workflows/pages.yml).
 - **Local Preview**: Open `docs/index.html` directly in a browser or run `npx serve docs`.
 
@@ -360,6 +379,13 @@ Magpie Plugin Pack ships **27 web-session & IDE AI channels (`magpie-nest`)** al
 
 ---
 
+## Changelog & Roadmap
+
+- **Changelog**: [`CHANGELOG.md`](../CHANGELOG.md) (Keep a Changelog, bilingual, latest version aligned with `package.json`) · site [`#changelog`](https://hongmaple0820.github.io/magpie-plugin-pack/#changelog)
+- **Roadmap**: [`ROADMAP.md`](../ROADMAP.md) (Now / Next / Later — a direction, not a contract; shipped work is written back to the changelog) · site [`#roadmap`](https://hongmaple0820.github.io/magpie-plugin-pack/#roadmap)
+
+---
+
 ## ⭐ Star History
 
 [![Star History Chart](https://api.star-history.com/svg?repos=hongmaple0820/magpie-plugin-pack&type=Date)](https://star-history.com/#hongmaple0820/magpie-plugin-pack&Date)
@@ -367,5 +393,5 @@ Magpie Plugin Pack ships **27 web-session & IDE AI channels (`magpie-nest`)** al
 ---
 
 <p align="center">
-  <sub>Magpie Plugin Pack · built by 鸿枫 (hongmaple) · <a href="https://github.com/hongmaple0820/magpie-plugin-pack">GitHub</a> · <a href="https://hongmaple0820.github.io/magpie-plugin-pack/">Docs</a> · <a href="https://my.feishu.cn/wiki/CtlXw9ZXQiDWf6kg8oVcBocfnWb">Knowledge Base</a> · <a href="https://t.zsxq.com/6T5Eq">Knowledge Planet</a></sub>
+  <sub>Magpie Plugin Pack · built by 鸿枫 (hongmaple) · <a href="https://github.com/hongmaple0820/magpie-plugin-pack">GitHub</a> · <a href="https://hongmaple0820.github.io/magpie-plugin-pack/">Docs</a> · <a href="../CHANGELOG.md">Changelog</a> · <a href="../ROADMAP.md">Roadmap</a> · <a href="https://my.feishu.cn/wiki/CtlXw9ZXQiDWf6kg8oVcBocfnWb">Knowledge Base</a> · <a href="https://t.zsxq.com/6T5Eq">Knowledge Planet</a></sub>
 </p>

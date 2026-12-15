@@ -1,5 +1,7 @@
 /**
- * 跨平台遍历 plugins/* 跑每个插件的 npm test。
+ * 跨平台遍历 plugins/* 跑每个插件的 npm test，并执行仓库级门禁：
+ *   - scripts/site-check.mjs       官网与开源规范一致性（§9）
+ *   - scripts/magpie-pack.test.mjs 交互式 CLI 体验门禁（§10）
  * 用法: node scripts/test-all.mjs   （Windows / macOS / Linux 均可）
  * 不依赖任何 npm 包；插件目录只需有 package.json 且声明了 test 脚本。
  */
@@ -11,6 +13,20 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const pluginsDir = join(root, "plugins");
 
+let failed = 0;
+
+// ── 仓库级门禁 ──
+const rootChecks = [
+  { label: "site-check (docs/releases.js · i18n · DOM · 规范 §9)", cmd: "node scripts/site-check.mjs" },
+  { label: "magpie-pack CLI (品牌横幅 · 非 TTY JSON · 卸载确认 · §10)", cmd: "node --test scripts/magpie-pack.test.mjs" },
+];
+for (const item of rootChecks) {
+  console.log(`\n==> ${item.label}`);
+  const run = spawnSync(item.cmd, { cwd: root, stdio: "inherit", shell: true });
+  if (run.status !== 0) failed += 1;
+}
+
+// ── 插件测试 ──
 const dirs = readdirSync(pluginsDir, { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
   .map((entry) => join(pluginsDir, entry.name))
@@ -21,7 +37,6 @@ if (dirs.length === 0) {
   process.exit(1);
 }
 
-let failed = 0;
 for (const dir of dirs) {
   const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
   const name = pkg.name || dir.split(/[\\/]/).pop();
@@ -36,7 +51,7 @@ for (const dir of dirs) {
 }
 
 if (failed > 0) {
-  console.error(`\n${failed} 个插件测试失败`);
+  console.error(`\n${failed} 个测试组失败`);
   process.exit(1);
 }
-console.log("\n全部插件测试通过");
+console.log("\n全部测试通过");

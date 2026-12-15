@@ -9,7 +9,7 @@
 <p align="center">Two independent Magpie / OpenCode v1 plugins: <strong>27 web-session &amp; IDE AI channels (<code>magpie-nest</code>)</strong> + <strong>Desktop HUD &amp; 7 MCP tools for local AI coding agents (<code>magpie-hud</code>)</strong></p>
 
 <p align="center">
-  <strong><a href=".github/README.md">English</a> · <a href="README.md">简体中文</a></strong> · <strong><a href="https://hongmaple0820.github.io/magpie-plugin-pack/">Live Docs Website</a></strong> · <strong><a href="CONTRIBUTING.md">Contributing</a></strong>
+  <strong><a href=".github/README.md">English</a> · <a href="README.md">简体中文</a></strong> · <strong><a href="https://hongmaple0820.github.io/magpie-plugin-pack/">Live Docs Website</a></strong> · <strong><a href="CHANGELOG.md">Changelog</a></strong> · <strong><a href="ROADMAP.md">Roadmap</a></strong> · <strong><a href="CONTRIBUTING.md">Contributing</a></strong>
 </p>
 
 > \[ ✅ **Artifacts free — any use, commercial included, no application** \] · 💼 \[ **Commercial use of the source requires a paid written license** \] · 📌 \[ **Attribution &amp; upstream link required either way** \] · [Full license](LICENSE)
@@ -30,12 +30,18 @@ Full channel table, screenshots, installation, and architecture notes are mainta
 ```powershell
 git clone https://github.com/hongmaple0820/magpie-plugin-pack.git
 cd magpie-plugin-pack
-.\install.ps1                  # Idempotent install on Windows (or ./install.sh on macOS / Linux)
-.\install.ps1 -Action status   # Inspect version, registration, HUD & hook health
-.\install.ps1 -Action update   # Safe stop HUD, update repo/plugins, sync hooks
-.\uninstall.ps1                # Safe uninstall (keeps personal settings unless -PurgeData)
-npm test                       # Run cross-platform test suite for both plugins
+.\install.ps1                       # Interactive menu with branded banner (or ./install.sh on macOS / Linux)
+.\install.ps1 -Action install -Yes  # Silent one-shot install, pure JSON on stdout
+.\install.ps1 -Action status        # Inspect version, registration, HUD & hook health
+.\install.ps1 -Action update        # Preview current → latest, confirm, sync hooks
+.\uninstall.ps1 -DryRun             # Preview uninstall (keeps ~/.magpie-agents by default)
+npm test                            # Run cross-platform test suite for both plugins
 ```
+
+## Changelog & Roadmap
+
+- **Changelog**: [`CHANGELOG.md`](./CHANGELOG.md) (Keep a Changelog, bilingual, latest version aligned with `package.json`) · site [`#changelog`](https://hongmaple0820.github.io/magpie-plugin-pack/#changelog)
+- **Roadmap**: [`ROADMAP.md`](./ROADMAP.md) (Now / Next / Later — a direction, not a contract) · site [`#roadmap`](https://hongmaple0820.github.io/magpie-plugin-pack/#roadmap)
 
 ## License
 

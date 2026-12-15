@@ -14,7 +14,13 @@
   "workspaces": [
     "plugins/*"
   ],
+  "bin": {
+    "magpie-pack": "scripts/magpie-pack.mjs"
+  },
   "scripts": {
+    "cli": "node scripts/magpie-pack.mjs",
+    "site:check": "node scripts/site-check.mjs",
+    "test:cli": "node --test scripts/magpie-pack.test.mjs",
     "test": "node scripts/test-all.mjs",
     "smoke:nest": "node plugins/magpie-nest/tools/smoke-channels.mjs",
     "smoke:nest:live": "node plugins/magpie-nest/tools/smoke-channels.mjs --mode=live",
