@@ -200,6 +200,8 @@ test("品牌横幅 / 页脚 / 步骤与进度行包含作者、官网与协议",
   const footer = renderBrandFooter("zh", styler).join("\n");
   assert.ok(footer.includes(BRAND.changelogUrl));
   assert.ok(footer.includes(BRAND.roadmapUrl));
+  assert.ok(footer.includes(BRAND.tutorialUrl), "页脚缺少教程入口");
+  assert.ok(footer.includes(BRAND.faqUrl), "页脚缺少 FAQ 入口");
   assert.ok(footer.includes(BRAND.email));
 
   assert.equal(renderStepHeading(2, 3, "确认", styler).trim(), "[2/3] 确认");
@@ -546,6 +548,8 @@ test("--help 与 --version 输出作者信息与版本", async () => {
     assert.ok(help.text.includes("--purge-data"));
     assert.ok(help.text.includes(BRAND.author));
     assert.ok(help.text.includes(BRAND.authorUrl));
+    assert.ok(help.text.includes(BRAND.tutorialUrl), "help 缺少教程入口");
+    assert.ok(help.text.includes(BRAND.faqUrl), "help 缺少 FAQ 入口");
 
     const version = await runCli(["--version"], sandbox);
     assert.equal(version.code, 0);

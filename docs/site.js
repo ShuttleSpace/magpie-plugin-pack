@@ -3,6 +3,10 @@
   const KB_URL = 'https://my.feishu.cn/wiki/CtlXw9ZXQiDWf6kg8oVcBocfnWb'
   // 版本与路线图/更新日志都来自 docs/releases.js（单一数据源），与 package.json 对齐
   const RELEASES = (typeof window !== 'undefined' && window.MAGPIE_RELEASES) || { version: '0.3.5', updated: '', roadmap: [], changelog: [] }
+  const GUIDES = (typeof window !== 'undefined' && window.MAGPIE_GUIDES) || {
+    tutorial: { zh: { intro: '', steps: [], outro: '' }, en: { intro: '', steps: [], outro: '' } },
+    faq: { zh: [], en: [] },
+  }
   const VERSION = String(RELEASES.version || '0.3.5')
   // 存储键保持历史值，避免老访客的主题/语言偏好丢失
   const STORAGE_LANG = 'magpie.pack.site.lang'
@@ -122,6 +126,8 @@
       navRoadmap: 'Roadmap',
       navChangelog: 'Changelog',
       navCommunity: 'Community',
+      navTutorial: 'Tutorial',
+      navFaq: 'FAQ',
 
       secTagOverview: 'OVERVIEW',
       secTagPackages: 'PACKAGES',
@@ -131,6 +137,8 @@
       secTagRoadmap: 'ROADMAP',
       secTagChangelog: 'CHANGELOG',
       secTagCommunity: 'COMMUNITY',
+      secTagTutorial: 'TUTORIAL',
+      secTagFaq: 'FAQ',
 
       langLabel: '中文',
       themeDark: 'Dark',
@@ -214,6 +222,15 @@
       contribIssueBtn: 'Open an issue',
       contribPrBtn: 'Submit a PR',
       contribLicenseBtn: 'Community License v2.0',
+
+      tutorialTitle: 'Tutorial',
+      tutorialDesc: 'Install, sign in, verify, update and uninstall — eight copyable steps from a fresh checkout to a working setup.',
+      tutorialFaqLink: 'FAQ ↓',
+      faqTitle: 'FAQ',
+      faqDesc: 'The questions people actually ask about install, channels, HUD, updates, uninstall and licensing.',
+      faqIssueLink: 'Report an issue ↗',
+      guideEmpty: 'Guide data is not loaded. Open docs/guides.js.',
+      faqEmpty: 'FAQ data is not loaded. Open docs/guides.js.',
 
       roadmapTitle: 'Roadmap',
       roadmapDesc: 'What is shipping now, what comes next and what is further out. A direction, not a contract — shipped work is recorded in the changelog.',
@@ -309,6 +326,8 @@
       navRoadmap: '路线图',
       navChangelog: '更新日志',
       navCommunity: '社区',
+      navTutorial: '使用教程',
+      navFaq: '常见问题',
 
       secTagOverview: '概览',
       secTagPackages: '插件包',
@@ -318,6 +337,8 @@
       secTagRoadmap: '路线图',
       secTagChangelog: '更新日志',
       secTagCommunity: '社区',
+      secTagTutorial: '使用教程',
+      secTagFaq: '常见问题',
 
       langLabel: 'EN',
       themeDark: '暗色',
@@ -401,6 +422,15 @@
       contribIssueBtn: '提交 Issue',
       contribPrBtn: '发起 PR',
       contribLicenseBtn: '社区许可协议 v2.0',
+
+      tutorialTitle: '使用教程',
+      tutorialDesc: '从克隆仓库到可用：安装、登录、验证、更新与卸载，八步都附可直接复制的命令。',
+      tutorialFaqLink: '常见问题 ↓',
+      faqTitle: '常见问题',
+      faqDesc: '关于安装、渠道、HUD、更新、卸载与授权的高频问题，答案与仓库 FAQ.md 同步。',
+      faqIssueLink: '提交 Issue ↗',
+      guideEmpty: '教程数据未加载，请检查 docs/guides.js。',
+      faqEmpty: '常见问题数据未加载，请检查 docs/guides.js。',
 
       roadmapTitle: '更新路线图',
       roadmapDesc: '正在做什么、下一步做什么、更远处规划什么。路线图表达方向而非承诺；已完成的工作都记录在更新日志里。',
@@ -912,6 +942,38 @@
     }
   }
 
+  function renderGuides() {
+    const t = UI[state.lang]
+    const isZh = state.lang === 'zh'
+    const guide = (GUIDES.tutorial && (isZh ? GUIDES.tutorial.zh : GUIDES.tutorial.en)) || { steps: [] }
+
+    const introEl = document.getElementById('tutorialIntro')
+    if (introEl) introEl.textContent = guide.intro || t.guideEmpty
+    const listEl = document.getElementById('tutorialList')
+    if (listEl) {
+      const steps = Array.isArray(guide.steps) ? guide.steps : []
+      listEl.innerHTML = steps.length ? steps.map((step, idx) => `
+        <article class="guide-step">
+          <div class="guide-head"><span class="guide-num mono">${esc(step.n || String(idx + 1).padStart(2, '0'))}</span><h3 class="guide-title">${esc(step.title || '')}</h3></div>
+          <p class="guide-body">${esc(step.body || '')}</p>
+          ${step.code ? `<pre class="guide-code mono"><code>${esc(step.code)}</code></pre>` : ''}
+        </article>`).join('') : `<p class="release-empty">${esc(t.guideEmpty)}</p>`
+    }
+    const outroEl = document.getElementById('tutorialOutro')
+    if (outroEl) outroEl.textContent = guide.outro || ''
+
+    const faqEl = document.getElementById('faqList')
+    if (faqEl) {
+      const faq = (GUIDES.faq && (isZh ? GUIDES.faq.zh : GUIDES.faq.en)) || []
+      const items = Array.isArray(faq) ? faq : []
+      faqEl.innerHTML = items.length ? items.map((item) => `
+        <details class="faq-item">
+          <summary class="faq-q"><span class="faq-tag mono">${esc(item.tag || '')}</span><span>${esc(item.q || '')}</span><span class="faq-plus mono" aria-hidden="true"></span></summary>
+          <div class="faq-a">${esc(item.a || '')}</div>
+        </details>`).join('') : `<p class="release-empty">${esc(t.faqEmpty)}</p>`
+    }
+  }
+
   function renderAll() {
     renderStaticCopy()
     applyVersionPlaceholders()
@@ -920,6 +982,7 @@
     renderInstallBuilder()
     renderPillarsAndSteps()
     renderReleases()
+    renderGuides()
     if (state.activePluginId) openDrawer(state.activePluginId)
   }
 

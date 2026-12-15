@@ -211,9 +211,9 @@ input {
 .nav-links a {
   display: inline-flex;
   align-items: baseline;
-  gap: 6px;
-  padding: 7px 9px;
-  font-size: 12.5px;
+  gap: 4px;
+  padding: 7px 5px;
+  font-size: 12px;
   color: var(--ink-2);
   border: 1px solid transparent;
   white-space: nowrap;
@@ -230,6 +230,11 @@ input {
   font-size: 9.5px;
   letter-spacing: 0.06em;
   color: var(--accent);
+}
+
+/* 10 个章节的编号保留在正文与页脚；头部只放短标签，避免窄屏横向溢出 */
+.nav-links .nav-num {
+  display: none;
 }
 
 .header-actions {
@@ -1938,6 +1943,125 @@ html[lang='zh-CN'] .hero-title-2 {
   font-size: 12.5px;
 }
 
+/* ── 09 / 使用教程 · 10 / 常见问题 ───────────────────────────────────── */
+.guide-steps {
+  border-top: 2px solid var(--ink);
+}
+
+.guide-step {
+  padding: 18px 0 20px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.guide-head {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin-bottom: 8px;
+}
+
+.guide-num {
+  flex: none;
+  font-size: 12px;
+  color: var(--accent);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.guide-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.guide-body {
+  margin: 0;
+  max-width: 78ch;
+  color: var(--ink-2);
+  font-size: 13.5px;
+  line-height: 1.75;
+}
+
+.guide-code {
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  overflow-x: auto;
+  background: var(--term-bg);
+  color: var(--term-ink);
+  border: 1px solid var(--rule);
+  font-size: 12px;
+  line-height: 1.65;
+  white-space: pre;
+}
+
+.guide-code code {
+  font-family: var(--font-mono);
+}
+
+.faq-list {
+  border-top: 2px solid var(--ink);
+}
+
+.faq-item {
+  border-bottom: 1px solid var(--rule);
+}
+
+.faq-q {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr) 20px;
+  gap: 12px;
+  align-items: baseline;
+  padding: 14px 0;
+  cursor: pointer;
+  list-style: none;
+  font-family: var(--font-serif);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.faq-q::-webkit-details-marker {
+  display: none;
+}
+
+.faq-q:hover {
+  color: var(--accent);
+}
+
+.faq-tag {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  color: var(--ink-3);
+  text-transform: uppercase;
+}
+
+.faq-plus {
+  color: var(--ink-3);
+  text-align: right;
+  font-size: 15px;
+}
+
+.faq-item[open] .faq-plus::before {
+  content: '−';
+}
+
+.faq-item:not([open]) .faq-plus::before {
+  content: '+';
+}
+
+.faq-a {
+  padding: 0 0 16px 90px;
+  max-width: 84ch;
+  color: var(--ink-2);
+  font-size: 13.5px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+
 /* ── 响应式 ───────────────────────────────────────────────────────────── */
 @media (max-width: 1120px) {
   .nav-links {
@@ -2035,6 +2159,19 @@ html[lang='zh-CN'] .hero-title-2 {
   .phase-scope {
     margin-left: 0;
   }
+  .faq-q {
+    grid-template-columns: minmax(0, 1fr) 20px;
+    font-size: 15px;
+  }
+  .faq-tag {
+    grid-column: 1 / -1;
+  }
+  .faq-a {
+    padding-left: 0;
+  }
+  .guide-code {
+    font-size: 11px;
+  }
   .index-row dd {
     text-align: left;
   }
@@ -2077,10 +2214,15 @@ html[lang='zh-CN'] .hero-title-2 {
     display: none;
   }
   .terminal,
-  .code-block {
+  .code-block,
+  .guide-code {
     color: #000;
     background: #f2f2f2;
     border-color: #999;
+  }
+  .faq-item,
+  .guide-step {
+    break-inside: avoid;
   }
   .t-comment,
   .t-cmd,

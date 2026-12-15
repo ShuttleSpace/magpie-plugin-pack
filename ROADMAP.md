@@ -11,6 +11,9 @@
 ### 官网路线图与更新日志 / Roadmap & Changelog on the site
 在官网提供与仓库同步的路线图和版本更新说明：`#roadmap` / `#changelog` 进入导航，中英双语、深浅主题一致，数据由 `docs/releases.js` 单一维护，版本号通过 `[data-version]` 绑定 `package.json`。
 
+### 使用教程与常见问题 / Tutorial & FAQ
+补齐仓库根双语 `TUTORIAL.md` / `FAQ.md`，官网 `#tutorial` / `#faq` 进入导航与页脚，内容由 `docs/guides.js` 单一数据源驱动；README 家族与 CLI `--help` / 结果页脚同步给出入口。
+
 ### 鹊楼桌面 HUD v8 / Magpie HUD v8
 落地六维交互矩阵（单击 / 双击 / 长按 / 右键 / 滚轮 / 全局快捷键）、桌宠物理引擎与 8 态导演、便签与专注模式，以及配套设置页（详见 `docs/magpie-hud-v8-master-plan.md`）。
 

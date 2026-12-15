@@ -9,7 +9,7 @@
 <p align="center">Two independent Magpie / OpenCode v1 plugins: <strong>27 web-session &amp; IDE AI channels (<code>magpie-nest</code>)</strong> + <strong>Desktop HUD &amp; 7 MCP tools for local AI coding agents (<code>magpie-hud</code>)</strong></p>
 
 <p align="center">
-  <strong><a href=".github/README.md">English</a> · <a href="README.md">简体中文</a></strong> · <strong><a href="https://hongmaple0820.github.io/magpie-plugin-pack/">Live Docs Website</a></strong> · <strong><a href="CHANGELOG.md">Changelog</a></strong> · <strong><a href="ROADMAP.md">Roadmap</a></strong> · <strong><a href="CONTRIBUTING.md">Contributing</a></strong>
+  <strong><a href=".github/README.md">English</a> · <a href="README.md">简体中文</a></strong> · <strong><a href="https://hongmaple0820.github.io/magpie-plugin-pack/">Live Docs Website</a></strong> · <strong><a href="CHANGELOG.md">Changelog</a></strong> · <strong><a href="ROADMAP.md">Roadmap</a></strong> · <strong><a href="TUTORIAL.md">Tutorial</a></strong> · <strong><a href="FAQ.md">FAQ</a></strong> · <strong><a href="CONTRIBUTING.md">Contributing</a></strong>
 </p>
 
 > \[ ✅ **Artifacts free — any use, commercial included, no application** \] · 💼 \[ **Commercial use of the source requires a paid written license** \] · 📌 \[ **Attribution &amp; upstream link required either way** \] · [Full license](LICENSE)
@@ -42,6 +42,11 @@ npm test                            # Run cross-platform test suite for both plu
 
 - **Changelog**: [`CHANGELOG.md`](./CHANGELOG.md) (Keep a Changelog, bilingual, latest version aligned with `package.json`) · site [`#changelog`](https://hongmaple0820.github.io/magpie-plugin-pack/#changelog)
 - **Roadmap**: [`ROADMAP.md`](./ROADMAP.md) (Now / Next / Later — a direction, not a contract) · site [`#roadmap`](https://hongmaple0820.github.io/magpie-plugin-pack/#roadmap)
+
+## Tutorial & FAQ
+
+- **Tutorial**: [`TUTORIAL.md`](./TUTORIAL.md) (prerequisites → install → sign-in verification → HUD → update / uninstall → developer checks, bilingual) · site [`#tutorial`](https://hongmaple0820.github.io/magpie-plugin-pack/#tutorial)
+- **FAQ**: [`FAQ.md`](./FAQ.md) (licensing, environment, channels, HUD, updates, uninstall, non-TTY and contacts, bilingual) · site [`#faq`](https://hongmaple0820.github.io/magpie-plugin-pack/#faq)
 
 ## License
 

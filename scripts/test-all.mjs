@@ -17,7 +17,7 @@ let failed = 0;
 
 // ── 仓库级门禁 ──
 const rootChecks = [
-  { label: "site-check (docs/releases.js · i18n · DOM · 规范 §9)", cmd: "node scripts/site-check.mjs" },
+  { label: "site-check (releases/guides · i18n · DOM · 规范 §9/§11)", cmd: "node scripts/site-check.mjs" },
   { label: "magpie-pack CLI (品牌横幅 · 非 TTY JSON · 卸载确认 · §10)", cmd: "node --test scripts/magpie-pack.test.mjs" },
 ];
 for (const item of rootChecks) {

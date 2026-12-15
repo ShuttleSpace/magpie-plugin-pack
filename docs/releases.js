@@ -22,6 +22,10 @@ window.MAGPIE_RELEASES = {
           en: 'Roadmap & Changelog on the site: bilingual and theme-aware, driven by a single docs/releases.js data file with [data-version] placeholders bound to package.json.'
         },
         {
+          zh: '使用教程与 FAQ：仓库根双语 TUTORIAL.md / FAQ.md，官网 #tutorial / #faq 进入导航与页脚，内容由 docs/guides.js 单一维护。',
+          en: 'Tutorial & FAQ: bilingual TUTORIAL.md / FAQ.md at the repo root, site #tutorial / #faq in navigation and footer, driven by a single docs/guides.js data file.'
+        },
+        {
           zh: '鹊楼桌面 HUD v8：六维交互矩阵、桌宠物理引擎与 8 态导演、便签与专注模式（详见 docs/magpie-hud-v8-master-plan.md）。',
           en: 'Magpie HUD v8: six-dimensional interaction matrix, pet physics engine and 8-state director, notes and focus mode (see docs/magpie-hud-v8-master-plan.md).'
         }

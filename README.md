@@ -9,7 +9,7 @@
 <p align="center">两个独立插件：<strong>27 家网页版 / IDE AI 渠道（<code>magpie-nest</code>）</strong> + <strong>本机 AI coding agent 桌面 HUD 与 7 个 MCP 工具（<code>magpie-hud</code>）</strong></p>
 
 <p align="center">
-  <strong><a href=".github/README.md">English</a> · <a href="README.md">简体中文</a></strong> · <strong><a href="https://hongmaple0820.github.io/magpie-plugin-pack/">在线静态官网</a></strong> · <strong><a href="CHANGELOG.md">更新日志</a></strong> · <strong><a href="ROADMAP.md">路线图</a></strong> · <strong><a href="CONTRIBUTING.zh-CN.md">参与开源贡献</a></strong>
+  <strong><a href=".github/README.md">English</a> · <a href="README.md">简体中文</a></strong> · <strong><a href="https://hongmaple0820.github.io/magpie-plugin-pack/">在线静态官网</a></strong> · <strong><a href="CHANGELOG.md">更新日志</a></strong> · <strong><a href="ROADMAP.md">路线图</a></strong> · <strong><a href="TUTORIAL.md">使用教程</a></strong> · <strong><a href="FAQ.md">常见问题</a></strong> · <strong><a href="CONTRIBUTING.zh-CN.md">参与开源贡献</a></strong>
 </p>
 
 > \[ ✅ **制品免费（含商业使用，无需申请）** \] · 💼 \[ **源码商用需付费书面授权** \] · 📌 \[ **两种情形都必须署名与上游链接** \] · [完整协议](LICENSE)
@@ -434,6 +434,11 @@ npm 包（`magpie-nest` / `magpie-hud`）、GitHub Release 四平台离线整包
 - **版本更新说明**：[`CHANGELOG.md`](./CHANGELOG.md)（Keep a Changelog，中英双语，最新版本与 `package.json` 对齐）· 官网 [`#changelog`](https://hongmaple0820.github.io/magpie-plugin-pack/#changelog)
 - **更新路线图**：[`ROADMAP.md`](./ROADMAP.md)（Now / Next / Later，路线图是方向不是承诺，已完成项回写更新日志）· 官网 [`#roadmap`](https://hongmaple0820.github.io/magpie-plugin-pack/#roadmap)
 
+## 使用教程与常见问题
+
+- **使用教程**：[`TUTORIAL.md`](./TUTORIAL.md)（前置条件 → 安装 → 登录验证 → HUD → 更新 / 卸载 → 开发者验证，中英双语）· 官网 [`#tutorial`](https://hongmaple0820.github.io/magpie-plugin-pack/#tutorial)
+- **常见问题 FAQ**：[`FAQ.md`](./FAQ.md)（授权、环境、渠道、HUD、更新、卸载、非 TTY 与反馈渠道，中英双语）· 官网 [`#faq`](https://hongmaple0820.github.io/magpie-plugin-pack/#faq)
+
 ---
 
 ## ⭐ Star History
@@ -443,5 +448,5 @@ npm 包（`magpie-nest` / `magpie-hud`）、GitHub Release 四平台离线整包
 ---
 
 <p align="center">
-  <sub>Magpie Plugin Pack · 由 鸿枫 (hongmaple) 构建 · <a href="https://github.com/hongmaple0820/magpie-plugin-pack">GitHub</a> · <a href="https://hongmaple0820.github.io/magpie-plugin-pack/">官网</a> · <a href="CHANGELOG.md">更新日志</a> · <a href="ROADMAP.md">路线图</a> · <a href="https://my.feishu.cn/wiki/CtlXw9ZXQiDWf6kg8oVcBocfnWb">知识库</a> · <a href="https://t.zsxq.com/6T5Eq">知识星球</a></sub>
+  <sub>Magpie Plugin Pack · 由 鸿枫 (hongmaple) 构建 · <a href="https://github.com/hongmaple0820/magpie-plugin-pack">GitHub</a> · <a href="https://hongmaple0820.github.io/magpie-plugin-pack/">官网</a> · <a href="CHANGELOG.md">更新日志</a> · <a href="ROADMAP.md">路线图</a> · <a href="TUTORIAL.md">使用教程</a> · <a href="FAQ.md">常见问题</a> · <a href="https://my.feishu.cn/wiki/CtlXw9ZXQiDWf6kg8oVcBocfnWb">知识库</a> · <a href="https://t.zsxq.com/6T5Eq">知识星球</a></sub>
 </p>

@@ -11,12 +11,14 @@
 - **交互式安装 / 更新 / 卸载 2.0**：新增零依赖 `magpie-pack` CLI（`scripts/magpie-pack.mjs`），`install.ps1` / `install.sh` / `uninstall.*` 统一转发；交互流程带品牌横幅（版本、作者、作者官网、项目官网、协议）、编号步骤与默认项、计划摘要与结果总结；`update` 展示当前 → 最新版本并确认；`uninstall` 展示移除清单与保留数据路径，清除数据需二次确认；非 TTY / `--yes` 输出纯 JSON。
 - **开源规范**：补齐 §9「更新路线图与版本更新说明」与 §10「交互式安装 / 更新 / 卸载体验」，升级至 v2.1。
 - **自动化校验**：新增 `scripts/site-check.mjs` 与 `scripts/magpie-pack.test.mjs`，纳入根级测试流程。
+- **教程与 FAQ**：新增根目录双语 `TUTORIAL.md` / `FAQ.md`，官网 `#tutorial` / `#faq` 由 `docs/guides.js` 单一数据源驱动并进入导航与页脚；CLI `--help` 与结果页脚同步给出教程 / FAQ 入口；开源规范补齐 §11，校验脚本覆盖双语条目、DOM 与链接。
 
 ### English
 - **Website**: added Roadmap and Changelog sections to the navigation, bilingual and theme-aware, driven by a single `docs/releases.js` data file with `[data-version]` placeholders bound to `package.json`.
 - **Interactive install / update / uninstall 2.0**: added a zero-dependency `magpie-pack` CLI (`scripts/magpie-pack.mjs`) that `install.ps1` / `install.sh` / `uninstall.*` delegate to; interactive flows render a branded banner (version, author, author site, project site, license), numbered steps with defaults, a plan summary and a result recap; `update` previews current → latest before confirming; `uninstall` lists what is removed and which personal data path is kept, requiring a second confirmation to purge; non-TTY / `--yes` emits pure JSON.
 - **Open-source guidelines**: added §9 Roadmap & Changelog and §10 Interactive install / update / uninstall UX, bumped to v2.1.
 - **Automated checks**: added `scripts/site-check.mjs` and `scripts/magpie-pack.test.mjs` and wired them into the root test flow.
+- **Tutorial & FAQ**: added bilingual `TUTORIAL.md` / `FAQ.md`, site `#tutorial` / `#faq` driven by the single `docs/guides.js` data file and added to navigation and footer; CLI help and result footer now link to both; open-source guidelines §11 and `site-check` cover bilingual entries, DOM and links.
 
 ## [0.3.5] — 2026-12-14
 

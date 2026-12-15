@@ -385,6 +385,8 @@ function defaultNextSteps(rt, selected) {
   }
   steps.push("magpie plugin");
   steps.push(`${L("查看更新日志", "Changelog")} ${BRAND.changelogUrl}`);
+  steps.push(`${L("使用教程", "Tutorial")} ${BRAND.tutorialUrl}`);
+  steps.push(`${L("常见问题", "FAQ")} ${BRAND.faqUrl}`);
   return steps;
 }
 
@@ -1176,6 +1178,8 @@ export function renderHelp(lang = "zh") {
       "  --no-color                Disable ANSI colors (NO_COLOR also works)",
       "  -h, --help / -v, --version",
       "",
+      `Tutorial ${BRAND.tutorialUrl}`,
+      `FAQ      ${BRAND.faqUrl}`,
       `Author ${BRAND.author} · ${BRAND.authorUrl} · ${BRAND.siteUrl}`,
     ].join("\n") + "\n";
   }
@@ -1206,6 +1210,8 @@ export function renderHelp(lang = "zh") {
     "  --no-color                关闭 ANSI 颜色（NO_COLOR 同样生效）",
     "  -h, --help / -v, --version",
     "",
+    `教程 ${BRAND.tutorialUrl}`,
+    `常见问题 ${BRAND.faqUrl}`,
     `作者 ${BRAND.author} · ${BRAND.authorUrl} · ${BRAND.siteUrl}`,
   ].join("\n") + "\n";
 }

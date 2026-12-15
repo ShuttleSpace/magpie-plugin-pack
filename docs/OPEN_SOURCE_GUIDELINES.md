@@ -1,11 +1,11 @@
 # 鸿枫开源项目规范 / Open Source Guidelines
 
 > **适用范围：** `magpie-plugin-pack`、`dsh-plugin-pack`、`memloom`、`maple-strike` 及其它由鸿枫维护的开源项目。
-> **版本：** v2.1 · 2026-12-15
+> **版本：** v2.2 · 2026-12-15
 > **协议基准：** Community License v2.0 = PolyForm Perimeter License 1.0.1 + Additional Terms（制品免费 / 源码商用付费）。
 > **效力顺序：** 单个项目仓库的 `AGENTS.md`、`README*`、`LICENSE` 与本文冲突时，以项目文件为准，并同步修订本文。旧版本项目文件尚未升级时，仍按其自身版本执行。
 
-这份文档把过去散落在各项目 README、发版清单和长期约定里的规则收拢成一处，供新项目照抄、老项目对照。共 10 项。
+这份文档把过去散落在各项目 README、发版清单和长期约定里的规则收拢成一处，供新项目照抄、老项目对照。共 11 项。
 
 ---
 
@@ -111,8 +111,20 @@
 
 ---
 
+## 11. 教程文档与常见问题（FAQ）
+
+- **仓库根必须有 `TUTORIAL.md` 与 `FAQ.md`**，并且都提供中英双语（如 `## 中文` / `## English`）；只写英文或只写中文都不合格。
+- **教程按使用者路径组织**：前置条件 → 获取项目 → 安装 → 登录与验证 → 核心功能 → 状态 / 体检 / 更新 → 安全卸载 → 开发者验证 → 下一步。每一步给出可复制命令，路径、插件 id 与命令必须与当前 README / CLI 实际行为一致；不得夹带真实 Cookie、Token 或本地绝对路径。
+- **FAQ 覆盖高频问题**：授权边界、Node / CLI 环境、安装与登录失败、渠道隔离与风控、HUD 数据来源、更新是否覆盖改动、卸载是否清除数据、非 TTY 输出契约与反馈渠道。回答须与教程、README、LICENSE 一致，不留「自行搜索」式空答案。
+- **静态官网必须有 `#tutorial` 与 `#faq` 章节并进入顶部导航与页脚编号**；内容由独立数据文件 `docs/guides.js` 单一维护（`window.MAGPIE_GUIDES`），`docs/site.js` 读取渲染；禁止把教程 / FAQ 正文硬编码进 `index.html`。FAQ 用原生 `<details>/<summary>`，状态标识不得只靠颜色。
+- **README 家族必须链接 `TUTORIAL.md`、`FAQ.md` 与官网 `#tutorial` / `#faq` 锚点**；交互式 CLI 的 `--help` 与结果页脚也必须给出这两个入口。
+- **自动化门禁**：`scripts/site-check.mjs` 校验 `docs/guides.js` 双语条目数与字段完整、章节 id / 导航链接 / DOM 引用齐全、脚本加载顺序、`guides.js` 先于 `site.js`、README 链接齐全。
+
+---
+
 ## 版本历史
 
+- **v2.2（2026-12-15）**：新增 §11「教程文档与常见问题（FAQ）」，要求仓库根双语 `TUTORIAL.md` / `FAQ.md`、官网 `#tutorial` / `#faq` 由 `docs/guides.js` 单一数据源驱动、README 与 CLI 入口同步，并纳入 `scripts/site-check.mjs` 门禁。
 - **v2.1（2026-12-15）**：补齐正文缺失的 §9「更新路线图与版本更新说明」与 §10「交互式安装 / 更新 / 卸载体验」，把官网与仓库双同步、数据单一来源、品牌横幅、非 TTY 纯 JSON 契约与卸载二次确认写成可执行门禁。
 - **v2.0（2026-12-15）**：协议基准升级到 Community License v2.0 / PolyForm Perimeter；把规范从记忆和各项目 README 收拢成独立文档。
 - **v1.x（历史）**：基准为 Community License v1.0 / PolyForm Noncommercial 1.0.0 + Part II。该基准**已过时**；`docs/magpie-deck-v2-master-plan.md` 中一处引用仍写着 v1.0，仅作历史方案留档，不代表现行规范。

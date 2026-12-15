@@ -1,0 +1,66 @@
+// 官网「使用教程 / 常见问题」的单一数据源（零依赖，浏览器全局脚本）。
+// 仓库内的完整双语文档见根目录 TUTORIAL.md 与 FAQ.md；site.js 读取本文件渲染 #tutorial / #faq。
+window.MAGPIE_GUIDES = {
+  version: '1.0',
+  updated: '2026-12-15',
+  tutorial: {
+    zh: {
+      intro: '从零开始：安装、登录、验证、更新与卸载。以下每一步都有对应的仓库文档与可直接复制的命令。',
+      steps: [
+        { n: '01', title: '准备环境', body: '安装 Node.js >= 22 与 Magpie 桌面应用；确认 magpie plugin 可执行。插件本身零运行时依赖，Node 只用于交互式 CLI 与开发校验。', code: 'node --version\nmagpie plugin' },
+        { n: '02', title: '获取项目', body: '克隆仓库并进入根目录。也可以从 GitHub Releases 下载离线整包，跳过 Git。', code: 'git clone https://github.com/hongmaple0820/magpie-plugin-pack.git\ncd magpie-plugin-pack' },
+        { n: '03', title: '运行安装向导', body: '向导依次确认插件、Magpie CLI 路径与是否同步 Agent 托管钩子，展示执行计划后才安装，结束给出结果总结与下一步。', code: './install.sh        # macOS / Linux\n.\\install.ps1       # Windows' },
+        { n: '04', title: '登录并验证渠道', body: '每个渠道独立登录、互不影响。用小请求验证连通性，再查看额度；详细渠道 id 见官网 #channels。', code: 'magpie plugin login nest-inkstone\nmagpie provider test nest-inkstone\nmagpie quota' },
+        { n: '05', title: '使用鹊楼 HUD', body: '桌面悬浮 HUD 展示本机 Agent、会话、额度与用量；同一套数据通过 7 个 MCP 工具暴露给 AI Agent。设置中心可切换模式、隐私与自动更新。' },
+        { n: '06', title: '状态、体检与更新', body: 'status 看安装形态，doctor 做 8 维体检，heal 一键自愈。update 先预览当前 → 最新，确认后停 HUD、保护未提交改动并同步钩子。', code: 'node scripts/magpie-pack.mjs status\nnode scripts/magpie-pack.mjs doctor\nnode scripts/magpie-pack.mjs update' },
+        { n: '07', title: '安全卸载', body: '默认保留 ~/.magpie-agents 的个人数据；dry-run 只预览不删除。清除数据需要输入 PURGE 二次确认，非 TTY 还必须显式 --yes。', code: 'node scripts/magpie-pack.mjs uninstall --dry-run\nnode scripts/magpie-pack.mjs uninstall' },
+        { n: '08', title: '本地验证与贡献', body: '开发者提交前跑通仓库级门禁与两个插件测试；贡献指南要求使用 Conventional Commits，且不得夹带 Cookie / Token / 密钥。', code: 'npm test\ncd plugins/magpie-hud && npm run check\nnpm run smoke:nest' },
+      ],
+      outro: '完整步骤见 TUTORIAL.md；遇到问题先查 FAQ，再提 GitHub Issue。',
+    },
+    en: {
+      intro: 'From zero to working: install, sign in, verify, update and uninstall. Every step has a full guide in the repo and copyable commands.',
+      steps: [
+        { n: '01', title: 'Prepare', body: 'Install Node.js >= 22 and the Magpie desktop app; confirm magpie plugin works. The plugins have zero runtime dependencies — Node is only for the interactive CLI and dev checks.', code: 'node --version\nmagpie plugin' },
+        { n: '02', title: 'Get the project', body: 'Clone the repo and enter its root. You can also download an offline bundle from GitHub Releases and skip Git.', code: 'git clone https://github.com/hongmaple0820/magpie-plugin-pack.git\ncd magpie-plugin-pack' },
+        { n: '03', title: 'Run the wizard', body: 'Choose plugins, confirm the Magpie CLI path and hook syncing, review the plan, then apply it. The wizard ends with a result recap and next steps.', code: './install.sh        # macOS / Linux\n.\\install.ps1       # Windows' },
+        { n: '04', title: 'Sign in and verify', body: 'Each channel signs in independently. Verify with a tiny request, then inspect quotas; channel IDs are listed at #channels.', code: 'magpie plugin login nest-inkstone\nmagpie provider test nest-inkstone\nmagpie quota' },
+        { n: '05', title: 'Use the HUD', body: 'The floating desktop HUD shows local agents, sessions, quotas and usage. The same data is exposed to AI agents through 7 MCP tools; settings cover modes, privacy and auto-update.' },
+        { n: '06', title: 'Status, doctor, update', body: 'status shows install mode, doctor runs 8 health checks and heals what it can. update previews current → latest, stops the HUD, protects dirty Git worktrees and syncs hooks.', code: 'node scripts/magpie-pack.mjs status\nnode scripts/magpie-pack.mjs doctor\nnode scripts/magpie-pack.mjs update' },
+        { n: '07', title: 'Safe uninstall', body: 'Personal data under ~/.magpie-agents is kept by default; dry-run previews without deleting. Purging requires typing PURGE (and --yes in non-TTY).', code: 'node scripts/magpie-pack.mjs uninstall --dry-run\nnode scripts/magpie-pack.mjs uninstall' },
+        { n: '08', title: 'Verify and contribute', body: 'Run the root gates and both plugin suites before a PR. Use Conventional Commits and never include cookies, tokens or secrets.', code: 'npm test\ncd plugins/magpie-hud && npm run check\nnpm run smoke:nest' },
+      ],
+      outro: 'See TUTORIAL.md for the full guide; check the FAQ before opening an issue.',
+    },
+  },
+  faq: {
+    zh: [
+      { tag: '安装', q: '必须安装两个插件吗？', a: '不必。magpie-nest（27 家渠道）与 magpie-hud（桌面 HUD + 7 个 MCP 工具）相互独立，可用 --plugin nest / --plugin hud 只装其一。' },
+      { tag: '环境', q: '为什么需要 Node.js >= 22？', a: '「零运行时依赖」指插件本身。交互式 CLI 是仓库内的零依赖 Node 脚本，只在安装 / 更新 / 卸载与开发校验时需要 Node >= 22。' },
+      { tag: '安装', q: '找不到 magpie 命令怎么办？', a: '确认 Magpie 桌面应用已安装且 magpie plugin 可执行；不在 PATH 时用 --magpie <完整路径> 指定，或在交互向导第 2 步输入路径。' },
+      { tag: '渠道', q: '登录一个渠道会影响其他渠道吗？', a: '不会。27 个渠道使用隔离的 nest-* 命名空间与独立凭据；未登录的渠道也不会干扰其他渠道。' },
+      { tag: '渠道', q: '登录后为什么没有模型？', a: '依次运行 magpie plugin、magpie provider test <渠道 id>、magpie quota。网页渠道 Cookie 过期需重新登录；本地路径安装的插件需重载或重启 Magpie。' },
+      { tag: '渠道', q: '为什么请求很慢或频繁切号？', a: 'RiskGuard v2 有意采用单账号严格串行、拟人抖动与 429 + Retry-After 自动切号来降低风控风险，不是卡死。' },
+      { tag: 'HUD', q: '安装后桌面没有 HUD？', a: '先用 magpie plugin 确认已启用，再运行 status 看 HUD / 钩子状态，doctor 做 8 维体检，heal 一键自愈。原生壳二进制由 GitHub Releases 分发。' },
+      { tag: 'HUD', q: 'HUD 会上传会话数据吗？', a: '不会。HUD 扫描本机 Agent / 会话与额度数据，个人设置与历史统计保存在 ~/.magpie-agents；可在鹊楼设置中心调整隐私显示。' },
+      { tag: '更新', q: '更新会覆盖未提交的改动吗？', a: '不会。update 只在 Git 工作区干净时执行 git pull --ff-only；有改动会跳过并警告，同时先停 HUD 释放文件锁。' },
+      { tag: '卸载', q: '卸载会删除个人数据吗？', a: '默认不会。~/.magpie-agents 会被保留，重装后恢复；只有 --purge-data 才清除，且交互下需输入 PURGE 二次确认，非 TTY 必须加 --yes。' },
+      { tag: '自动化', q: '脚本里怎么调用？', a: '非 TTY 或传 --yes / --json 时输出纯 JSON，无横幅与提问；参数错误退出码 2，取消 / EOF 为 130。NO_COLOR 生效，Ctrl+C 有明确提示。' },
+      { tag: '授权', q: '可以商用吗？', a: '发布的制品免费且允许商用；源码商用需书面授权，两种情形都必须保留署名与上游链接。详见 LICENSE。' },
+    ],
+    en: [
+      { tag: 'Install', q: 'Do I have to install both plugins?', a: 'No. magpie-nest (27 channels) and magpie-hud (desktop HUD + 7 MCP tools) are independent; use --plugin nest / --plugin hud to install one.' },
+      { tag: 'Environment', q: 'Why Node.js >= 22?', a: 'Zero runtime dependencies refers to the plugins. The interactive CLI is a zero-dependency Node script used for install / update / uninstall and dev checks only.' },
+      { tag: 'Install', q: 'magpie is not found.', a: 'Ensure the Magpie app is installed and magpie plugin works. If it is not on PATH, pass --magpie <full path> or type it in wizard step 2.' },
+      { tag: 'Channels', q: 'Does signing in affect other channels?', a: 'No. All 27 channels use isolated nest-* namespaces and independent credentials; unconfigured channels never interfere.' },
+      { tag: 'Channels', q: 'No models after signing in.', a: 'Run magpie plugin, magpie provider test <channel-id> and magpie quota. Browser-session cookies expire and need a new sign-in; local installs need a reload or restart.' },
+      { tag: 'Channels', q: 'Why slow requests or account switching?', a: 'RiskGuard v2 deliberately serialises accounts, adds jitter and rotates on 429 + Retry-After to reduce ban risk — this is protection, not a hang.' },
+      { tag: 'HUD', q: 'No HUD after installing.', a: 'Check magpie plugin first, then status for HUD / hook state; doctor runs 8 checks and heals issues. The native shell ships via GitHub Releases.' },
+      { tag: 'HUD', q: 'Does the HUD upload my sessions?', a: 'No. It scans local agents, sessions and quotas; personal settings and history stay in ~/.magpie-agents, with privacy controls in HUD settings.' },
+      { tag: 'Update', q: 'Will updates overwrite uncommitted work?', a: 'No. update runs git pull --ff-only only in a clean worktree; dirty ones are skipped with a warning, and the HUD is stopped first.' },
+      { tag: 'Uninstall', q: 'Does uninstall delete personal data?', a: 'No by default: ~/.magpie-agents is kept for reinstall. --purge-data removes it, requiring PURGE in interactive mode and --yes in non-TTY.' },
+      { tag: 'Automation', q: 'How to call it from scripts?', a: 'Non-TTY or --yes / --json emits pure JSON with no banner or prompts; exit 2 means argument refusal, 130 cancel / EOF. NO_COLOR and Ctrl+C are handled.' },
+      { tag: 'Licensing', q: 'Can I use it commercially?', a: 'Released artifacts are free for commercial use; source commercial use requires a written licence. Both require attribution and the upstream link. See LICENSE.' },
+    ],
+  },
+};

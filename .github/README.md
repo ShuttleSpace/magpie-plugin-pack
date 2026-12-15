@@ -9,7 +9,7 @@
 <p align="center">Two independent Magpie / OpenCode v1 plugins: <strong>27 web-session &amp; IDE AI channels (<code>magpie-nest</code>)</strong> + <strong>Desktop HUD &amp; 7 MCP tools for local AI coding agents (<code>magpie-hud</code>)</strong></p>
 
 <p align="center">
-  <strong><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a></strong> · <strong><a href="https://hongmaple0820.github.io/magpie-plugin-pack/">Live Docs Website</a></strong> · <strong><a href="../CHANGELOG.md">Changelog</a></strong> · <strong><a href="../ROADMAP.md">Roadmap</a></strong> · <strong><a href="../CONTRIBUTING.md">Contributing</a></strong>
+  <strong><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a></strong> · <strong><a href="https://hongmaple0820.github.io/magpie-plugin-pack/">Live Docs Website</a></strong> · <strong><a href="../CHANGELOG.md">Changelog</a></strong> · <strong><a href="../ROADMAP.md">Roadmap</a></strong> · <strong><a href="../TUTORIAL.md">Tutorial</a></strong> · <strong><a href="../FAQ.md">FAQ</a></strong> · <strong><a href="../CONTRIBUTING.md">Contributing</a></strong>
 </p>
 
 > \[ ✅ **Artifacts free — any use, commercial included, no application** \] · 💼 \[ **Commercial use of the source requires a paid written license** \] · 📌 \[ **Attribution &amp; upstream link required either way** \] · [Full license](../LICENSE)
@@ -384,6 +384,11 @@ Magpie Plugin Pack ships **27 web-session & IDE AI channels (`magpie-nest`)** al
 - **Changelog**: [`CHANGELOG.md`](../CHANGELOG.md) (Keep a Changelog, bilingual, latest version aligned with `package.json`) · site [`#changelog`](https://hongmaple0820.github.io/magpie-plugin-pack/#changelog)
 - **Roadmap**: [`ROADMAP.md`](../ROADMAP.md) (Now / Next / Later — a direction, not a contract; shipped work is written back to the changelog) · site [`#roadmap`](https://hongmaple0820.github.io/magpie-plugin-pack/#roadmap)
 
+## Tutorial & FAQ
+
+- **Tutorial**: [`TUTORIAL.md`](../TUTORIAL.md) (prerequisites → install → sign-in verification → HUD → update / uninstall → developer checks, bilingual) · site [`#tutorial`](https://hongmaple0820.github.io/magpie-plugin-pack/#tutorial)
+- **FAQ**: [`FAQ.md`](../FAQ.md) (licensing, environment, channels, HUD, updates, uninstall, non-TTY and contacts, bilingual) · site [`#faq`](https://hongmaple0820.github.io/magpie-plugin-pack/#faq)
+
 ---
 
 ## ⭐ Star History
@@ -393,5 +398,5 @@ Magpie Plugin Pack ships **27 web-session & IDE AI channels (`magpie-nest`)** al
 ---
 
 <p align="center">
-  <sub>Magpie Plugin Pack · built by 鸿枫 (hongmaple) · <a href="https://github.com/hongmaple0820/magpie-plugin-pack">GitHub</a> · <a href="https://hongmaple0820.github.io/magpie-plugin-pack/">Docs</a> · <a href="../CHANGELOG.md">Changelog</a> · <a href="../ROADMAP.md">Roadmap</a> · <a href="https://my.feishu.cn/wiki/CtlXw9ZXQiDWf6kg8oVcBocfnWb">Knowledge Base</a> · <a href="https://t.zsxq.com/6T5Eq">Knowledge Planet</a></sub>
+  <sub>Magpie Plugin Pack · built by 鸿枫 (hongmaple) · <a href="https://github.com/hongmaple0820/magpie-plugin-pack">GitHub</a> · <a href="https://hongmaple0820.github.io/magpie-plugin-pack/">Docs</a> · <a href="../CHANGELOG.md">Changelog</a> · <a href="../ROADMAP.md">Roadmap</a> · <a href="../TUTORIAL.md">Tutorial</a> · <a href="../FAQ.md">FAQ</a> · <a href="https://my.feishu.cn/wiki/CtlXw9ZXQiDWf6kg8oVcBocfnWb">Knowledge Base</a> · <a href="https://t.zsxq.com/6T5Eq">Knowledge Planet</a></sub>
 </p>
