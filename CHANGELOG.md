@@ -7,6 +7,9 @@
 ## [Unreleased]
 
 ### 中文
+- **文档站体验（规范 §12，v2.3）**：官网新增「文档中心」章节与站内 Markdown 阅读器（`docs/docs-data.js` + 零依赖 `docs/markdown.js`），`TUTORIAL.md` / `FAQ.md` / `README*` / `ROADMAP.md` / `CHANGELOG.md` / `CONTRIBUTING*` / `LICENSE` / 开源规范均可站内预览，原 GitHub blob 主入口改为站内阅读并保留「源文件 ↗」；新增「留言板与统计」章节（12.1 基于 `guestbook` 标签 GitHub Issues 的零后端留言、12.2 仅读 GitHub 公开 API 的仓库统计与本机访问计数），离线 / 限流自动降级，无第三方追踪脚本。
+- **官网随发版自动同步**：新增 `scripts/sync-docs.mjs` 与 `scripts/sync-releases.mjs`（支持 `--check`），`npm run docs:sync` / `docs:check` 一键同步与校验；GitHub Pages 工作流在部署前自动同步文档与发版数据并运行 `site-check`，且 `package.json` / `CHANGELOG.md` 等变更也会触发部署。
+- **教程与 FAQ 修正**：`doctor` 体检按代码实际为 9 项（含网络连通性）；修正 HUD 章节交叉引用；教程步骤补充双语截图配图并支持点击放大。
 - **官网**：新增「更新路线图 / Roadmap」与「版本更新说明 / Changelog」章节并进入导航，中英双语、深浅主题一致；数据由 `docs/releases.js` 单一维护，版本占位符 `[data-version]` 绑定 `package.json`。
 - **交互式安装 / 更新 / 卸载 2.0**：新增零依赖 `magpie-pack` CLI（`scripts/magpie-pack.mjs`），`install.ps1` / `install.sh` / `uninstall.*` 统一转发；交互流程带品牌横幅（版本、作者、作者官网、项目官网、协议）、编号步骤与默认项、计划摘要与结果总结；`update` 展示当前 → 最新版本并确认；`uninstall` 展示移除清单与保留数据路径，清除数据需二次确认；非 TTY / `--yes` 输出纯 JSON。
 - **开源规范**：补齐 §9「更新路线图与版本更新说明」与 §10「交互式安装 / 更新 / 卸载体验」，升级至 v2.1。
@@ -14,6 +17,9 @@
 - **教程与 FAQ**：新增根目录双语 `TUTORIAL.md` / `FAQ.md`，官网 `#tutorial` / `#faq` 由 `docs/guides.js` 单一数据源驱动并进入导航与页脚；CLI `--help` 与结果页脚同步给出教程 / FAQ 入口；开源规范补齐 §11，校验脚本覆盖双语条目、DOM 与链接。
 
 ### English
+- **Docs site experience (guidelines §12, v2.3)**: added an in-site Docs centre and Markdown reader (`docs/docs-data.js` + zero-dependency `docs/markdown.js`) covering `TUTORIAL.md` / `FAQ.md` / `README*` / `ROADMAP.md` / `CHANGELOG.md` / `CONTRIBUTING*` / `LICENSE` / guidelines; GitHub blob links became secondary "Source ↗" links. Added a Guestbook & Stats section (12.1 zero-backend guestbook backed by `guestbook`-labelled GitHub Issues, 12.2 repository stats from the public GitHub API plus a local visit counter) with graceful offline / rate-limit fallback and no third-party tracking scripts.
+- **Automatic site sync on release**: added `scripts/sync-docs.mjs` and `scripts/sync-releases.mjs` (both support `--check`) with `npm run docs:sync` / `docs:check`; the GitHub Pages workflow syncs docs and release data and runs `site-check` before deploying, and now also triggers on `package.json` / `CHANGELOG.md` and other source docs.
+- **Tutorial & FAQ accuracy**: `doctor` now documented as 9 checks (including network connectivity), fixed the HUD section cross-reference, and added bilingual screenshots with click-to-zoom to tutorial steps.
 - **Website**: added Roadmap and Changelog sections to the navigation, bilingual and theme-aware, driven by a single `docs/releases.js` data file with `[data-version]` placeholders bound to `package.json`.
 - **Interactive install / update / uninstall 2.0**: added a zero-dependency `magpie-pack` CLI (`scripts/magpie-pack.mjs`) that `install.ps1` / `install.sh` / `uninstall.*` delegate to; interactive flows render a branded banner (version, author, author site, project site, license), numbered steps with defaults, a plan summary and a result recap; `update` previews current → latest before confirming; `uninstall` lists what is removed and which personal data path is kept, requiring a second confirmation to purge; non-TTY / `--yes` emits pure JSON.
 - **Open-source guidelines**: added §9 Roadmap & Changelog and §10 Interactive install / update / uninstall UX, bumped to v2.1.

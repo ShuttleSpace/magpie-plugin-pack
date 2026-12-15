@@ -69,18 +69,26 @@ magpie plugin                          # 查看插件、账号与模型列表
 
 渠道 id 见 [README.md 的渠道表](./README.md#包含的插件) 或官网 `#channels`。每个渠道独立登录、**互不影响**，不登录的渠道不会干扰其他渠道。
 
+![Magpie 渠道列表：27 家网页 / IDE 渠道按命名空间分组](./docs/assets/magpie-channels.jpg)
+
 ### 4. 使用鹊楼桌面 HUD
 
 1. 安装 `magpie-hud` 后，桌面会出现常驻悬浮 HUD；点击可展开面板。
-2. 在 Magpie → 插件 → 已安装 → 鹊楼 → 设置中心，可切换悬浮模式、桌宠皮肤、货币与隐私显示，并使用第 8 节的**版本、自动更新与安全卸载**。
+2. 在 Magpie → 插件 → 已安装 → 鹊楼 → 设置中心，可切换悬浮模式、桌宠皮肤、货币与隐私显示；版本、自动更新与安全卸载见第 5、6 节。
 3. HUD 展示本机 Agent / 会话、额度、用量与风控冷却状态；同一套数据也通过 7 个 MCP 工具（`list_sessions`、`send_message`、`start_session`、`get_message`、`list_quotas`、`get_usage_summary`、`update_hud_settings`）暴露给 AI Agent。
 4. 如果 HUD 没出现，先运行 `magpie plugin` 确认插件已启用，再执行下面的体检命令。
+
+桌面悬浮条与展开后的会话面板：
+
+![鹊楼桌面悬浮条：AGY / Codex 会话状态与 24h 用量](./docs/assets/hud-bar.png)
+
+![鹊楼面板：最近会话、风控提示与 TOKEN 计量](./docs/assets/hud-panel-sessions.png)
 
 ### 5. 状态、体检与更新
 
 ```bash
 node scripts/magpie-pack.mjs status     # 版本 / 注册状态 / HUD / 钩子
-node scripts/magpie-pack.mjs doctor     # 8 维深度体检
+node scripts/magpie-pack.mjs doctor     # 9 维深度体检（配置 / 引擎 / 钩子 / 渠道 / 缓存 / 二进制 / 宿主 / 待办 / 网络）
 node scripts/magpie-pack.mjs heal       # 一键自愈
 node scripts/magpie-pack.mjs update     # 先预览 当前 → 最新，确认后更新
 node scripts/magpie-pack.mjs update --check-only   # 仅检查，纯 JSON
@@ -172,18 +180,26 @@ magpie plugin
 
 Channel IDs are listed in the [README channel table](./README.md#包含的插件) and on the site at `#channels`. Each channel signs in independently; unconfigured channels never affect the others.
 
+![Magpie channel list: 27 web / IDE channels grouped by namespace](./docs/assets/magpie-channels.jpg)
+
 ### 4. Use the desktop HUD
 
 1. After installing `magpie-hud`, a persistent floating HUD appears on the desktop; click it to expand the panel.
-2. Open Magpie → Plugins → Installed → HUD → Settings to switch floating mode, pet skins, currency and privacy display, and to use section 8 for version / auto-update / safe uninstall.
+2. Open Magpie → Plugins → Installed → HUD → Settings to switch floating mode, pet skins, currency and privacy display. Version, auto-update and safe uninstall are covered in sections 5 and 6.
 3. The HUD shows local agents and sessions, quotas, usage and cooldown state. The same data is exposed through 7 MCP tools: `list_sessions`, `send_message`, `start_session`, `get_message`, `list_quotas`, `get_usage_summary`, `update_hud_settings`.
 4. If the HUD does not appear, run `magpie plugin` to confirm it is enabled, then run the health checks below.
+
+Desktop floating bar and the expanded session panel:
+
+![Magpie HUD floating bar: AGY / Codex session state and 24h usage](./docs/assets/hud-bar.png)
+
+![Magpie HUD panel: recent sessions, risk alert and TOKEN metering](./docs/assets/hud-panel-sessions.png)
 
 ### 5. Status, doctor and update
 
 ```bash
 node scripts/magpie-pack.mjs status
-node scripts/magpie-pack.mjs doctor
+node scripts/magpie-pack.mjs doctor     # 9 checks: settings / engine / hooks / channels / cache / binaries / host / todos / network
 node scripts/magpie-pack.mjs heal
 node scripts/magpie-pack.mjs update
 node scripts/magpie-pack.mjs update --check-only   # check only, pure JSON

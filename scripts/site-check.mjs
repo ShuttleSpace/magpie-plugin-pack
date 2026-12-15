@@ -10,6 +10,7 @@
 //
 // 用法: node scripts/site-check.mjs [--json]
 import { existsSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
@@ -52,6 +53,23 @@ function loadGuides() {
   vm.runInNewContext(code, sandbox, { filename: "docs/guides.js" });
   assert(sandbox.window.MAGPIE_GUIDES && typeof sandbox.window.MAGPIE_GUIDES === "object", "docs/guides.js 未定义 window.MAGPIE_GUIDES");
   return sandbox.window.MAGPIE_GUIDES;
+}
+
+function loadDocsData() {
+  const code = read("docs/docs-data.js");
+  const sandbox = { window: {} };
+  vm.runInNewContext(code, sandbox, { filename: "docs/docs-data.js" });
+  assert(sandbox.window.MAGPIE_DOCS && typeof sandbox.window.MAGPIE_DOCS === "object", "docs/docs-data.js 未定义 window.MAGPIE_DOCS");
+  return sandbox.window.MAGPIE_DOCS;
+}
+
+function loadMarkdown() {
+  const code = read("docs/markdown.js");
+  const sandbox = { window: {} };
+  sandbox.globalThis = sandbox;
+  vm.runInNewContext(code, sandbox, { filename: "docs/markdown.js" });
+  assert(sandbox.window.MagpieMarkdown && typeof sandbox.window.MagpieMarkdown.render === "function", "docs/markdown.js 未导出 MagpieMarkdown.render");
+  return sandbox.window.MagpieMarkdown;
 }
 
 // ── 轻量 JS 对象字面量扫描：字符串 / 模板 / 注释安全 ──
@@ -243,6 +261,73 @@ check("FAQ 中英条目结构与数量一致", () => {
 });
 
 // 3. i18n
+check("docs/docs-data.js 与仓库 Markdown 逐字同步", () => {
+  const docs = loadDocsData();
+  assert(String(docs.version) === String(pkg.version), `docs-data 版本 ${docs.version} 与 package.json ${pkg.version} 不一致，请运行 npm run docs:sync`);
+  const meta = Array.isArray(docs.meta) ? docs.meta : [];
+  assert(meta.length >= 8, `文档数量过少：${meta.length}`);
+  for (const item of meta) {
+    assert(item.key && item.sourcePath, "文档元信息缺少 key / sourcePath");
+    assert(typeof docs.files[item.key] === "string" && docs.files[item.key].length > 0, `docs-data 缺少 ${item.key} 正文`);
+    const source = read(item.sourcePath);
+    assert(docs.files[item.key] === source, `${item.key} 正文与 ${item.sourcePath} 不一致，请运行 npm run docs:sync`);
+  }
+  return `${meta.length} 篇文档逐字一致`;
+});
+
+check("docs/markdown.js 渲染器可安全渲染标题、表格、链接与图片", () => {
+  const md = loadMarkdown();
+  const html = md.render("# 标题\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\n[FAQ](./FAQ.md) ![图](./docs/assets/hud-bar.png)\n\n<script>alert(1)</script>", {
+    docResolver: (file) => (file === "faq.md" ? "#docs?doc=faq" : null),
+  });
+  assert(html.includes('<h1 class="md-h1">标题</h1>'), "标题渲染异常");
+  assert(html.includes("<table class=\"md-table\">"), "表格渲染异常");
+  assert(html.includes('href="#docs?doc=faq"'), "相对 .md 链接未映射到站内文档中心");
+  assert(html.includes('src="./assets/hud-bar.png"'), "图片相对路径未重写到 ./assets/");
+  assert(!html.includes("<script>"), "渲染器未转义原始 HTML 标签");
+  return "标题 / 表格 / 链接 / 图片 / 转义";
+});
+
+check("官网包含 #docs 文档中心与阅读器并进入导航", () => {
+  const html = read("docs/index.html");
+  for (const id of ["docs", "docsGrid", "docReader", "docReaderBody", "docReaderTitle", "docReaderSource", "docReaderClose"]) {
+    assert(html.includes(`id="${id}"`), `index.html 缺少 id="${id}"`);
+  }
+  assert(/href="#docs"/.test(html), "导航缺少 #docs 链接");
+  assert(html.includes("docs-data.js") && html.includes("markdown.js"), "index.html 未加载 docs-data.js / markdown.js");
+  return "#docs / #docsGrid / #docReader";
+});
+
+check("index.html 先加载 docs-data.js 与 markdown.js 再加载 site.js", () => {
+  const html = read("docs/index.html");
+  const data = html.indexOf("docs-data.js");
+  const md = html.indexOf("markdown.js");
+  const site = html.indexOf("site.js");
+  assert(data !== -1, "index.html 未加载 docs-data.js");
+  assert(md !== -1, "index.html 未加载 markdown.js");
+  assert(site !== -1, "index.html 未加载 site.js");
+  assert(data < site && md < site, "docs-data.js / markdown.js 必须在 site.js 之前加载");
+  return "docs-data.js → markdown.js → site.js";
+});
+
+check("官网文档入口使用站内预览，不再直接跳 GitHub blob", () => {
+  const html = read("docs/index.html");
+  for (const doc of ["tutorial", "faq", "roadmap", "changelog", "license", "contributing"]) {
+    assert(html.includes(`href="#docs?doc=${doc}"`), `index.html 缺少站内文档入口 #docs?doc=${doc}`);
+  }
+  const blob = (html.match(/github\.com\/hongmaple0820\/magpie-plugin-pack\/blob\/main\//g) || []).length;
+  assert(blob === 0, `index.html 仍有 ${blob} 处 GitHub blob 主链接未改为站内预览`);
+  return "6 个站内文档入口";
+});
+
+check("site.css 包含文档中心与 Markdown 正文样式", () => {
+  const css = read("docs/site.css");
+  for (const cls of [".docs-grid", ".doc-card", ".doc-reader", ".doc-reader-panel", ".md-body", ".md-pre", ".md-table", ".md-quote", ".guide-img"]) {
+    assert(css.includes(cls), `docs/site.css 缺少 ${cls}`);
+  }
+  return "docs / reader / markdown 样式齐全";
+});
+
 check("site.js 的 UI.en 与 UI.zh 键集合相等", () => {
   const { ui } = loadUiDicts();
   const en = Object.keys(ui.en).sort();
@@ -360,15 +445,58 @@ check("README 家族链接到更新/路线图、教程 FAQ 与官网锚点", () 
   return "4 份 README";
 });
 
-check("开源规范包含 §9 / §10 / §11 与 CLI 入口约定", () => {
+check("官网包含 #feedback 留言板与站点统计并进入导航", () => {
+  const html = read("docs/index.html");
+  for (const id of ["feedback", "guestbookList", "guestbookWrite", "guestbookAll", "statsGrid", "statStars", "statForks", "statWatchers", "statIssues", "statRelease", "statVisits", "statsUpdated"]) {
+    assert(html.includes(`id="${id}"`), `index.html 缺少 id="${id}"`);
+  }
+  assert(/href="#feedback"/.test(html), "导航缺少 #feedback 链接");
+  const site = read("docs/site.js");
+  assert(site.includes("api.github.com/repos/hongmaple0820/magpie-plugin-pack"), "site.js 未通过 GitHub 公开 API 读取仓库统计");
+  assert(site.includes("labels=guestbook"), "site.js 未以 guestbook 标签读取 / 提交留言");
+  assert(site.includes("magpie.pack.site.cache.guestbook"), "site.js 缺少留言本地缓存（离线降级）");
+  assert(site.includes("magpie.pack.site.visits"), "site.js 缺少本地访问计数");
+  // 零后端 / 无第三方追踪：只允许 GitHub 公开 API，不引入统计 SDK 或外域脚本
+  const externalScripts = (html.match(/<script[^>]+src="(https?:)?\/\//g) || []).length;
+  assert(externalScripts === 0, `index.html 引入了 ${externalScripts} 个外域脚本（应为零依赖、无第三方追踪）`);
+  const css = read("docs/site.css");
+  for (const cls of [".feedback-grid", ".guestbook-list", ".guestbook-item", ".stats-grid", ".stat-cell"]) {
+    assert(css.includes(cls), `docs/site.css 缺少 ${cls}`);
+  }
+  return "留言板 / 统计 12 个节点 + 本地缓存 + 无外域脚本";
+});
+
+check("docs:sync 产物与仓库文档 / 发版信息一致（防漂移）", () => {
+  for (const script of ["scripts/sync-docs.mjs", "scripts/sync-releases.mjs"]) {
+    const run = spawnSync(process.execPath, [join(root, script), "--check"], { cwd: root, encoding: "utf8" });
+    assert(run.status === 0, `${script} --check 失败：${(run.stderr || run.stdout || "").trim()}`);
+  }
+  return "docs-data.js + releases.js";
+});
+
+check("Pages 工作流在部署前同步文档与发版数据并跑门禁", () => {
+  const yml = read(".github/workflows/pages.yml");
+  assert(yml.includes("npm run docs:sync") || yml.includes("scripts/sync-docs.mjs"), "pages.yml 未同步文档数据");
+  assert(yml.includes("sync-releases.mjs"), "pages.yml 未同步发版数据");
+  assert(yml.includes("site-check.mjs"), "pages.yml 未运行 site-check 门禁");
+  for (const trigger of ["CHANGELOG.md", "package.json", "TUTORIAL.md", "FAQ.md", "README.md"]) {
+    assert(yml.includes(trigger), `pages.yml 触发路径缺少 ${trigger}`);
+  }
+  return "sync → check → deploy";
+});
+
+check("开源规范包含 §9 / §10 / §11 / §12 与 CLI 入口约定", () => {
   const doc = read("docs/OPEN_SOURCE_GUIDELINES.md");
   assert(/^## 9\. /m.test(doc), "缺少 §9 章节");
   assert(/^## 10\. /m.test(doc), "缺少 §10 章节");
   assert(/^## 11\. /m.test(doc), "缺少 §11 章节");
+  assert(/^## 12\. /m.test(doc), "缺少 §12 章节");
   assert(doc.includes("docs/releases.js"), "§9 未约定 docs/releases.js 单一数据源");
   assert(doc.includes("docs/guides.js"), "§11 未约定 docs/guides.js 单一数据源");
+  assert(doc.includes("docs/docs-data.js"), "§12 未约定 docs/docs-data.js 站内文档数据");
+  assert(doc.includes("sync-releases.mjs"), "§12 未约定发版自动同步脚本");
   assert(doc.includes("magpie-pack"), "§10 未约定统一 CLI");
-  return "v2.2";
+  return "v2.3";
 });
 
 // 输出

@@ -7,6 +7,9 @@
     tutorial: { zh: { intro: '', steps: [], outro: '' }, en: { intro: '', steps: [], outro: '' } },
     faq: { zh: [], en: [] },
   }
+  const DOCS = (typeof window !== 'undefined' && window.MAGPIE_DOCS) || {
+    version: '0.3.5', meta: [], files: {},
+  }
   const VERSION = String(RELEASES.version || '0.3.5')
   // 存储键保持历史值，避免老访客的主题/语言偏好丢失
   const STORAGE_LANG = 'magpie.pack.site.lang'
@@ -128,6 +131,8 @@
       navCommunity: 'Community',
       navTutorial: 'Tutorial',
       navFaq: 'FAQ',
+      navDocs: 'Docs',
+      navFeedback: 'Feedback',
 
       secTagOverview: 'OVERVIEW',
       secTagPackages: 'PACKAGES',
@@ -138,6 +143,8 @@
       secTagChangelog: 'CHANGELOG',
       secTagCommunity: 'COMMUNITY',
       secTagTutorial: 'TUTORIAL',
+      secTagDocs: 'DOCS',
+      secTagFeedback: 'FEEDBACK',
       secTagFaq: 'FAQ',
 
       langLabel: '中文',
@@ -231,6 +238,37 @@
       faqIssueLink: 'Report an issue ↗',
       guideEmpty: 'Guide data is not loaded. Open docs/guides.js.',
       faqEmpty: 'FAQ data is not loaded. Open docs/guides.js.',
+
+      docsTitle: 'Documentation',
+      docsDesc: 'Read the full Markdown files in-site — no GitHub round trip. Pick a document to open it in the reader; content is synced from the repository.',
+      docsSynced: 'Synced from repository Markdown · version',
+      docsRepoLink: 'Browse source on GitHub ↗',
+      docsEmpty: 'Document data is not loaded. Run npm run docs:sync.',
+      docsOpen: 'Read ↗',
+      docReaderSource: 'Source ↗',
+
+      feedbackTitle: 'Guestbook & Stats',
+      feedbackDesc: 'Leave a public message without leaving the site (stored as GitHub Issues) and see live repository numbers. No backend, no tracking scripts.',
+      guestbookTitle: 'Guestbook',
+      guestbookHint: 'Messages live in GitHub Issues with the guestbook label — public, permanent and moderation-friendly.',
+      guestbookWrite: 'Write a message ↗',
+      guestbookAll: 'View all ↗',
+      guestbookLoading: 'Loading messages…',
+      guestbookEmpty: 'No messages yet — be the first to leave one.',
+      guestbookError: 'Messages are unavailable right now (offline or rate-limited). Open GitHub Issues to read or post.',
+      guestbookOpen: 'Open on GitHub ↗',
+      guestbookAnonymous: 'Anonymous',
+      statsTitle: 'Site stats',
+      statsHint: 'Live from the public GitHub API; cached locally for 10 minutes. Offline or rate-limited visitors still see static links.',
+      statStars: 'Stars',
+      statForks: 'Forks',
+      statWatchers: 'Watchers',
+      statIssues: 'Open issues',
+      statRelease: 'Latest release',
+      statVisits: 'Your visits',
+      statsUpdated: 'Updated',
+      statsOffline: 'GitHub API unreachable — showing cached or placeholder values.',
+      statsVisitsUnit: 'time(s) on this device',
 
       roadmapTitle: 'Roadmap',
       roadmapDesc: 'What is shipping now, what comes next and what is further out. A direction, not a contract — shipped work is recorded in the changelog.',
@@ -328,6 +366,8 @@
       navCommunity: '社区',
       navTutorial: '使用教程',
       navFaq: '常见问题',
+      navDocs: '文档',
+      navFeedback: '留言',
 
       secTagOverview: '概览',
       secTagPackages: '插件包',
@@ -431,6 +471,39 @@
       faqIssueLink: '提交 Issue ↗',
       guideEmpty: '教程数据未加载，请检查 docs/guides.js。',
       faqEmpty: '常见问题数据未加载，请检查 docs/guides.js。',
+
+      docsTitle: '在线文档',
+      docsDesc: '完整 Markdown 文档直接在站内阅读，不必跳 GitHub。点选文档即可在阅读器中打开，内容与仓库逐字同步。',
+      secTagDocs: '文档中心',
+      secTagFeedback: '留言与统计',
+      docsSynced: '内容同步自仓库 Markdown · 版本',
+      docsRepoLink: '在 GitHub 浏览源文件 ↗',
+      docsEmpty: '文档数据未加载，请运行 npm run docs:sync。',
+      docsOpen: '阅读 ↗',
+      docReaderSource: '源文件 ↗',
+
+      feedbackTitle: '留言与统计',
+      feedbackDesc: '不用离开本站就能公开留言（内容保存在 GitHub Issues），并查看仓库实时数据。零后端、无追踪脚本。',
+      guestbookTitle: '留言板',
+      guestbookHint: '留言保存在带 guestbook 标签的 GitHub Issue 中——公开、可追溯、便于管理。',
+      guestbookWrite: '写留言 ↗',
+      guestbookAll: '查看全部 ↗',
+      guestbookLoading: '正在加载留言…',
+      guestbookEmpty: '还没有留言，来写第一条吧。',
+      guestbookError: '暂时无法读取留言（离线或触发限流），可前往 GitHub Issues 查看或发布。',
+      guestbookOpen: '在 GitHub 打开 ↗',
+      guestbookAnonymous: '匿名访客',
+      statsTitle: '网站统计',
+      statsHint: '数据来自 GitHub 公开 API，本地缓存 10 分钟；离线或限流时仍保留静态入口。',
+      statStars: 'Star',
+      statForks: 'Fork',
+      statWatchers: '关注',
+      statIssues: '开放 Issue',
+      statRelease: '最新版本',
+      statVisits: '你的访问',
+      statsUpdated: '更新时间',
+      statsOffline: 'GitHub API 暂不可达，显示缓存或占位值。',
+      statsVisitsUnit: '次（本机）',
 
       roadmapTitle: '更新路线图',
       roadmapDesc: '正在做什么、下一步做什么、更远处规划什么。路线图表达方向而非承诺；已完成的工作都记录在更新日志里。',
@@ -550,6 +623,13 @@
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
+  }
+
+  // 更新日志条目来自 CHANGELOG.md（经 scripts/sync-releases.mjs 同步），只支持行内 `code` 与 **bold**，先转义再替换。
+  function inlineMd(str) {
+    return esc(str)
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
   }
 
   async function copyText(text, btn) {
@@ -933,7 +1013,7 @@
                 ${entry.current ? `<span class="cl-badge mono">${esc(t.changelogCurrent)}</span>` : ''}
               </div>
               <div class="cl-body">
-                <ul class="cl-items">${lines.map((line) => `<li>${esc(line)}</li>`).join('')}</ul>
+                <ul class="cl-items">${lines.map((line) => `<li>${inlineMd(line)}</li>`).join('')}</ul>
                 <a class="cl-link mono" href="${esc(releaseUrl)}" target="_blank" rel="noreferrer noopener">${esc(t.changelogViewRelease)} →</a>
               </div>
             </article>`
@@ -956,6 +1036,7 @@
         <article class="guide-step">
           <div class="guide-head"><span class="guide-num mono">${esc(step.n || String(idx + 1).padStart(2, '0'))}</span><h3 class="guide-title">${esc(step.title || '')}</h3></div>
           <p class="guide-body">${esc(step.body || '')}</p>
+          ${step.img ? `<img class="guide-img" src="${esc(step.img)}" alt="${esc(step.imgAlt || step.title || '')}" loading="lazy" decoding="async" data-zoom-src="${esc(step.img)}">` : ''}
           ${step.code ? `<pre class="guide-code mono"><code>${esc(step.code)}</code></pre>` : ''}
         </article>`).join('') : `<p class="release-empty">${esc(t.guideEmpty)}</p>`
     }
@@ -974,6 +1055,279 @@
     }
   }
 
+  // 站内 Markdown 文档中心：数据来自 docs/docs-data.js，渲染器来自 docs/markdown.js。
+  const DOC_BY_KEY = {
+    readme: 'readme', 'readme-en': 'readme-en', tutorial: 'tutorial', faq: 'faq',
+    roadmap: 'roadmap', changelog: 'changelog', contributing: 'contributing',
+    'contributing-en': 'contributing-en', guidelines: 'guidelines', license: 'license',
+  }
+  const MD_LINK_MAP = {
+    'readme.md': 'readme', 'readme.en.md': 'readme-en', 'tutorial.md': 'tutorial',
+    'faq.md': 'faq', 'roadmap.md': 'roadmap', 'changelog.md': 'changelog',
+    'contributing.md': 'contributing-en', 'contributing.zh-cn.md': 'contributing',
+    'open_source_guidelines.md': 'guidelines', 'license': 'license',
+  }
+
+  function docLabel(meta) {
+    return state.lang === 'zh' ? meta.titleZh : meta.titleEn
+  }
+
+  function renderDocs() {
+    const t = UI[state.lang]
+    const grid = document.getElementById('docsGrid')
+    if (!grid) return
+    const meta = Array.isArray(DOCS.meta) ? DOCS.meta : []
+    if (!meta.length || !window.MagpieMarkdown) {
+      grid.innerHTML = `<p class="release-empty">${esc(t.docsEmpty)}</p>`
+      return
+    }
+    grid.innerHTML = meta.map((item) => `
+      <article class="doc-card">
+        <div class="doc-card-head">
+          <span class="doc-card-tag mono">${esc(item.tag || 'DOC')}</span>
+          <span class="doc-card-version mono">${esc(DOCS.version || VERSION)}</span>
+        </div>
+        <h3 class="doc-card-title">${esc(docLabel(item))}</h3>
+        <p class="doc-card-path mono">${esc(item.sourcePath || '')}</p>
+        <div class="doc-card-actions">
+          <button type="button" class="btn btn-secondary btn-sm" data-doc-open="${esc(item.key)}">${esc(t.docsOpen)}</button>
+          <a href="${esc(item.source)}" target="_blank" rel="noreferrer noopener" class="doc-card-source mono">↗</a>
+        </div>
+      </article>`).join('')
+
+    grid.querySelectorAll('[data-doc-open]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.getAttribute('data-doc-open')
+        window.location.hash = `docs?doc=${encodeURIComponent(key)}`
+        openDocReader(key)
+      })
+    })
+  }
+
+  function openDocReader(key) {
+    const canonical = DOC_BY_KEY[key]
+    const meta = (DOCS.meta || []).find((item) => item.key === canonical)
+    const markdown = canonical && DOCS.files ? DOCS.files[canonical] : null
+    if (!meta || typeof markdown !== 'string' || !window.MagpieMarkdown) return
+    const t = UI[state.lang]
+    const backdrop = document.getElementById('docReader')
+    const titleEl = document.getElementById('docReaderTitle')
+    const tagEl = document.getElementById('docReaderTag')
+    const versionEl = document.getElementById('docReaderVersion')
+    const sourceEl = document.getElementById('docReaderSource')
+    const bodyEl = document.getElementById('docReaderBody')
+    if (titleEl) titleEl.textContent = docLabel(meta)
+    if (tagEl) tagEl.textContent = meta.tag || 'DOC'
+    if (versionEl) versionEl.textContent = `v${DOCS.version || VERSION}`
+    if (sourceEl) {
+      sourceEl.href = meta.source
+      sourceEl.textContent = t.docReaderSource
+    }
+    if (bodyEl) {
+      bodyEl.innerHTML = window.MagpieMarkdown.render(markdown, {
+        docResolver: (file) => {
+          const doc = MD_LINK_MAP[file]
+          return doc ? `#docs?doc=${doc}` : null
+        },
+      })
+      bodyEl.scrollTop = 0
+    }
+    if (backdrop) {
+      backdrop.classList.add('is-open')
+      backdrop.setAttribute('aria-hidden', 'false')
+    }
+  }
+
+  function closeDocReader() {
+    const backdrop = document.getElementById('docReader')
+    if (backdrop) {
+      backdrop.classList.remove('is-open')
+      backdrop.setAttribute('aria-hidden', 'true')
+    }
+    if (window.location.hash.startsWith('#docs?doc=')) {
+      history.replaceState(null, '', `${window.location.pathname}${window.location.search}#docs`)
+    }
+  }
+
+  function syncDocHash() {
+    const hash = window.location.hash || ''
+    if (!hash.startsWith('#docs?doc=')) return
+    const key = decodeURIComponent(hash.slice('#docs?doc='.length).split('&')[0])
+    openDocReader(key)
+  }
+
+  // 留言板与网站统计：静态站零后端，读取 GitHub 公开 API，结果本地缓存 10 分钟，失败时降级为静态入口。
+  const API_REPO = 'https://api.github.com/repos/hongmaple0820/magpie-plugin-pack'
+  const CACHE_TTL = 10 * 60 * 1000
+  const feedbackState = { loaded: false, issues: null, error: false, repo: null, release: null }
+
+  function readCache(key) {
+    try {
+      const raw = window.localStorage.getItem(key)
+      if (!raw) return null
+      const parsed = JSON.parse(raw)
+      if (!parsed || !parsed.t || Date.now() - parsed.t > CACHE_TTL) return null
+      return parsed.data
+    } catch (_err) {
+      return null
+    }
+  }
+
+  function writeCache(key, data) {
+    try {
+      window.localStorage.setItem(key, JSON.stringify({ t: Date.now(), data }))
+    } catch (_err) {
+      /* 隐私模式或存储已满时静默降级 */
+    }
+  }
+
+  function bumpVisits() {
+    try {
+      const key = 'magpie.pack.site.visits'
+      const next = (parseInt(window.localStorage.getItem(key) || '0', 10) || 0) + 1
+      window.localStorage.setItem(key, String(next))
+      return next
+    } catch (_err) {
+      return null
+    }
+  }
+
+  function formatCount(value) {
+    const num = Number(value)
+    if (!Number.isFinite(num)) return '—'
+    return num >= 1000 ? `${(num / 1000).toFixed(1)}k` : String(num)
+  }
+
+  function renderGuestbook() {
+    const t = UI[state.lang]
+    const listEl = document.getElementById('guestbookList')
+    if (!listEl) return
+    if (feedbackState.error) {
+      listEl.innerHTML = `<p class="guestbook-msg">${esc(t.guestbookError)} <a class="inline-link" href="${REPO_URL}/issues?q=label%3Aguestbook" target="_blank" rel="noreferrer noopener">${esc(t.guestbookOpen)}</a></p>`
+      return
+    }
+    const issues = Array.isArray(feedbackState.issues) ? feedbackState.issues : []
+    if (!issues.length) {
+      listEl.innerHTML = `<p class="guestbook-msg">${esc(t.guestbookEmpty)}</p>`
+      return
+    }
+    listEl.innerHTML = issues.map((issue) => {
+      const author = (issue.user && issue.user.login) || t.guestbookAnonymous
+      const date = String(issue.created_at || '').slice(0, 10)
+      const rawBody = String(issue.body || '').replace(/\s+/g, ' ').trim()
+      const excerpt = rawBody.length > 140 ? `${rawBody.slice(0, 140)}…` : rawBody
+      const title = issue.title || '(no title)'
+      return `
+        <article class="guestbook-item">
+          <div class="guestbook-meta mono">
+            <span class="guestbook-author">@${esc(author)}</span>
+            <span class="guestbook-date">${esc(date)}</span>
+          </div>
+          <a class="guestbook-title" href="${esc(issue.html_url || '#')}" target="_blank" rel="noreferrer noopener">${esc(title)}</a>
+          ${excerpt ? `<p class="guestbook-body">${esc(excerpt)}</p>` : ''}
+        </article>`
+    }).join('')
+  }
+
+  function renderStats() {
+    const t = UI[state.lang]
+    const repo = feedbackState.repo || {}
+    const release = feedbackState.release || {}
+    const set = (id, text) => {
+      const el = document.getElementById(id)
+      if (el) el.textContent = text
+    }
+    set('statStars', repo.stargazers_count != null ? formatCount(repo.stargazers_count) : '—')
+    set('statForks', repo.forks_count != null ? formatCount(repo.forks_count) : '—')
+    set('statWatchers', repo.subscribers_count != null ? formatCount(repo.subscribers_count) : '—')
+    set('statIssues', repo.open_issues_count != null ? formatCount(repo.open_issues_count) : '—')
+    set('statRelease', release.tag_name ? String(release.tag_name) : `v${VERSION}`)
+    const visits = feedbackState.visits
+    const visitsEl = document.getElementById('statVisits')
+    if (visitsEl) visitsEl.textContent = visits == null ? '—' : `${visits} ${t.statsVisitsUnit}`
+    const updatedEl = document.getElementById('statsUpdated')
+    if (updatedEl) {
+      const when = feedbackState.fetchedAt ? new Date(feedbackState.fetchedAt).toLocaleString() : ''
+      updatedEl.textContent = feedbackState.error
+        ? t.statsOffline
+        : `${t.statsUpdated}: ${when}`
+    }
+  }
+
+  async function loadFeedback() {
+    const listEl = document.getElementById('guestbookList')
+    const t = UI[state.lang]
+    feedbackState.visits = bumpVisits()
+    feedbackState.fetchedAt = Date.now()
+
+    const cachedIssues = readCache('magpie.pack.site.cache.guestbook')
+    const cachedStats = readCache('magpie.pack.site.cache.stats')
+    if (cachedIssues) feedbackState.issues = cachedIssues
+    if (cachedStats) {
+      feedbackState.repo = cachedStats.repo || null
+      feedbackState.release = cachedStats.release || null
+    }
+    if (listEl && !feedbackState.issues) listEl.innerHTML = `<p class="guestbook-msg">${esc(t.guestbookLoading)}</p>`
+    renderStats()
+
+    if (cachedIssues && cachedStats) {
+      feedbackState.loaded = true
+      renderGuestbook()
+      return
+    }
+    if (typeof fetch !== 'function') {
+      feedbackState.error = true
+      renderGuestbook()
+      renderStats()
+      return
+    }
+
+    try {
+      const headers = { Accept: 'application/vnd.github+json' }
+      const [issuesRes, repoRes, releaseRes] = await Promise.all([
+        fetch(`${API_REPO}/issues?labels=guestbook&state=open&per_page=8&sort=created&direction=desc`, { headers }),
+        fetch(API_REPO, { headers }),
+        fetch(`${API_REPO}/releases/latest`, { headers }),
+      ])
+      if (issuesRes.ok) {
+        const issues = await issuesRes.json()
+        feedbackState.issues = Array.isArray(issues) ? issues.filter((item) => !item.pull_request) : []
+        writeCache('magpie.pack.site.cache.guestbook', feedbackState.issues)
+      }
+      if (repoRes.ok) {
+        const repo = await repoRes.json()
+        feedbackState.repo = repo
+        if (releaseRes.ok) {
+          try {
+            feedbackState.release = await releaseRes.json()
+          } catch (_err) {
+            feedbackState.release = null
+          }
+        }
+        writeCache('magpie.pack.site.cache.stats', { repo: feedbackState.repo, release: feedbackState.release })
+      }
+      feedbackState.error = !issuesRes.ok && !feedbackState.issues
+    } catch (_err) {
+      feedbackState.error = true
+    }
+    feedbackState.loaded = true
+    renderGuestbook()
+    renderStats()
+  }
+
+  function renderFeedback() {
+    const writeEl = document.getElementById('guestbookWrite')
+    if (writeEl) {
+      writeEl.href = `${REPO_URL}/issues/new?labels=guestbook&title=${encodeURIComponent('[Guestbook] ')}`
+    }
+    if (!feedbackState.loaded) {
+      loadFeedback()
+    } else {
+      renderGuestbook()
+      renderStats()
+    }
+  }
+
   function renderAll() {
     renderStaticCopy()
     applyVersionPlaceholders()
@@ -983,7 +1337,10 @@
     renderPillarsAndSteps()
     renderReleases()
     renderGuides()
+    renderDocs()
+    renderFeedback()
     if (state.activePluginId) openDrawer(state.activePluginId)
+    if ((window.location.hash || '').startsWith('#docs?doc=')) syncDocHash()
   }
 
   function init() {
@@ -1050,6 +1407,17 @@
       })
     }
 
+    const docReader = document.getElementById('docReader')
+    const docReaderClose = document.getElementById('docReaderClose')
+    if (docReaderClose) docReaderClose.addEventListener('click', closeDocReader)
+    if (docReader) {
+      docReader.addEventListener('click', (e) => {
+        if (e.target === docReader) closeDocReader()
+      })
+    }
+    window.addEventListener('hashchange', syncDocHash)
+    syncDocHash()
+
     const lb = document.getElementById('qrLightbox')
     const lbImg = document.getElementById('qrLightboxImg')
     const lbCap = document.getElementById('qrLightboxCaption')
@@ -1084,10 +1452,12 @@
       const titleKey =
         rawTitle === 'Alipay' ? 'qrAlipay' :
         rawTitle === 'Knowledge Planet' ? 'planetTitle' :
-        rawTitle === 'WeChat Official Account' ? 'oaTitle' : 'qrWechat'
+        rawTitle === 'WeChat Official Account' ? 'oaTitle' :
+        rawTitle === 'WeChat Pay' ? 'qrWechat' : null
+      const caption = titleKey ? (t[titleKey] || rawTitle || '') : (rawTitle || '')
       lbImg.src = src
-      lbImg.alt = t[titleKey] || rawTitle || 'Zoomed QR'
-      if (lbCap) lbCap.textContent = t[titleKey] || rawTitle || ''
+      lbImg.alt = caption || 'Zoomed preview'
+      if (lbCap) lbCap.textContent = caption
       lb.classList.add('is-qr')
       lb.classList.add('is-open')
       lb.setAttribute('aria-hidden', 'false')
@@ -1108,6 +1478,11 @@
         openQrLightbox(img.getAttribute('src') || img.getAttribute('data-zoom-src'), img.getAttribute('data-zoom-title'))
       })
     })
+    // 教程配图与文档阅读器图片都会动态重渲染，用事件委托保证放大始终可用。
+    document.addEventListener('click', (event) => {
+      const target = event.target && event.target.closest ? event.target.closest('#tutorial img[data-zoom-src], #docReaderBody img[data-zoom-src]') : null
+      if (target) openQrLightbox(target.getAttribute('src') || target.getAttribute('data-zoom-src'), target.getAttribute('alt') || '')
+    })
     if (lbPrev) lbPrev.addEventListener('click', () => { if (lbMode === 'gallery') openGalleryLightbox(lbIndex - 1) })
     if (lbNext) lbNext.addEventListener('click', () => { if (lbMode === 'gallery') openGalleryLightbox(lbIndex + 1) })
     if (lbClose) lbClose.addEventListener('click', closeQrLightbox)
@@ -1120,6 +1495,9 @@
         else if (e.key === 'ArrowRight' && lbMode === 'gallery') openGalleryLightbox(lbIndex + 1)
       } else if (e.key === 'Escape' && state.activePluginId) {
         closeDrawer()
+      } else if (e.key === 'Escape') {
+        const reader = document.getElementById('docReader')
+        if (reader && reader.classList.contains('is-open')) closeDocReader()
       }
     })
 

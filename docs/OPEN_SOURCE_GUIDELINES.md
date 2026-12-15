@@ -1,11 +1,11 @@
 # 鸿枫开源项目规范 / Open Source Guidelines
 
 > **适用范围：** `magpie-plugin-pack`、`dsh-plugin-pack`、`memloom`、`maple-strike` 及其它由鸿枫维护的开源项目。
-> **版本：** v2.2 · 2026-12-15
+> **版本：** v2.3 · 2026-12-15
 > **协议基准：** Community License v2.0 = PolyForm Perimeter License 1.0.1 + Additional Terms（制品免费 / 源码商用付费）。
 > **效力顺序：** 单个项目仓库的 `AGENTS.md`、`README*`、`LICENSE` 与本文冲突时，以项目文件为准，并同步修订本文。旧版本项目文件尚未升级时，仍按其自身版本执行。
 
-这份文档把过去散落在各项目 README、发版清单和长期约定里的规则收拢成一处，供新项目照抄、老项目对照。共 11 项。
+这份文档把过去散落在各项目 README、发版清单和长期约定里的规则收拢成一处，供新项目照抄、老项目对照。共 12 项。
 
 ---
 
@@ -122,8 +122,32 @@
 
 ---
 
+## 12. 文档站体验：在线预览、在线留言、网站统计与随发版自动同步
+
+静态官网是项目的门面，**能留在站内读完的，不要把人踢去 GitHub**；同时保持零后端、零第三方追踪脚本。
+
+- **站内 Markdown 在线预览（文档中心）**：
+  - 官网必须有 `#docs` 文档中心章节并进入导航与页脚编号，覆盖 `TUTORIAL.md`、`FAQ.md`、`README.md`、`README.en.md`、`ROADMAP.md`、`CHANGELOG.md`、`CONTRIBUTING*.md`、`docs/OPEN_SOURCE_GUIDELINES.md`、`LICENSE`。
+  - 文档正文由零依赖脚本（如 `scripts/sync-docs.mjs`）从仓库根 Markdown 生成 `docs/docs-data.js`，**禁止在 `index.html` 手写文档正文**；阅读弹层用自研零依赖渲染器（如 `docs/markdown.js`）渲染，必须先转义原始 HTML 再排版，支持标题 / 段落 / 列表 / 引用 / 代码块 / 表格 / 链接 / 图片，并把相对 `.md` 链接映射到站内 `#docs?doc=<key>`、相对图片路径重写到 `docs/` 资源目录。
+  - 原来指向 `github.com/<owner>/<repo>/blob/main/...` 的文档主入口一律改为站内预览，GitHub 原文件仅作阅读器里的「源文件 ↗」次级链接；支持 `#docs?doc=<key>` 深链直达。
+  - 教程步骤配图用仓库已有截图，`alt` 双语、点击放大，二维码 / 关键图不得使用 `loading="lazy"`。
+- **在线留言（零后端）**：
+  - 留言板必须进入官网章节（如 `#feedback` 的 12.1）：读取带统一标签（如 `guestbook`）的 GitHub Issues 展示最新留言（作者、日期、标题、摘要），提交走预填标签的 GitHub Issue 新建链接；保留「查看全部」入口。
+  - 读取结果在 `localStorage` 缓存（约 10 分钟）并在离线 / 限流 / 未配置时**优雅降级**为提示文案 + GitHub 链接，不得让页面报错或空白。
+- **网站统计（无追踪）**：
+  - 展示仓库公开数据（Stars / Forks / Watchers / Open issues / Latest release），来源仅限 GitHub 公开 REST API；访问次数只做**本机** `localStorage` 计数，**禁止**接入第三方统计 SDK、Cookie 追踪或外域 `<script>`。
+  - 网络不可用时数字显示 `—` 并保留静态入口，不能阻塞首屏。
+- **随发版自动同步**：
+  - `docs/releases.js` 的版本、更新日期与 `changelog` 由零依赖脚本（如 `scripts/sync-releases.mjs`）从 `package.json` + `CHANGELOG.md` 生成；支持 `--check` 只校验不写入。
+  - GitHub Pages 工作流必须在部署前运行 `npm run docs:sync` 与 `npm run site:check`，并在 `paths` 中包含 `package.json`、`CHANGELOG.md`、`ROADMAP.md`、`README*.md`、`TUTORIAL.md`、`FAQ.md`、`LICENSE`、同步脚本与门禁脚本，确保只改版本号或更新日志也能触发部署。
+  - 仓库根 `package.json` 提供 `docs:sync` / `docs:check` 脚本；更新日志条目允许行内 `` `code` `` 与 `**bold**`，官网渲染须转义后安全呈现。
+- **自动化门禁**：`scripts/site-check.mjs` 至少校验文档数据与源 Markdown 逐字一致、`releases.js` 与 `CHANGELOG.md` 一致、文档中心 / 留言 / 统计的 DOM id 与导航链接齐全、无外域脚本、Pages 工作流含同步与门禁步骤。
+
+---
+
 ## 版本历史
 
+- **v2.3（2026-12-15）**：新增 §12「文档站体验：在线预览、在线留言、网站统计与随发版自动同步」，约定 `docs/docs-data.js` + `docs/markdown.js` 站内文档中心、基于 GitHub Issues 的零后端留言板、无追踪站点统计、`scripts/sync-releases.mjs` 与 Pages 部署前同步门禁。
 - **v2.2（2026-12-15）**：新增 §11「教程文档与常见问题（FAQ）」，要求仓库根双语 `TUTORIAL.md` / `FAQ.md`、官网 `#tutorial` / `#faq` 由 `docs/guides.js` 单一数据源驱动、README 与 CLI 入口同步，并纳入 `scripts/site-check.mjs` 门禁。
 - **v2.1（2026-12-15）**：补齐正文缺失的 §9「更新路线图与版本更新说明」与 §10「交互式安装 / 更新 / 卸载体验」，把官网与仓库双同步、数据单一来源、品牌横幅、非 TTY 纯 JSON 契约与卸载二次确认写成可执行门禁。
 - **v2.0（2026-12-15）**：协议基准升级到 Community License v2.0 / PolyForm Perimeter；把规范从记忆和各项目 README 收拢成独立文档。

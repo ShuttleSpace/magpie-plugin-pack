@@ -5,6 +5,19 @@ on:
     branches: ['main']
     paths:
       - 'docs/**'
+      - 'scripts/sync-docs.mjs'
+      - 'scripts/sync-releases.mjs'
+      - 'scripts/site-check.mjs'
+      - 'package.json'
+      - 'CHANGELOG.md'
+      - 'ROADMAP.md'
+      - 'README.md'
+      - 'README.en.md'
+      - 'TUTORIAL.md'
+      - 'FAQ.md'
+      - 'CONTRIBUTING.md'
+      - 'CONTRIBUTING.zh-CN.md'
+      - 'LICENSE'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -26,6 +39,15 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      # 发版通常只改 package.json / CHANGELOG.md：部署前统一同步官网数据并跑门禁，线上版本与更新日志不会落后于仓库
+      - name: Sync site docs and release data
+        run: npm run docs:sync
+      - name: Verify site gates
+        run: npm run site:check
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload static docs artifact

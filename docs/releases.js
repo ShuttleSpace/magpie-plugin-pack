@@ -3,7 +3,7 @@
    Update all three together; scripts/site-check.mjs fails the build when they drift. */
 window.MAGPIE_RELEASES = {
   version: '0.3.5',
-  updated: '2026-12-15',
+  updated: '2026-12-14',
   roadmap: [
     {
       id: 'now',
@@ -90,39 +90,37 @@ window.MAGPIE_RELEASES = {
       date: '2026-12-14',
       current: true,
       itemsZh: [
-        '鹊楼 (magpie-hud) 0.3.5：增量尾读请求账簿、扫描缓存与 ETag / 304 快照缓存带来热路径数量级提速；五态流体光晕边框与低闪烁渲染。',
-        '互动桌宠「小鹊」v3.0：星轨灵鹊皮肤、阻尼眼动追踪、Q 弹物理、打盹勿扰与桌面待办清单。',
-        '8 维系统健康体检与一键自愈中心，Rust 原生壳轮询与系统托盘升级；install.ps1 / install.sh 接入 doctor / heal 子命令。',
-        '鹊巢 (magpie-nest) 0.3.5：27 家网页版 / IDE 渠道与 Tool Bridge、RiskGuard v2 对齐当前主版本，保持零运行时依赖。'
+        '**鹊楼 (magpie-hud) 0.3.5**：增量尾读请求账簿、扫描缓存与 `ETag / 304` 快照/静态资源缓存带来热路径数量级提速；五态流体光晕边框与低闪烁渲染；互动桌宠「小鹊」v3.0（星轨灵鹊皮肤、阻尼眼动追踪、Q 弹物理、打盹勿扰与桌面待办）；8 维系统健康体检与一键自愈中心；Rust 原生壳轮询与托盘升级。',
+        '**鹊巢 (magpie-nest) 0.3.5**：27 家网页版 / IDE 渠道与 Tool Bridge、RiskGuard v2 对齐当前主版本，保持零运行时依赖。',
+        '**安装脚本**：`install.ps1` / `install.sh` 接入 `doctor` / `heal` 子命令。'
       ],
       itemsEn: [
-        'Magpie HUD 0.3.5: incremental ledger tail reads, scanner caching and ETag / 304 snapshot caching deliver order-of-magnitude hot-path speedups, plus a five-state fluid aura border and low-flicker rendering.',
-        'Desktop pet Xiaoque v3.0: Starlight skin, damped eye tracking, squash physics, nap mode and a desktop todo list.',
-        '8-dimension doctor and one-click self-heal centre, upgraded Rust shell polling and system tray; install.ps1 / install.sh gained doctor and heal subcommands.',
-        'Magpie Nest 0.3.5: 27 web-session / IDE channels with Tool Bridge and RiskGuard v2 aligned to the current release, still zero runtime dependencies.'
+        '**Magpie HUD 0.3.5**: incremental ledger tail reads, scanner caching and `ETag / 304` snapshot and static-asset caching deliver order-of-magnitude hot-path speedups; five-state fluid aura border and low-flicker rendering; desktop pet Xiaoque v3.0 (Starlight skin, damped eye tracking, squash physics, nap mode and desktop todos); 8-dimension doctor and one-click self-heal centre; Rust shell polling and tray upgrades.',
+        '**Magpie Nest 0.3.5**: 27 web-session / IDE channels with Tool Bridge and RiskGuard v2 aligned to the current release, still zero runtime dependencies.',
+        '**Install scripts**: `install.ps1` / `install.sh` gained `doctor` and `heal` subcommands.'
       ]
     },
     {
       version: '0.3.4',
       date: '2026-12-06',
       itemsZh: [
-        '修复桌面 HUD 引擎下载在反代下只弹 Failed to fetch：下载改为异步受理（202）并后台执行，前端轮询进度与真实错误。',
-        '新增 test/desktop-download.test.mjs 回归用例。'
+        '修复桌面 HUD 引擎下载在反代下 `Failed to fetch`：下载改为异步受理（202）并后台执行，前端轮询进度与真实错误，通过 SSE 广播完成/失败。',
+        '新增 `test/desktop-download.test.mjs` 回归用例。'
       ],
       itemsEn: [
-        'Fixed Failed to fetch when downloading the desktop HUD engine behind a reverse proxy: downloads are accepted asynchronously (202) with progress polling and real error reporting.',
-        'Added the test/desktop-download.test.mjs regression test.'
+        'Fixed `Failed to fetch` when downloading the desktop HUD engine behind a reverse proxy: downloads are now accepted asynchronously (202) and run in the background, with progress polling and real error reporting on the front end plus SSE completion events.',
+        'Added the `test/desktop-download.test.mjs` regression test.'
       ]
     },
     {
       version: '0.3.3',
       date: '2026-12-05',
       itemsZh: [
-        '新增普通脚本启动守卫 webapp/boot-guard.js：前端模块异常或 6 秒未渲染时在页面顶部给出原因与升级指引。',
+        '新增普通脚本启动守卫 `webapp/boot-guard.js`：前端模块异常或 6 秒未渲染时直接在页面顶部给出原因与升级指引。',
         '发布门禁增加包内前端脚本逐文件语法检查。'
       ],
       itemsEn: [
-        'Added the classic-script boot guard webapp/boot-guard.js that surfaces the failure reason and upgrade hint when modules crash or fail to render within 6 seconds.',
+        'Added the classic-script boot guard `webapp/boot-guard.js` that surfaces the failure reason and upgrade hint when front-end modules crash or fail to render within 6 seconds.',
         'Added per-file syntax checking for bundled front-end scripts to the release gate.'
       ]
     },
@@ -130,11 +128,11 @@ window.MAGPIE_RELEASES = {
       version: '0.3.2',
       date: '2026-12-05',
       itemsZh: [
-        '修复 npm 安装形态下整页空白与反代下根绝对资源路径 404，页面资源统一改为相对路径。',
+        '修复 npm 安装形态下整页空白（重复 `const` 声明）与反代下根绝对资源路径 404，页面资源统一改为相对路径。',
         '修复端口被占导致插件装载超时：先探测并复用自家服务，再短退避重试。'
       ],
       itemsEn: [
-        'Fixed the blank page on npm installs and 404s for root-absolute assets behind a reverse proxy; page assets now use relative paths.',
+        'Fixed the blank page on npm installs (duplicate `const` declaration) and 404s for root-absolute assets behind a reverse proxy; all page assets now use relative paths.',
         'Fixed plugin load timeouts when the port is occupied by probing and reusing our own service first, then retrying with a short backoff.'
       ]
     },
@@ -142,24 +140,24 @@ window.MAGPIE_RELEASES = {
       version: '0.3.1',
       date: '2026-12-02',
       itemsZh: [
-        '鹊楼桌面 HUD 四形态（灵动药丸 / 刘海双翼 / 圆形星环 / 侧边竖条）、四边磁吸与独立互动桌宠「小鹊」。',
-        '多源情报雷达、双口径用量与 3D 热敏算力小票、三路 Agent 钩子自动接入与安全卸载。',
-        '生命周期引擎 lib/lifecycle.mjs 与跨平台 install / update / uninstall / status 脚本体系。'
+        '鹊楼桌面 HUD 四形态（灵动药丸 / 刘海双翼 / 圆形星环 / 侧边竖条）、四边磁吸与横竖自适应、独立互动桌宠「小鹊」。',
+        '多源情报雷达、双口径用量与 3D 热敏算力小票、三路 Agent 钩子自动接入/同步/安全卸载。',
+        '生命周期引擎 `lib/lifecycle.mjs` 与跨平台 `install` / `update` / `uninstall` / `status` 脚本体系。'
       ],
       itemsEn: [
-        'Magpie HUD four desktop forms (bar / notch / orb / dock), four-edge snapping and the standalone interactive pet Xiaoque.',
-        'Multi-source intel radar, dual-ledger usage with the 3D thermal compute receipt, and automatic install / safe uninstall for three Agent hook channels.',
-        'Lifecycle engine lib/lifecycle.mjs and the cross-platform install / update / uninstall / status script family.'
+        'Magpie HUD four desktop forms (bar / notch / orb / dock), four-edge snapping with adaptive orientation, and the standalone interactive pet Xiaoque.',
+        'Multi-source intel radar, dual-ledger usage and 3D thermal compute receipt, plus automatic install / sync / safe uninstall for three Agent hook channels.',
+        'Lifecycle engine `lib/lifecycle.mjs` and the cross-platform `install` / `update` / `uninstall` / `status` script family.'
       ]
     },
     {
       version: '0.3.0',
       date: '2026-11-22',
       itemsZh: [
-        '鹊巢 27 家网页版 / IDE AI 渠道合订包：独立 nest-* 命名空间、一键浏览器 / OAuth 登录、Coding-Agent 工具调用桥与 RiskGuard v2 防封护栏。'
+        '鹊巢 27 家网页版 / IDE AI 渠道合订包：独立 `nest-*` 命名空间、一键浏览器 / OAuth 登录、Coding-Agent 工具调用桥与 RiskGuard v2 防封护栏。'
       ],
       itemsEn: [
-        'Magpie Nest omnibus package with 27 web-session / IDE AI channels: isolated nest-* namespace, one-click browser / OAuth login, Coding-Agent Tool Bridge and RiskGuard v2 anti-ban guardrails.'
+        'Magpie Nest omnibus package with 27 web-session / IDE AI channels: isolated `nest-*` namespace, one-click browser / OAuth login, Coding-Agent Tool Bridge and RiskGuard v2 anti-ban guardrails.'
       ]
     }
   ]

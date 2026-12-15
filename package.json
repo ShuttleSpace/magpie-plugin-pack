@@ -20,6 +20,8 @@
   "scripts": {
     "cli": "node scripts/magpie-pack.mjs",
     "site:check": "node scripts/site-check.mjs",
+    "docs:sync": "node scripts/sync-docs.mjs && node scripts/sync-releases.mjs",
+    "docs:check": "node scripts/sync-docs.mjs --check && node scripts/sync-releases.mjs --check",
     "test:cli": "node --test scripts/magpie-pack.test.mjs",
     "test": "node scripts/test-all.mjs",
     "smoke:nest": "node plugins/magpie-nest/tools/smoke-channels.mjs",

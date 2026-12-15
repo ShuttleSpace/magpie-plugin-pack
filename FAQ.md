@@ -38,7 +38,7 @@ RiskGuard v2 采用单账号严格串行、拟人抖动，并在 429 + `Retry-Af
 ### 鹊楼 HUD
 
 **Q8：安装后桌面没有 HUD？**
-先运行 `magpie plugin` 确认已启用；再执行 `node scripts/magpie-pack.mjs status` 看桌面 HUD 与钩子状态；`doctor` 做 8 维体检，`heal` 可一键自愈。原生壳二进制由 GitHub Releases 分发，若被安全软件拦截需手动放行。
+先运行 `magpie plugin` 确认已启用；再执行 `node scripts/magpie-pack.mjs status` 看桌面 HUD 与钩子状态；`doctor` 做 9 维体检（配置 / 引擎 / 钩子 / 渠道 / 缓存 / 二进制 / 宿主 / 待办 / 网络），`heal` 可一键自愈。原生壳二进制由 GitHub Releases 分发，若被安全软件拦截需手动放行。未配置网络检查时该项会显示警告，不影响其它维度。
 
 **Q9：HUD 会上传我的会话数据吗？**
 HUD 扫描的是本机 Agent / 会话与本地额度数据，个人设置与历史统计保存在 `~/.magpie-agents`。可在鹊楼设置中心调整隐私与货币显示；卸载默认保留这些数据。
@@ -105,7 +105,7 @@ RiskGuard v2 deliberately serialises each account, adds human-like jitter and ro
 ### Desktop HUD
 
 **Q8: No HUD appears after installing.**
-Run `magpie plugin` to confirm it is enabled, then `node scripts/magpie-pack.mjs status` to inspect HUD / hook state; `doctor` runs 8 health checks and `heal` fixes what it can. The native shell binary ships via GitHub Releases — allow it if security software blocks it.
+Run `magpie plugin` to confirm it is enabled, then `node scripts/magpie-pack.mjs status` to inspect HUD / hook state; `doctor` runs 9 checks (settings / engine / hooks / channels / cache / binaries / host / todos / network) and `heal` fixes what it can. The native shell binary ships via GitHub Releases — allow it if security software blocks it. An unconfigured network check warns without failing the other dimensions.
 
 **Q9: Does the HUD upload my sessions?**
 No. It scans local agents, sessions and quota state. Personal settings and history live in `~/.magpie-agents`; privacy and currency display are configurable in HUD settings, and uninstall keeps that data by default.
