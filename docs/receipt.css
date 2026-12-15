@@ -1,0 +1,195 @@
+/* 官网嵌入的 3D 热敏算力小票样式。
+ * 逐字对应主项目 plugins/magpie-hud/webapp 的 shared/tokens.css + app.css + hud.css 中
+ * 小票组件所需的规则，并全部收敛在 .receipt-embed 作用域内，避免污染官网自身样式。
+ * 变量值跟随官网 data-theme 映射到 HUD 的 light / dark 两套令牌。 */
+
+.receipt-embed {
+  /* HUD dark tokens（默认） */
+  --bg: #141518;
+  --card: #1c1d22;
+  --card-2: #24262e;
+  --card-hover: #2a2d36;
+  --line: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.15);
+  --fg: #f4f4f7;
+  --fg-2: #c8cad2;
+  --muted: #8b8e9a;
+  --primary: #3b82f6;
+  --primary-soft: rgba(59, 130, 246, 0.16);
+  --ok: #34d399;
+  --ok-soft: rgba(52, 211, 153, 0.15);
+  --warn: #f59e0b;
+  --warn-soft: rgba(245, 158, 11, 0.16);
+  --bad: #f87171;
+  --bad-soft: rgba(248, 113, 113, 0.16);
+  --r-lg: 12px;
+  --r-md: 9px;
+  --r-sm: 6px;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Code", Consolas, monospace;
+  max-width: 560px;
+  margin: 0 auto;
+  color: var(--fg);
+  font: 13px/1.45 var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+
+html[data-theme="light"] .receipt-embed {
+  --bg: #f4f5f8;
+  --card: #ffffff;
+  --card-2: #f1f3f7;
+  --card-hover: #e6e9f0;
+  --line: rgba(15, 23, 42, 0.08);
+  --line-strong: rgba(15, 23, 42, 0.15);
+  --fg: #14161a;
+  --fg-2: #3c4250;
+  --muted: #69707d;
+  --primary: #007aff;
+  --primary-soft: rgba(0, 122, 255, 0.12);
+  --ok: #10b981;
+  --ok-soft: rgba(16, 185, 129, 0.14);
+  --warn: #d97706;
+  --warn-soft: rgba(217, 119, 6, 0.14);
+  --bad: #dc2626;
+  --bad-soft: rgba(220, 38, 38, 0.13);
+}
+
+.receipt-embed *,
+.receipt-embed *::before,
+.receipt-embed *::after { box-sizing: border-box; }
+
+.receipt-embed h2 { margin: 0; font-weight: 600; letter-spacing: -0.015em; }
+.receipt-embed .muted { color: var(--muted); }
+
+/* ── 通用卡片、分段器 ── */
+.receipt-embed .card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  padding: 14px 16px;
+  display: grid;
+  gap: 10px;
+}
+.receipt-embed .card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.receipt-embed .card-head h2 {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--fg);
+}
+.receipt-embed .seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--card-2);
+  border: 1px solid var(--line);
+}
+.receipt-embed .seg button {
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 120ms ease, color 120ms ease;
+}
+.receipt-embed .seg button:hover { color: var(--fg); }
+.receipt-embed .seg button.on { background: var(--card); color: var(--fg); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16); }
+
+/* ── 语义胶囊与按钮 ── */
+.receipt-embed .mh-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  background: var(--card-2);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+.receipt-embed .mh-pill.ok { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+.receipt-embed .mh-pill.warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+.receipt-embed .mh-pill.bad { background: var(--bad-soft); color: var(--bad); border-color: transparent; }
+.receipt-embed .mh-pill.live { background: var(--primary-soft); color: var(--primary); border-color: transparent; }
+
+.receipt-embed .mh-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  height: 27px; padding: 0 11px; border-radius: var(--r-sm);
+  border: 1px solid var(--line-strong); background: var(--card-2); color: var(--fg);
+  font: inherit; font-size: 11.5px; font-weight: 500; cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease, opacity 120ms ease;
+}
+.receipt-embed .mh-btn:hover:not(:disabled) { background: var(--card-hover); border-color: var(--primary); }
+.receipt-embed .mh-btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+.receipt-embed .mh-btn.primary:hover:not(:disabled) { filter: brightness(1.08); }
+.receipt-embed .mh-btn.danger { background: transparent; border-color: rgba(248, 113, 113, 0.4); color: var(--bad); }
+.receipt-embed .mh-btn.danger:hover:not(:disabled) { background: var(--bad-soft); border-color: var(--bad); }
+.receipt-embed .mh-btn.ghost { background: transparent; border-color: transparent; color: var(--muted); }
+.receipt-embed .mh-btn.ghost:hover:not(:disabled) { background: var(--card-2); color: var(--fg); border-color: transparent; }
+.receipt-embed .mh-btn:disabled { opacity: 0.45; cursor: default; }
+.receipt-embed .mh-btn.xs { height: 24px; padding: 0 8px; font-size: 11px; border-radius: 7px; }
+
+/* ── 3D 柔性算力小票（WebGL 版） ── */
+.receipt-embed .receipt-card { overflow: visible; }
+.receipt-embed .rc-host { width: 100%; }
+.receipt-embed .rc-head-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.receipt-embed .rc-top-ctrls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.receipt-embed .rc-slot {
+  width: min(368px, 100%);
+  height: 22px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #1a1f2b, #0c0f16);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 4px 8px rgba(0, 0, 0, 0.65), 0 4px 12px rgba(0, 0, 0, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  position: relative;
+  z-index: 2;
+}
+.receipt-embed .rc-slot-led {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 8px var(--ok);
+}
+.receipt-embed .rc-slot-lbl {
+  font: 600 9px/1 var(--mono);
+  letter-spacing: 0.1em;
+  color: rgba(255, 255, 255, 0.55);
+}
+.receipt-embed .rc-actions { display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; }
+.receipt-embed .rc-status { display: block; text-align: center; font-size: 11px; min-height: 16px; margin-top: 4px; }
+
+/* 官网章节内的说明行与窄屏适配 */
+.receipt-note {
+  margin: 14px auto 0;
+  max-width: 760px;
+  text-align: center;
+  font-size: 11px;
+  line-height: 1.7;
+  color: var(--ink-3);
+}
+
+@media (max-width: 640px) {
+  .receipt-embed .card-head { flex-wrap: wrap; }
+  .receipt-embed .rc-top-ctrls { width: 100%; }
+  .receipt-embed .card { padding: 12px; }
+  .receipt-embed .rc-gl-canvas-wrap { height: clamp(320px, 52vh, 460px); }
+}

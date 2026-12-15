@@ -686,18 +686,21 @@ export function mountOrUpdate3DReceipt(container, props) {
       const m = ctrl.model;
       copyBtn.disabled = true;
       statusEl.textContent = "正在生成 2x 高清图片…";
+      // canvas 只渲染一次；把 toBlob 的 Promise 直接交给 ClipboardItem，
+      // 并在用户手势的同步调用栈里立即发起 clipboard.write()。
+      // 若先 await blob 再 write，transient activation 已过期，浏览器会以
+      // NotAllowedError 拒绝，这正是「点复制却变成下载」的根因。
+      const canvas = renderReceiptCanvas(m);
       try {
-        const canvas = renderReceiptCanvas(m);
-        const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
-        if (blob && navigator.clipboard && typeof ClipboardItem !== "undefined") {
-          await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-          statusEl.textContent = "已复制到剪贴板，直接 Ctrl+V 即可分享！";
-          playSound("complete", ctrl.props.settings?.sound);
-        } else {
+        if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined") {
           throw new Error("clipboard-unavailable");
         }
+        const blobPromise = new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+        await navigator.clipboard.write([new ClipboardItem({ "image/png": blobPromise })]);
+        statusEl.textContent = "已复制到剪贴板，直接 Ctrl+V 即可分享！";
+        playSound("complete", ctrl.props.settings?.sound);
       } catch {
-        const canvas = renderReceiptCanvas(m);
+        // 兜底：复用同一张 canvas 直接下载，不重复渲染、不丢图
         const a = document.createElement("a");
         a.download = `magpie-receipt-${m.scope}-${m.period}.png`;
         a.href = canvas.toDataURL("image/png");

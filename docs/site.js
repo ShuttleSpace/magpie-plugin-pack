@@ -123,6 +123,7 @@
     en: {
       navOverview: 'Overview',
       navPlugins: 'Packages',
+      navReceipt: 'Receipt',
       navChannels: 'Channels',
       navInstall: 'Install',
       navContrib: 'Contributing',
@@ -136,6 +137,10 @@
 
       secTagOverview: 'OVERVIEW',
       secTagPackages: 'PACKAGES',
+      secTagReceipt: 'LIVE DEMO',
+      receiptTitle: '3D thermal compute receipt — live, same engine as the HUD',
+      receiptDesc: 'Not a screenshot: the exact WebGL receipt from Magpie HUD\'s overview panel runs right here — Verlet paper physics, thermal / cyber themes, zoom, copy, PNG export and print. The numbers below are sample data.',
+      receiptNote: 'Drag the lower paper to bend or flick · wheel / +− to zoom · switch period, scope and theme in the card',
       secTagChannels: 'CATALOG',
       secTagInstall: 'COMMANDS',
       secTagPrinciples: 'PRINCIPLES',
@@ -358,6 +363,7 @@
     zh: {
       navOverview: '概览',
       navPlugins: '双插件',
+      navReceipt: '3D 小票',
       navChannels: '渠道目录',
       navInstall: '安装',
       navContrib: '参与开源',
@@ -371,6 +377,10 @@
 
       secTagOverview: '概览',
       secTagPackages: '插件包',
+      secTagReceipt: '在线体验',
+      receiptTitle: '3D 柔性热敏算力小票 —— 与鹊楼同款引擎，站内直接上手',
+      receiptDesc: '不是截图：这里跑的就是鹊楼总览面板里的 WebGL 小票本体 —— Verlet 纸张物理、热敏纸 / 赛博黑双主题、缩放、复制 3D 图片、保存 PNG 与打印。下方数字为演示数据。',
+      receiptNote: '拖拽下半段纸张弯曲 / 松手甩动 · 滚轮或 +− 缩放 · 在卡片内切换 24h / 7d / 30d、口径与主题',
       secTagChannels: '渠道目录',
       secTagInstall: '命令',
       secTagPrinciples: '工程原则',

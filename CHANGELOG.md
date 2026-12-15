@@ -7,6 +7,7 @@
 ## [Unreleased]
 
 ### 中文
+- **官网 3D 热敏算力小票在线体验（规范 §12，v2.4）**：新增 `#receipt` 章节与 `scripts/sync-receipt.mjs`，把主项目 `plugins/magpie-hud/webapp/shared` 的 `receipt-webgl.mjs` / `receipt3d.mjs` 及依赖闭包逐字同步到 `docs/receipt/` 并在官网直接挂载同一套 WebGL 小票（Verlet 纸张物理、热敏纸 / 赛博黑双主题、拖拽甩动、缩放、复制 3D 图片、保存 PNG、打印），配演示账单数据；官网章节编号顺延为 01–13。
 - **文档站体验（规范 §12，v2.3）**：官网新增「文档中心」章节与站内 Markdown 阅读器（`docs/docs-data.js` + 零依赖 `docs/markdown.js`），`TUTORIAL.md` / `FAQ.md` / `README*` / `ROADMAP.md` / `CHANGELOG.md` / `CONTRIBUTING*` / `LICENSE` / 开源规范均可站内预览，原 GitHub blob 主入口改为站内阅读并保留「源文件 ↗」；新增「留言板与统计」章节（12.1 基于 `guestbook` 标签 GitHub Issues 的零后端留言、12.2 仅读 GitHub 公开 API 的仓库统计与本机访问计数），离线 / 限流自动降级，无第三方追踪脚本。
 - **官网随发版自动同步**：新增 `scripts/sync-docs.mjs` 与 `scripts/sync-releases.mjs`（支持 `--check`），`npm run docs:sync` / `docs:check` 一键同步与校验；GitHub Pages 工作流在部署前自动同步文档与发版数据并运行 `site-check`，且 `package.json` / `CHANGELOG.md` 等变更也会触发部署。
 - **教程与 FAQ 修正**：`doctor` 体检按代码实际为 9 项（含网络连通性）；修正 HUD 章节交叉引用；教程步骤补充双语截图配图并支持点击放大。
@@ -17,6 +18,7 @@
 - **教程与 FAQ**：新增根目录双语 `TUTORIAL.md` / `FAQ.md`，官网 `#tutorial` / `#faq` 由 `docs/guides.js` 单一数据源驱动并进入导航与页脚；CLI `--help` 与结果页脚同步给出教程 / FAQ 入口；开源规范补齐 §11，校验脚本覆盖双语条目、DOM 与链接。
 
 ### English
+- **Live 3D thermal receipt on the website (guidelines §12, v2.4)**: added the `#receipt` section and `scripts/sync-receipt.mjs`, which copies the main project's `receipt-webgl.mjs` / `receipt3d.mjs` and their dependency closure byte-for-byte from `plugins/magpie-hud/webapp/shared` into `docs/receipt/` so the site mounts the exact same WebGL receipt (Verlet paper physics, thermal / cyber themes, drag and flick, zoom, copy 3D image, save PNG, print) with sample billing data; site section numbers shifted to 01–13.
 - **Docs site experience (guidelines §12, v2.3)**: added an in-site Docs centre and Markdown reader (`docs/docs-data.js` + zero-dependency `docs/markdown.js`) covering `TUTORIAL.md` / `FAQ.md` / `README*` / `ROADMAP.md` / `CHANGELOG.md` / `CONTRIBUTING*` / `LICENSE` / guidelines; GitHub blob links became secondary "Source ↗" links. Added a Guestbook & Stats section (12.1 zero-backend guestbook backed by `guestbook`-labelled GitHub Issues, 12.2 repository stats from the public GitHub API plus a local visit counter) with graceful offline / rate-limit fallback and no third-party tracking scripts.
 - **Automatic site sync on release**: added `scripts/sync-docs.mjs` and `scripts/sync-releases.mjs` (both support `--check`) with `npm run docs:sync` / `docs:check`; the GitHub Pages workflow syncs docs and release data and runs `site-check` before deploying, and now also triggers on `package.json` / `CHANGELOG.md` and other source docs.
 - **Tutorial & FAQ accuracy**: `doctor` now documented as 9 checks (including network connectivity), fixed the HUD section cross-reference, and added bilingual screenshots with click-to-zoom to tutorial steps.

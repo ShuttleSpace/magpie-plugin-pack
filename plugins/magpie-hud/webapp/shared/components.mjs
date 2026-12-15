@@ -152,17 +152,23 @@ export function askCard(ask, { sessions = [], compact = false, onAnswered, onOpe
 
   const submit = async (value, label) => {
     for (const b of box.querySelectorAll("button")) b.disabled = true;
-    const out = await api.answerAsk(ask.id, value);
     const acts = box.querySelector(".mh-ask-acts");
+    acts?.querySelector(".mh-err")?.remove();
+    const pendingTag = el("span", "mh-pill live", "投递中…");
+    acts?.append(pendingTag);
+    const out = await api.answerAsk(ask.id, value);
+    pendingTag.remove();
     if (out.ok) {
       box.classList.add("sent");
-      acts?.replaceChildren(el("span", "mh-pill ok", "已" + label + "，等待接手"));
+      const statusText = out.state === "answered"
+        ? `✓ 已${label}（已送达）`
+        : `✓ 已${label}（${out.state || "queued"} · 等待接手）`;
+      acts?.replaceChildren(el("span", "mh-pill ok", statusText));
       onAnswered?.(ask.id);
       return;
     }
     for (const b of box.querySelectorAll("button")) b.disabled = false;
-    acts?.querySelector(".mh-err")?.remove();
-    const err = el("span", "mh-err", out.error || "发送失败");
+    const err = el("span", "mh-err", `投递失败：${out.error || "通道未响应"}`);
     err.style.color = "var(--bad)";
     err.style.fontSize = "11px";
     acts?.append(err);

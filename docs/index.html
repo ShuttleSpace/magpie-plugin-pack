@@ -6,6 +6,7 @@
   <title>Magpie Plugin Pack · 27 AI Channels &amp; Desktop HUD — Engineering Manual</title>
   <meta name="description" content="Two independent OpenCode v1 plugins: magpie-nest (27 web-session &amp; IDE AI channels with Tool Bridge and RiskGuard v2) and magpie-hud (native Desktop HUD, 105+ agents, 27 session scanners, 7 MCP tools). Artifacts free for any use; commercial use of the source code requires a paid license." />
   <link rel="stylesheet" href="./site.css" />
+  <link rel="stylesheet" href="./receipt.css" />
 </head>
 <body>
   <header class="site-header">
@@ -44,16 +45,17 @@
       <nav class="nav-links" aria-label="Primary Navigation">
         <a href="#top"><span class="nav-num">01</span><span data-i18n="navOverview">Overview</span></a>
         <a href="#plugins"><span class="nav-num">02</span><span data-i18n="navPlugins">Packages</span></a>
-        <a href="#channels"><span class="nav-num">03</span><span data-i18n="navChannels">Channels</span></a>
-        <a href="#install"><span class="nav-num">04</span><span data-i18n="navInstall">Install</span></a>
-        <a href="#contributing"><span class="nav-num">05</span><span data-i18n="navContrib">Contributing</span></a>
-        <a href="#roadmap"><span class="nav-num">06</span><span data-i18n="navRoadmap">Roadmap</span></a>
-        <a href="#changelog"><span class="nav-num">07</span><span data-i18n="navChangelog">Changelog</span></a>
-        <a href="#community"><span class="nav-num">08</span><span data-i18n="navCommunity">Community</span></a>
-        <a href="#tutorial"><span class="nav-num">09</span><span data-i18n="navTutorial">Tutorial</span></a>
-        <a href="#faq"><span class="nav-num">10</span><span data-i18n="navFaq">FAQ</span></a>
-        <a href="#docs"><span class="nav-num">11</span><span data-i18n="navDocs">Docs</span></a>
-        <a href="#feedback"><span class="nav-num">12</span><span data-i18n="navFeedback">Feedback</span></a>
+        <a href="#receipt"><span class="nav-num">03</span><span data-i18n="navReceipt">3D Receipt</span></a>
+        <a href="#channels"><span class="nav-num">04</span><span data-i18n="navChannels">Channels</span></a>
+        <a href="#install"><span class="nav-num">05</span><span data-i18n="navInstall">Install</span></a>
+        <a href="#contributing"><span class="nav-num">06</span><span data-i18n="navContrib">Contributing</span></a>
+        <a href="#roadmap"><span class="nav-num">07</span><span data-i18n="navRoadmap">Roadmap</span></a>
+        <a href="#changelog"><span class="nav-num">08</span><span data-i18n="navChangelog">Changelog</span></a>
+        <a href="#community"><span class="nav-num">09</span><span data-i18n="navCommunity">Community</span></a>
+        <a href="#tutorial"><span class="nav-num">10</span><span data-i18n="navTutorial">Tutorial</span></a>
+        <a href="#faq"><span class="nav-num">11</span><span data-i18n="navFaq">FAQ</span></a>
+        <a href="#docs"><span class="nav-num">12</span><span data-i18n="navDocs">Docs</span></a>
+        <a href="#feedback"><span class="nav-num">13</span><span data-i18n="navFeedback">Feedback</span></a>
       </nav>
 
       <div class="header-actions">
@@ -212,11 +214,32 @@
       </div>
     </section>
 
-    <!-- ══════════════════════════ 03 / CHANNELS ══════════════════════════ -->
-    <section class="section" id="channels">
+    <!-- ══════════════════════════ 03 / 3D RECEIPT ══════════════════════════ -->
+    <section class="section" id="receipt">
       <div class="container">
         <div class="sec-head">
           <div class="sec-num mono">03</div>
+          <div class="sec-copy">
+            <h2 class="sec-title"><span class="hash" aria-hidden="true">§</span> <span data-i18n="receiptTitle">3D thermal compute receipt — live, same engine as the HUD</span></h2>
+            <p class="sec-desc" data-i18n="receiptDesc">
+              Not a screenshot: the exact WebGL receipt from Magpie HUD's overview panel runs right here — Verlet paper physics, thermal / cyber themes, zoom, copy, PNG export and print. The numbers below are sample data.
+            </p>
+          </div>
+          <div class="sec-tag mono" data-i18n="secTagReceipt">LIVE DEMO</div>
+        </div>
+
+        <div class="receipt-embed">
+          <div id="receiptHost"></div>
+        </div>
+        <p class="receipt-note mono" data-i18n="receiptNote">Drag the lower paper to bend or flick · wheel / +− to zoom · switch period, scope and theme in the card</p>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════ 04 / CHANNELS ══════════════════════════ -->
+    <section class="section" id="channels">
+      <div class="container">
+        <div class="sec-head">
+          <div class="sec-num mono">04</div>
           <div class="sec-copy">
             <h2 class="sec-title"><span class="hash" aria-hidden="true">§</span> <span data-i18n="channelsTitle">27-channel catalog (magpie-nest)</span></h2>
             <p class="sec-desc" data-i18n="channelsDesc">
@@ -249,11 +272,11 @@
       </div>
     </section>
 
-    <!-- ══════════════════════════ 04 / INSTALL ══════════════════════════ -->
+    <!-- ══════════════════════════ 05 / INSTALL ══════════════════════════ -->
     <section class="section" id="install">
       <div class="container">
         <div class="sec-head">
-          <div class="sec-num mono">04</div>
+          <div class="sec-num mono">05</div>
           <div class="sec-copy">
             <h2 class="sec-title"><span class="hash" aria-hidden="true">§</span> <span data-i18n="installTitle">Interactive install &amp; CLI builder</span></h2>
             <p class="sec-desc" data-i18n="installDesc">
@@ -284,11 +307,11 @@
       </div>
     </section>
 
-    <!-- ══════════════════════════ 05 / PRINCIPLES ══════════════════════════ -->
+    <!-- ══════════════════════════ 06 / PRINCIPLES ══════════════════════════ -->
     <section class="section" id="architecture">
       <div class="container">
         <div class="sec-head">
-          <div class="sec-num mono">05</div>
+          <div class="sec-num mono">06</div>
           <div class="sec-copy">
             <h2 class="sec-title"><span class="hash" aria-hidden="true">§</span> <span data-i18n="archTitle">Engineering principles &amp; guardrails</span></h2>
             <p class="sec-desc" data-i18n="archDesc">
@@ -318,11 +341,11 @@
       </div>
     </section>
 
-    <!-- ══════════════════════════ 06 / ROADMAP ══════════════════════════ -->
+    <!-- ══════════════════════════ 07 / ROADMAP ══════════════════════════ -->
     <section class="section" id="roadmap">
       <div class="container">
         <div class="sec-head">
-          <div class="sec-num mono">06</div>
+          <div class="sec-num mono">07</div>
           <div class="sec-copy">
             <h2 class="sec-title"><span class="hash" aria-hidden="true">§</span> <span data-i18n="roadmapTitle">Roadmap</span></h2>
             <p class="sec-desc" data-i18n="roadmapDesc">
@@ -342,11 +365,11 @@
       </div>
     </section>
 
-    <!-- ══════════════════════════ 07 / CHANGELOG ══════════════════════════ -->
+    <!-- ══════════════════════════ 08 / CHANGELOG ══════════════════════════ -->
     <section class="section" id="changelog">
       <div class="container">
         <div class="sec-head">
-          <div class="sec-num mono">07</div>
+          <div class="sec-num mono">08</div>
           <div class="sec-copy">
             <h2 class="sec-title"><span class="hash" aria-hidden="true">§</span> <span data-i18n="changelogTitle">Changelog</span></h2>
             <p class="sec-desc" data-i18n="changelogDesc">
@@ -366,11 +389,11 @@
       </div>
     </section>
 
-    <!-- ══════════════════════════ 08 / COMMUNITY ══════════════════════════ -->
+    <!-- ══════════════════════════ 09 / COMMUNITY ══════════════════════════ -->
     <section class="section" id="community">
       <div class="container">
         <div class="sec-head">
-          <div class="sec-num mono">08</div>
+          <div class="sec-num mono">09</div>
           <div class="sec-copy">
             <h2 class="sec-title"><span class="hash" aria-hidden="true">§</span> <span data-i18n="communityTitle">Community</span></h2>
             <p class="sec-desc" data-i18n="communityDesc">
@@ -567,11 +590,11 @@
     </section>
   </main>
 
-    <!-- ══════════════════════════ 09 / TUTORIAL ══════════════════════════ -->
+    <!-- ══════════════════════════ 10 / TUTORIAL ══════════════════════════ -->
     <section class="section" id="tutorial">
       <div class="container">
         <div class="sec-head">
-          <div class="sec-num mono">09</div>
+          <div class="sec-num mono">10</div>
           <div class="sec-copy">
             <h2 class="sec-title"><span class="hash" aria-hidden="true">§</span> <span data-i18n="tutorialTitle">Tutorial</span></h2>
             <p class="sec-desc" data-i18n="tutorialDesc">
@@ -593,11 +616,11 @@
       </div>
     </section>
 
-    <!-- ══════════════════════════ 10 / FAQ ══════════════════════════ -->
+    <!-- ══════════════════════════ 11 / FAQ ══════════════════════════ -->
     <section class="section" id="faq">
       <div class="container">
         <div class="sec-head">
-          <div class="sec-num mono">10</div>
+          <div class="sec-num mono">11</div>
           <div class="sec-copy">
             <h2 class="sec-title"><span class="hash" aria-hidden="true">§</span> <span data-i18n="faqTitle">FAQ</span></h2>
             <p class="sec-desc" data-i18n="faqDesc">
@@ -617,11 +640,11 @@
       </div>
     </section>
 
-    <!-- ══════════════════════════ 11 / DOCUMENTATION ══════════════════════════ -->
+    <!-- ══════════════════════════ 12 / DOCUMENTATION ══════════════════════════ -->
     <section class="section" id="docs">
       <div class="container">
         <div class="sec-head">
-          <div class="sec-num mono">11</div>
+          <div class="sec-num mono">12</div>
           <div class="sec-copy">
             <h2 class="sec-title"><span class="hash" aria-hidden="true">§</span> <span data-i18n="docsTitle">Documentation</span></h2>
             <p class="sec-desc" data-i18n="docsDesc">
@@ -640,11 +663,11 @@
       </div>
     </section>
 
-    <!-- ══════════════════════════ 12 / FEEDBACK & STATS ══════════════════════════ -->
+    <!-- ══════════════════════════ 13 / FEEDBACK & STATS ══════════════════════════ -->
     <section class="section" id="feedback">
       <div class="container">
         <div class="sec-head">
-          <div class="sec-num mono">12</div>
+          <div class="sec-num mono">13</div>
           <div class="sec-copy">
             <h2 class="sec-title"><span class="hash" aria-hidden="true">§</span> <span data-i18n="feedbackTitle">Guestbook &amp; Stats</span></h2>
             <p class="sec-desc" data-i18n="feedbackDesc">
@@ -657,7 +680,7 @@
         <div class="feedback-grid">
           <article class="panel feedback-board">
             <div class="panel-head">
-              <span class="panel-code mono">12.1</span>
+              <span class="panel-code mono">13.1</span>
               <h3 data-i18n="guestbookTitle">Guestbook</h3>
             </div>
             <p class="feedback-hint" data-i18n="guestbookHint">Messages live in GitHub Issues with the <code>guestbook</code> label — public, permanent and moderation-friendly.</p>
@@ -670,7 +693,7 @@
 
           <article class="panel feedback-stats">
             <div class="panel-head">
-              <span class="panel-code mono">12.2</span>
+              <span class="panel-code mono">13.2</span>
               <h3 data-i18n="statsTitle">Site stats</h3>
             </div>
             <p class="feedback-hint" data-i18n="statsHint">Live from the public GitHub API; cached locally for 10 minutes. Offline or rate-limited visitors still see static links.</p>
@@ -697,16 +720,17 @@
       <div class="footer-links mono">
         <a href="#top">01</a>
         <a href="#plugins">02</a>
-        <a href="#channels">03</a>
-        <a href="#install">04</a>
-        <a href="#contributing">05</a>
-        <a href="#roadmap">06</a>
-        <a href="#changelog">07</a>
-        <a href="#community">08</a>
-        <a href="#tutorial">09</a>
-        <a href="#faq">10</a>
-        <a href="#docs">11</a>
-        <a href="#feedback">12</a>
+        <a href="#receipt">03</a>
+        <a href="#channels">04</a>
+        <a href="#install">05</a>
+        <a href="#contributing">06</a>
+        <a href="#roadmap">07</a>
+        <a href="#changelog">08</a>
+        <a href="#community">09</a>
+        <a href="#tutorial">10</a>
+        <a href="#faq">11</a>
+        <a href="#docs">12</a>
+        <a href="#feedback">13</a>
         <span class="footer-sep" aria-hidden="true">·</span>
         <a href="https://scale-os.hongmaple.top/" target="_blank" rel="noreferrer noopener">Website</a>
         <a href="https://my.feishu.cn/wiki/CtlXw9ZXQiDWf6kg8oVcBocfnWb" target="_blank" rel="noreferrer noopener" data-i18n="footerKb">Knowledge Base</a>
@@ -776,5 +800,6 @@
   <script src="./docs-data.js"></script>
   <script src="./markdown.js"></script>
   <script src="./site.js"></script>
+  <script type="module" src="./receipt-demo.mjs"></script>
 </body>
 </html>

@@ -99,6 +99,7 @@ export const api = {
         es.addEventListener("channel", fire("channel"));
         es.addEventListener("lifecycle", fire("lifecycle"));
         es.addEventListener("todos", fire("todos"));
+        es.addEventListener("notes", fire("notes"));
         es.addEventListener("snapshot", fire("snapshot"));
         // 桌面引擎下载/拉起结果：服务端在后台任务结束时广播，页面据此收尾（轮询兜底）
         es.addEventListener("desktop", fire("desktop"));
@@ -160,6 +161,27 @@ export const api = {
   toggleTodo: (id) => postJSON("/api/todos", { action: "toggle", id }),
   deleteTodo: (id) => postJSON("/api/todos", { action: "delete", id }),
   clearDoneTodos: () => postJSON("/api/todos", { action: "clear-done" }),
+  notes: ({ query = "", archived = false, todoId = "" } = {}) => {
+    const qs = [];
+    if (query) qs.push(`q=${encodeURIComponent(query)}`);
+    if (archived) qs.push("archived=1");
+    if (todoId) qs.push(`todoId=${encodeURIComponent(todoId)}`);
+    return getJSON("/api/notes" + (qs.length ? "?" + qs.join("&") : "")).catch(() => null);
+  },
+  addNote: (payload) => postJSON("/api/notes", { action: "add", ...payload }),
+  updateNote: (id, patch) => postJSON("/api/notes", { action: "update", id, ...patch }),
+  togglePinNote: (id) => postJSON("/api/notes", { action: "pin", id }),
+  toggleArchiveNote: (id) => postJSON("/api/notes", { action: "archive", id }),
+  deleteNote: (id) => postJSON("/api/notes", { action: "delete", id }),
+  petChatHistory: () => getJSON("/api/pet/chat").catch(() => ({ ok: false, messages: [] })),
+  petChatSend: (text) => postJSON("/api/pet/chat", { text }),
+  petChatClear: () => postJSON("/api/pet/chat", { action: "clear" }),
+  petSpeak: (text, opts = {}) => postJSON("/api/pet/speak", { text, ...opts }),
+  petStopSpeak: () => postJSON("/api/pet/speak", { action: "stop" }),
+  voiceStatus: () => getJSON("/api/voice/status").catch(() => null),
+  voiceTranscribe: (payload) => postJSON("/api/voice/transcribe", payload),
+  voiceStream: (payload) => postJSON("/api/voice/stream", payload),
+  voiceStop: (opts = {}) => postJSON("/api/voice/stop", opts),
   doctor: () => getJSON("/api/doctor").catch(() => null),
   heal: () => postJSON("/api/doctor/heal", {}),
 };

@@ -466,18 +466,39 @@ check("官网包含 #feedback 留言板与站点统计并进入导航", () => {
   return "留言板 / 统计 12 个节点 + 本地缓存 + 无外域脚本";
 });
 
+check("官网包含 #receipt 3D 热敏小票在线体验，直接复用主项目模块", () => {
+  const html = read("docs/index.html");
+  assert(html.includes('id="receipt"') && html.includes('id="receiptHost"'), "index.html 缺少 #receipt / #receiptHost");
+  assert(/href="#receipt"/.test(html), "导航缺少 #receipt 链接");
+  assert(html.includes('href="./receipt.css"'), "index.html 未加载 receipt.css");
+  assert(html.includes('src="./receipt-demo.mjs"') && /type="module"/.test(html), "index.html 未以 ES module 加载 receipt-demo.mjs");
+  const demo = read("docs/receipt-demo.mjs");
+  assert(demo.includes("./receipt/receipt-webgl.mjs"), "receipt-demo.mjs 未复用主项目 receipt-webgl.mjs");
+  assert(demo.includes("mountOrUpdate3DReceipt"), "receipt-demo.mjs 未调用 mountOrUpdate3DReceipt");
+  const css = read("docs/receipt.css");
+  for (const cls of [".receipt-embed", ".rc-slot", ".rc-gl-canvas", ".mh-btn", ".mh-pill", ".seg button"]) {
+    assert(css.includes(cls), `docs/receipt.css 缺少 ${cls}`);
+  }
+  const sync = read("scripts/sync-receipt.mjs");
+  for (const file of ["receipt-webgl.mjs", "receipt3d.mjs", "components.mjs", "format.mjs", "icons.mjs", "api.mjs", "sound.mjs"]) {
+    assert(sync.includes(`"${file}"`), `scripts/sync-receipt.mjs 未纳入 ${file}`);
+  }
+  return "#receipt · receipt-demo.mjs → docs/receipt/receipt-webgl.mjs";
+});
+
 check("docs:sync 产物与仓库文档 / 发版信息一致（防漂移）", () => {
-  for (const script of ["scripts/sync-docs.mjs", "scripts/sync-releases.mjs"]) {
+  for (const script of ["scripts/sync-docs.mjs", "scripts/sync-receipt.mjs", "scripts/sync-releases.mjs"]) {
     const run = spawnSync(process.execPath, [join(root, script), "--check"], { cwd: root, encoding: "utf8" });
     assert(run.status === 0, `${script} --check 失败：${(run.stderr || run.stdout || "").trim()}`);
   }
-  return "docs-data.js + releases.js";
+  return "docs-data.js + docs/receipt/ + releases.js";
 });
 
 check("Pages 工作流在部署前同步文档与发版数据并跑门禁", () => {
   const yml = read(".github/workflows/pages.yml");
   assert(yml.includes("npm run docs:sync") || yml.includes("scripts/sync-docs.mjs"), "pages.yml 未同步文档数据");
   assert(yml.includes("sync-releases.mjs"), "pages.yml 未同步发版数据");
+  assert(yml.includes("plugins/magpie-hud/webapp/shared") || yml.includes("sync-receipt.mjs"), "pages.yml 触发路径未覆盖主项目小票模块变更");
   assert(yml.includes("site-check.mjs"), "pages.yml 未运行 site-check 门禁");
   for (const trigger of ["CHANGELOG.md", "package.json", "TUTORIAL.md", "FAQ.md", "README.md"]) {
     assert(yml.includes(trigger), `pages.yml 触发路径缺少 ${trigger}`);
@@ -495,8 +516,9 @@ check("开源规范包含 §9 / §10 / §11 / §12 与 CLI 入口约定", () => 
   assert(doc.includes("docs/guides.js"), "§11 未约定 docs/guides.js 单一数据源");
   assert(doc.includes("docs/docs-data.js"), "§12 未约定 docs/docs-data.js 站内文档数据");
   assert(doc.includes("sync-releases.mjs"), "§12 未约定发版自动同步脚本");
+  assert(doc.includes("sync-receipt.mjs"), "§12 未约定主项目小票模块同步脚本");
   assert(doc.includes("magpie-pack"), "§10 未约定统一 CLI");
-  return "v2.3";
+  return "v2.4";
 });
 
 // 输出

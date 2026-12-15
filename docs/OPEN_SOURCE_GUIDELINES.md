@@ -1,7 +1,7 @@
 # 鸿枫开源项目规范 / Open Source Guidelines
 
 > **适用范围：** `magpie-plugin-pack`、`dsh-plugin-pack`、`memloom`、`maple-strike` 及其它由鸿枫维护的开源项目。
-> **版本：** v2.3 · 2026-12-15
+> **版本：** v2.4 · 2026-12-16
 > **协议基准：** Community License v2.0 = PolyForm Perimeter License 1.0.1 + Additional Terms（制品免费 / 源码商用付费）。
 > **效力顺序：** 单个项目仓库的 `AGENTS.md`、`README*`、`LICENSE` 与本文冲突时，以项目文件为准，并同步修订本文。旧版本项目文件尚未升级时，仍按其自身版本执行。
 
@@ -141,12 +141,14 @@
   - `docs/releases.js` 的版本、更新日期与 `changelog` 由零依赖脚本（如 `scripts/sync-releases.mjs`）从 `package.json` + `CHANGELOG.md` 生成；支持 `--check` 只校验不写入。
   - GitHub Pages 工作流必须在部署前运行 `npm run docs:sync` 与 `npm run site:check`，并在 `paths` 中包含 `package.json`、`CHANGELOG.md`、`ROADMAP.md`、`README*.md`、`TUTORIAL.md`、`FAQ.md`、`LICENSE`、同步脚本与门禁脚本，确保只改版本号或更新日志也能触发部署。
   - 仓库根 `package.json` 提供 `docs:sync` / `docs:check` 脚本；更新日志条目允许行内 `` `code` `` 与 `**bold**`，官网渲染须转义后安全呈现。
-- **自动化门禁**：`scripts/site-check.mjs` 至少校验文档数据与源 Markdown 逐字一致、`releases.js` 与 `CHANGELOG.md` 一致、文档中心 / 留言 / 统计的 DOM id 与导航链接齐全、无外域脚本、Pages 工作流含同步与门禁步骤。
+- **官网互动演示（如 3D 热敏算力小票）必须复用主项目实现，禁止官网另写一套近似版**：把主项目前端模块（如 `plugins/magpie-hud/webapp/shared/receipt-webgl.mjs` 及其依赖闭包）通过零依赖同步脚本（如 `scripts/sync-receipt.mjs`）**逐字复制**到 `docs/` 下再以 ES module 加载，保留原有渲染、物理、双主题、缩放、复制 / 保存 / 打印逻辑；演示数据可单独构造但须在页面注明是演示数据。官网样式须把主项目组件所需的 CSS 变量与类名收敛在独立作用域（如 `.receipt-embed`）并映射官网深浅主题，不污染官网自身样式；主项目模块变更时 Pages 工作流应自动同步并部署。
+- **自动化门禁**：`scripts/site-check.mjs` 至少校验文档数据与源 Markdown 逐字一致、`releases.js` 与 `CHANGELOG.md` 一致、互动演示模块与主项目逐字一致、文档中心 / 留言 / 统计 / 演示章节的 DOM id 与导航链接齐全、无外域脚本、Pages 工作流含同步与门禁步骤。
 
 ---
 
 ## 版本历史
 
+- **v2.4（2026-12-16）**：§12 新增「官网互动演示必须复用主项目实现」：`scripts/sync-receipt.mjs` 将 `plugins/magpie-hud/webapp/shared` 的 3D 热敏小票模块逐字同步到 `docs/receipt/`，官网 `#receipt` 章节直接以 ES module 挂载同一套 WebGL 小票，主项目模块变更自动触发 Pages 同步与部署。
 - **v2.3（2026-12-15）**：新增 §12「文档站体验：在线预览、在线留言、网站统计与随发版自动同步」，约定 `docs/docs-data.js` + `docs/markdown.js` 站内文档中心、基于 GitHub Issues 的零后端留言板、无追踪站点统计、`scripts/sync-releases.mjs` 与 Pages 部署前同步门禁。
 - **v2.2（2026-12-15）**：新增 §11「教程文档与常见问题（FAQ）」，要求仓库根双语 `TUTORIAL.md` / `FAQ.md`、官网 `#tutorial` / `#faq` 由 `docs/guides.js` 单一数据源驱动、README 与 CLI 入口同步，并纳入 `scripts/site-check.mjs` 门禁。
 - **v2.1（2026-12-15）**：补齐正文缺失的 §9「更新路线图与版本更新说明」与 §10「交互式安装 / 更新 / 卸载体验」，把官网与仓库双同步、数据单一来源、品牌横幅、非 TTY 纯 JSON 契约与卸载二次确认写成可执行门禁。

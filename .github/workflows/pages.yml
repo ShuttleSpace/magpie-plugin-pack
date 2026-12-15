@@ -5,7 +5,9 @@ on:
     branches: ['main']
     paths:
       - 'docs/**'
+      - 'plugins/magpie-hud/webapp/shared/**'
       - 'scripts/sync-docs.mjs'
+      - 'scripts/sync-receipt.mjs'
       - 'scripts/sync-releases.mjs'
       - 'scripts/site-check.mjs'
       - 'package.json'
