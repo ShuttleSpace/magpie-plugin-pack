@@ -370,7 +370,151 @@ html[lang='zh-CN'] .hero-title-2 {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  margin-bottom: 28px;
+  margin-bottom: 18px;
+}
+
+/* 全站检索（纯前端，渠道 / 文档 / FAQ / 更新日志 / 路线图） */
+.site-search {
+  position: relative;
+  max-width: 640px;
+  margin: 0 0 26px;
+}
+
+.site-search-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--ink-3);
+  font-size: 14px;
+  pointer-events: none;
+}
+
+.site-search-input {
+  width: 100%;
+  padding: 11px 42px 11px 34px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink);
+  background: var(--paper-2);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.site-search-input::placeholder {
+  color: var(--ink-3);
+}
+
+.site-search-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.site-search-kbd {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 1px 7px;
+  border: 1px solid var(--rule-2);
+  border-radius: 3px;
+  color: var(--ink-3);
+  font-size: 10px;
+  background: var(--paper);
+  pointer-events: none;
+}
+
+.site-search-results {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 40;
+  max-height: min(440px, 60vh);
+  overflow: auto;
+  padding: 4px;
+  background: var(--paper);
+  border: 1px solid var(--rule-2);
+  border-radius: 4px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.18);
+}
+
+.site-search-results[hidden] {
+  display: none;
+}
+
+.sr-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  font: inherit;
+  text-align: left;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.sr-item:last-child {
+  border-bottom: 0;
+}
+
+.sr-item:hover,
+.sr-item.is-active {
+  background: var(--accent-soft);
+}
+
+.sr-kind {
+  flex: none;
+  margin-top: 2px;
+  padding: 1px 6px;
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.sr-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sr-title {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.sr-sub {
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.sr-empty {
+  margin: 0;
+  padding: 12px 10px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.cl-entry.is-hit,
+.faq-item.is-hit,
+.guide-step.is-hit,
+.phase.is-hit {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 2px;
 }
 
 .btn {
@@ -2647,6 +2791,15 @@ html[lang='zh-CN'] .hero-title-2 {
   }
   .stats-grid {
     grid-template-columns: 1fr 1fr;
+  }
+  .site-search {
+    margin-bottom: 20px;
+  }
+  .site-search-kbd {
+    display: none;
+  }
+  .site-search-input {
+    padding-right: 12px;
   }
   .header-inner {
     gap: 8px;

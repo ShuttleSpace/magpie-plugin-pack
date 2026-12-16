@@ -191,6 +191,37 @@ check("路线图结构（Now / Next / Later，中英双语）", () => {
   return `${phases.length} 个阶段 / ${phases.reduce((n, p) => n + p.items.length, 0)} 条规划`;
 });
 
+check("路线图已完成项已回写，Now 只保留进行中项", () => {
+  const md = read("ROADMAP.md");
+  const nowZh = (md.match(/## 正在进行 \/ Now([\s\S]*?)## 下一步 \/ Next/) || [])[1] || "";
+  assert(nowZh.includes("鹊楼桌面 HUD v8"), "ROADMAP Now 缺少进行中的 HUD v8");
+  for (const done of ["交互式安装 / 更新 / 卸载 2.0", "官网路线图与更新日志", "使用教程与常见问题"]) {
+    assert(!nowZh.includes(done), `ROADMAP Now 仍包含已完成项：${done}`);
+  }
+  const nowPhase = (releases.roadmap || []).find((p) => p.status === "now");
+  assert(nowPhase && Array.isArray(nowPhase.items) && nowPhase.items.length === 1, `docs/releases.js 的 Now 应只保留 1 条进行中项，当前 ${nowPhase?.items?.length}`);
+  assert(nowPhase.items[0].zh.includes("HUD v8"), "docs/releases.js 的 Now 首条应为 HUD v8");
+  return "Now = HUD v8 · 已完成项在 CHANGELOG";
+});
+
+check("官网提供全站检索（纯前端，无外域依赖）", () => {
+  const html = read("docs/index.html");
+  for (const id of ["siteSearch", "siteSearchBox", "siteSearchResults"]) {
+    assert(html.includes(`id="${id}"`), `index.html 缺少检索节点 id="${id}"`);
+  }
+  const site = read("docs/site.js");
+  for (const token of ["buildSearchIndex", "renderSearchResults", "openSearchHit", "searchSitePh"]) {
+    assert(site.includes(token), `site.js 缺少全站检索实现：${token}`);
+  }
+  const css = read("docs/site.css");
+  for (const cls of [".site-search", ".site-search-input", ".site-search-results", ".sr-item", ".sr-kind"]) {
+    assert(css.includes(cls), `site.css 缺少检索样式 ${cls}`);
+  }
+  const externalScripts = (html.match(/<script[^>]+src="(https?:)?\/\//g) || []).length;
+  assert(externalScripts === 0, "全站检索不得引入外域脚本");
+  return "渠道 / FAQ / 更新日志 / 路线图 / 教程 / 文档 站内检索";
+});
+
 check("更新日志结构（最新条目 = 当前版本，中英双语）", () => {
   const entries = Array.isArray(releases.changelog) ? releases.changelog : [];
   assert(entries.length > 0, "changelog 为空");
@@ -541,8 +572,9 @@ check("开源规范包含 §9 / §10 / §11 / §12 与 CLI 入口约定", () => 
   assert(doc.includes("docs/docs-data.js"), "§12 未约定 docs/docs-data.js 站内文档数据");
   assert(doc.includes("sync-releases.mjs"), "§12 未约定发版自动同步脚本");
   assert(doc.includes("sync-receipt.mjs"), "§12 未约定主项目小票模块同步脚本");
+  assert(doc.includes("全站检索"), "§12 未约定官网全站检索");
   assert(doc.includes("magpie-pack"), "§10 未约定统一 CLI");
-  return "v2.4";
+  return "v2.5";
 });
 
 // 输出

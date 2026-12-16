@@ -197,6 +197,14 @@
       filterOauth: 'OAuth / QR / SMS (15)',
       filterDirect: 'Client import (3)',
       searchPh: 'Search provider ID, vendor, or model…',
+      searchSitePh: 'Search 27 channels, docs, FAQ, changelog, roadmap…',
+      srChannel: 'Channel',
+      srFaq: 'FAQ',
+      srChangelog: 'Changelog',
+      srRoadmap: 'Roadmap',
+      srTutorial: 'Tutorial',
+      srDoc: 'Doc',
+      srEmpty: 'No matches. Try a channel ID, version number, or keyword.',
       noMatch: 'No matching channel. Try another keyword or switch category.',
       colId: 'PROVIDER ID',
       colChannel: 'CHANNEL',
@@ -436,6 +444,14 @@
       filterOauth: 'OAuth / 扫码 / 短信 (15)',
       filterDirect: '客户端导入 (3)',
       searchPh: '搜索渠道 ID、厂商或模型名…',
+      searchSitePh: '检索 27 家渠道、文档、FAQ、更新日志、路线图…',
+      srChannel: '渠道',
+      srFaq: 'FAQ',
+      srChangelog: '更新日志',
+      srRoadmap: '路线图',
+      srTutorial: '教程',
+      srDoc: '文档',
+      srEmpty: '没有匹配结果，试试渠道 ID、版本号或关键词。',
       noMatch: '没有匹配的渠道，请更换关键词或切换分类。',
       colId: '渠道 ID',
       colChannel: '渠道',
@@ -687,6 +703,12 @@
     if (langBtn) langBtn.textContent = t.langLabel
     const searchEl = document.getElementById('channelSearch')
     if (searchEl) searchEl.placeholder = t.searchPh
+    const siteSearchEl = document.getElementById('siteSearch')
+    if (siteSearchEl) {
+      siteSearchEl.placeholder = t.searchSitePh
+      siteSearchEl.setAttribute('aria-label', t.searchSitePh)
+      if (siteSearchEl.value.trim()) renderSearchResults(siteSearchEl.value)
+    }
     applyTheme()
   }
 
@@ -1001,7 +1023,7 @@
           const scope = isZh ? phase.scopeZh : phase.scopeEn
           const items = Array.isArray(phase.items) ? phase.items : []
           return `
-            <article class="phase phase-${status}">
+            <article class="phase phase-${status}" id="rm-${status}">
               <div class="phase-head">
                 <span class="phase-tag mono">[${status.toUpperCase()}] · ${esc(t[labelKey])}</span>
                 <h3 class="phase-title">${esc(title)}</h3>
@@ -1025,7 +1047,7 @@
           const lines = (isZh ? entry.itemsZh : entry.itemsEn) || []
           const releaseUrl = `${REPO_URL}/releases/tag/v${entry.version}`
           return `
-            <article class="cl-entry${entry.current ? ' cl-current' : ''}">
+            <article class="cl-entry${entry.current ? ' cl-current' : ''}" id="cl-v${esc(entry.version)}">
               <div class="cl-meta">
                 <a class="cl-version mono" href="${esc(releaseUrl)}" target="_blank" rel="noreferrer noopener">v${esc(entry.version)}</a>
                 <span class="cl-date mono">${esc(entry.date)}</span>
@@ -1362,6 +1384,223 @@
     }
   }
 
+  // ── 全站检索：纯前端索引（渠道目录 / FAQ / 更新日志 / 路线图 / 教程 / 文档），零后端零依赖 ──
+  let searchIndexCache = { lang: null, items: [] }
+  let searchHits = []
+  let searchActive = -1
+
+  function buildSearchIndex() {
+    const lang = state.lang
+    if (searchIndexCache.lang === lang) return searchIndexCache.items
+    const isZh = lang === 'zh'
+    const items = []
+    for (const c of CHANNELS) {
+      const loc = c[lang] || c.zh
+      items.push({
+        type: 'channel',
+        key: c.id,
+        title: loc.name,
+        sub: `${c.id} · ${loc.detail}`,
+        hay: `${c.id} ${c.en?.name || ''} ${c.zh?.name || ''} ${c.en?.detail || ''} ${c.zh?.detail || ''} ${c.mode} ${c.badge}`.toLowerCase(),
+      })
+    }
+    const faq = (GUIDES.faq && GUIDES.faq[lang]) || []
+    faq.forEach((it, idx) => items.push({
+      type: 'faq',
+      key: String(idx),
+      title: it.q || '',
+      sub: it.a || '',
+      hay: `${it.tag || ''} ${it.q || ''} ${it.a || ''}`.toLowerCase(),
+    }))
+    for (const entry of (RELEASES.changelog || [])) {
+      const lines = (isZh ? entry.itemsZh : entry.itemsEn) || []
+      items.push({
+        type: 'changelog',
+        key: String(entry.version),
+        title: `v${entry.version} · ${entry.date}`,
+        sub: lines.join(' '),
+        hay: `v${entry.version} ${entry.version} ${entry.date} ${lines.join(' ')}`.toLowerCase(),
+      })
+    }
+    for (const phase of (RELEASES.roadmap || [])) {
+      for (const item of (phase.items || [])) {
+        const text = isZh ? item.zh : item.en
+        items.push({
+          type: 'roadmap',
+          key: phase.status,
+          title: `${isZh ? phase.titleZh : phase.titleEn} · ${isZh ? phase.scopeZh : phase.scopeEn}`,
+          sub: text,
+          hay: `${text} ${phase.titleZh || ''} ${phase.titleEn || ''} ${item.zh || ''} ${item.en || ''}`.toLowerCase(),
+        })
+      }
+    }
+    const guide = (GUIDES.tutorial && GUIDES.tutorial[lang]) || { steps: [] }
+    for (const [idx, step] of (guide.steps || []).entries()) {
+      items.push({
+        type: 'tutorial',
+        key: String(idx),
+        title: `${step.n ? `${step.n} · ` : ''}${step.title || ''}`,
+        sub: step.body || '',
+        hay: `${step.title || ''} ${step.body || ''} ${step.code || ''}`.toLowerCase(),
+      })
+    }
+    for (const meta of (DOCS.meta || [])) {
+      const body = (DOCS.files && DOCS.files[meta.key]) || ''
+      items.push({
+        type: 'doc',
+        key: meta.key,
+        title: docLabel(meta),
+        sub: meta.sourcePath || '',
+        body,
+        hay: `${docLabel(meta)} ${meta.titleZh || ''} ${meta.titleEn || ''} ${meta.sourcePath || ''} ${body}`.toLowerCase(),
+      })
+    }
+    searchIndexCache = { lang, items }
+    return items
+  }
+
+  function searchSnippet(item, query) {
+    const tokens = String(query || '').trim().toLowerCase().split(/\s+/).filter(Boolean)
+    const plain = (item.type === 'doc' ? (item.body || '') : (item.sub || ''))
+      .replace(/[#>*`|_\[\]()!]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+    if (item.type !== 'doc') return plain.length > 120 ? `${plain.slice(0, 120)}…` : plain
+    const lower = plain.toLowerCase()
+    const hit = tokens.map((tk) => lower.indexOf(tk)).filter((i) => i >= 0).sort((a, b) => a - b)[0]
+    if (hit == null) return `${plain.slice(0, 120)}${plain.length > 120 ? '…' : ''}`
+    const start = Math.max(0, hit - 40)
+    const cut = plain.slice(start, start + 130)
+    return `${start > 0 ? '…' : ''}${cut}${start + 130 < plain.length ? '…' : ''}`
+  }
+
+  function renderSearchResults(query) {
+    const wrap = document.getElementById('siteSearchResults')
+    const input = document.getElementById('siteSearch')
+    if (!wrap || !input) return
+    const q = String(query || '').trim()
+    if (!q) {
+      wrap.hidden = true
+      wrap.innerHTML = ''
+      searchHits = []
+      searchActive = -1
+      input.setAttribute('aria-expanded', 'false')
+      return
+    }
+    const t = UI[state.lang]
+    const tokens = q.toLowerCase().split(/\s+/).filter(Boolean)
+    searchHits = buildSearchIndex()
+      .map((item) => {
+        if (!tokens.every((tk) => item.hay.includes(tk))) return null
+        const titleLower = item.title.toLowerCase()
+        const subLower = (item.sub || '').toLowerCase()
+        const score = tokens.reduce((n, tk) => n + (titleLower.includes(tk) ? 3 : 0) + (subLower.includes(tk) ? 1 : 0), 0)
+        return { item, score }
+      })
+      .filter(Boolean)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 14)
+      .map((hit) => hit.item)
+    const kindLabel = {
+      channel: t.srChannel, faq: t.srFaq, changelog: t.srChangelog,
+      roadmap: t.srRoadmap, tutorial: t.srTutorial, doc: t.srDoc,
+    }
+    if (!searchHits.length) {
+      wrap.innerHTML = `<p class="sr-empty">${esc(t.srEmpty)}</p>`
+    } else {
+      wrap.innerHTML = searchHits.map((item, idx) => `
+        <button type="button" class="sr-item" role="option" data-sr-idx="${idx}" aria-selected="false">
+          <span class="sr-kind mono">${esc(kindLabel[item.type] || item.type)}</span>
+          <span class="sr-text">
+            <span class="sr-title">${esc(item.title)}</span>
+            <span class="sr-sub">${esc(searchSnippet(item, q))}</span>
+          </span>
+        </button>`).join('')
+    }
+    wrap.hidden = false
+    input.setAttribute('aria-expanded', 'true')
+  }
+
+  function updateSearchActive() {
+    const wrap = document.getElementById('siteSearchResults')
+    if (!wrap) return
+    wrap.querySelectorAll('.sr-item').forEach((el, idx) => {
+      const on = idx === searchActive
+      el.classList.toggle('is-active', on)
+      el.setAttribute('aria-selected', String(on))
+      if (on) el.scrollIntoView({ block: 'nearest' })
+    })
+  }
+
+  function clearSiteSearch() {
+    const wrap = document.getElementById('siteSearchResults')
+    const input = document.getElementById('siteSearch')
+    if (wrap) {
+      wrap.hidden = true
+      wrap.innerHTML = ''
+    }
+    if (input) {
+      input.setAttribute('aria-expanded', 'false')
+      input.blur()
+    }
+    searchHits = []
+    searchActive = -1
+  }
+
+  function highlightEl(el) {
+    if (!el) return
+    el.classList.add('is-hit')
+    window.setTimeout(() => el.classList.remove('is-hit'), 2200)
+  }
+
+  function openSearchHit(item) {
+    if (!item) return
+    clearSiteSearch()
+    if (item.type === 'channel') {
+      state.channelFilter = 'all'
+      state.channelSearch = item.key
+      document.querySelectorAll('[data-channel-filter]').forEach((p) => p.classList.toggle('is-active', p.getAttribute('data-channel-filter') === 'all'))
+      const channelInput = document.getElementById('channelSearch')
+      if (channelInput) channelInput.value = item.key
+      renderChannels()
+      const section = document.getElementById('channels')
+      if (section) section.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      return
+    }
+    if (item.type === 'faq') {
+      const section = document.getElementById('faq')
+      if (section) section.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      const detail = document.querySelectorAll('#faqList .faq-item')[Number(item.key)]
+      if (detail) {
+        detail.open = true
+        highlightEl(detail)
+      }
+      return
+    }
+    if (item.type === 'changelog') {
+      const section = document.getElementById('changelog')
+      if (section) section.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      highlightEl(document.getElementById(`cl-v${item.key}`))
+      return
+    }
+    if (item.type === 'tutorial') {
+      const section = document.getElementById('tutorial')
+      if (section) section.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      highlightEl(document.querySelectorAll('#tutorialList .guide-step')[Number(item.key)])
+      return
+    }
+    if (item.type === 'roadmap') {
+      const section = document.getElementById('roadmap')
+      if (section) section.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      highlightEl(document.getElementById(`rm-${item.key}`))
+      return
+    }
+    if (item.type === 'doc') {
+      window.location.hash = `docs?doc=${encodeURIComponent(item.key)}`
+      openDocReader(item.key)
+    }
+  }
+
   function renderAll() {
     renderStaticCopy()
     applyVersionPlaceholders()
@@ -1409,6 +1648,61 @@
       searchEl.addEventListener('input', (e) => {
         state.channelSearch = e.target.value || ''
         renderChannels()
+      })
+    }
+
+    const siteSearchEl = document.getElementById('siteSearch')
+    const siteSearchResults = document.getElementById('siteSearchResults')
+    if (siteSearchEl) {
+      siteSearchEl.addEventListener('input', () => {
+        searchActive = -1
+        renderSearchResults(siteSearchEl.value)
+      })
+      siteSearchEl.addEventListener('focus', () => {
+        if (siteSearchEl.value.trim()) renderSearchResults(siteSearchEl.value)
+      })
+      siteSearchEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          clearSiteSearch()
+          return
+        }
+        if (!searchHits.length) return
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault()
+          const delta = e.key === 'ArrowDown' ? 1 : -1
+          searchActive = (searchActive + delta + searchHits.length) % searchHits.length
+          updateSearchActive()
+        } else if (e.key === 'Enter') {
+          e.preventDefault()
+          openSearchHit(searchHits[searchActive >= 0 ? searchActive : 0])
+        }
+      })
+    }
+    if (siteSearchResults) {
+      siteSearchResults.addEventListener('click', (e) => {
+        const btn = e.target && e.target.closest ? e.target.closest('[data-sr-idx]') : null
+        if (!btn) return
+        openSearchHit(searchHits[Number(btn.getAttribute('data-sr-idx'))])
+      })
+    }
+    const siteSearchBox = document.getElementById('siteSearchBox')
+    if (siteSearchBox) {
+      document.addEventListener('click', (e) => {
+        if (!siteSearchBox.contains(e.target)) {
+          const wrap = document.getElementById('siteSearchResults')
+          if (wrap) wrap.hidden = true
+        }
+      })
+      document.addEventListener('keydown', (e) => {
+        const tag = (e.target && e.target.tagName) || ''
+        const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable)
+        if (typing) return
+        const isSlash = e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey
+        const isPalette = (e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === 'k'
+        if (!isSlash && !isPalette) return
+        e.preventDefault()
+        siteSearchEl.focus()
+        siteSearchEl.select()
       })
     }
 

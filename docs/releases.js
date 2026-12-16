@@ -14,18 +14,6 @@ window.MAGPIE_RELEASES = {
       scopeEn: 'v0.3.5 · mainline',
       items: [
         {
-          zh: '交互式安装 / 更新 / 卸载 2.0：install.ps1 / install.sh 与 magpie-pack CLI 统一品牌横幅、编号步骤、计划摘要与结果总结；更新先预览版本再确认；卸载默认保留数据、清除数据二次确认；非 TTY / --yes 输出纯 JSON。',
-          en: 'Interactive install / update / uninstall 2.0: one coherent flow across install.ps1, install.sh and the magpie-pack CLI with a branded banner, numbered steps, plan summary and result recap; update previews versions before confirming; uninstall keeps data by default and requires a second confirmation to purge; non-TTY / --yes emits pure JSON.'
-        },
-        {
-          zh: '官网路线图与更新日志：中英双语、深浅主题一致，数据由 docs/releases.js 单一维护，版本占位符 [data-version] 绑定 package.json。',
-          en: 'Roadmap & Changelog on the site: bilingual and theme-aware, driven by a single docs/releases.js data file with [data-version] placeholders bound to package.json.'
-        },
-        {
-          zh: '使用教程与 FAQ：仓库根双语 TUTORIAL.md / FAQ.md，官网 #tutorial / #faq 进入导航与页脚，内容由 docs/guides.js 单一维护。',
-          en: 'Tutorial & FAQ: bilingual TUTORIAL.md / FAQ.md at the repo root, site #tutorial / #faq in navigation and footer, driven by a single docs/guides.js data file.'
-        },
-        {
           zh: '鹊楼桌面 HUD v8：六维交互矩阵、桌宠物理引擎与 8 态导演、便签与专注模式（详见 docs/magpie-hud-v8-master-plan.md）。',
           en: 'Magpie HUD v8: six-dimensional interaction matrix, pet physics engine and 8-state director, notes and focus mode (see docs/magpie-hud-v8-master-plan.md).'
         }
@@ -46,10 +34,6 @@ window.MAGPIE_RELEASES = {
         {
           zh: '渠道协议回归常态化：27 家网页渠道离线 smoke 持续进 CI，并按上游改版节奏补充协议漂移回归用例。',
           en: 'Keep the 27-channel offline smoke suite in CI and add protocol-drift regressions as upstream vendors change.'
-        },
-        {
-          zh: '官网全站检索：纯前端检索渠道目录、更新日志与常见问题，按版本与关键词定位。',
-          en: 'Pure front-end search across the channel catalog, changelog and FAQ by version and keyword.'
         },
         {
           zh: 'HUD 平台差异补齐：持续收敛 macOS / Linux 与 Windows 在托盘、点击穿透、窗口前置上的差异。',

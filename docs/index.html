@@ -95,6 +95,13 @@
               <a class="btn btn-quiet" href="#install" data-i18n="ctaInstall">Build install command</a>
             </div>
 
+            <div class="site-search" id="siteSearchBox" role="search">
+              <span class="site-search-icon mono" aria-hidden="true">⌕</span>
+              <input id="siteSearch" class="site-search-input" type="search" autocomplete="off" spellcheck="false" placeholder="Search 27 channels, docs, FAQ, changelog, roadmap" aria-controls="siteSearchResults" aria-expanded="false" />
+              <kbd class="site-search-kbd mono" aria-hidden="true">/</kbd>
+              <div id="siteSearchResults" class="site-search-results" role="listbox" aria-label="Search results" hidden></div>
+            </div>
+
             <dl class="spec-sheet">
               <div class="spec-row">
                 <dt data-i18n="specLabelChannels">Web / IDE channels</dt>

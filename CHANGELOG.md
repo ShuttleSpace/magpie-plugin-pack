@@ -7,6 +7,8 @@
 ## [Unreleased]
 
 ### 中文
+- **官网全站检索**：hero 新增纯前端检索框（按 `/` 或 `Ctrl / ⌘ K` 聚焦），可一次检索 27 家渠道、FAQ、更新日志（含版本号）、路线图、教程步骤与 12 篇站内文档；结果显示类型与摘要，方向键 / 回车或点击直达并高亮对应条目（文档直接打开站内阅读器），零后端、零外链脚本。
+- **路线图回写**：`ROADMAP.md` 与 `docs/releases.js` 已将已完成项（交互式 CLI 2.0、官网路线图 / 更新日志、教程与 FAQ）移出 `Now`，`Now` 只保留进行中的 HUD v8；全站检索完成后同步从 `Next` 移除。
 - **站点图标与统计降级**：新增 `docs/favicon.svg` 并在页面声明 `rel="icon"` / `apple-touch-icon`，浏览器标签栏与地址栏显示站点 Logo；GitHub 公开 API 限流 / 离线时，统计区改为展示 `docs/stats-snapshot.js` 的带日期快照（可用 `npm run stats:sync` 刷新）并保留 GitHub 静态入口，不再整片显示 `—`。
 - **文档预览不再跳 GitHub**：文档卡片的 `↗` 外链与「阅读 ↗」箭头文案已移除，阅读只在站内 Markdown 阅读器完成；`plugins/magpie-hud/README.md` 与 `plugins/magpie-nest/README.md` 纳入 `#docs` 文档中心，插件抽屉的 README 按钮改为站内阅读；文档内的插件 README 相对链接按路径映射到对应文档，不再误落到根 README。
 - **官网 3D 热敏算力小票在线体验（规范 §12，v2.4）**：新增 `#receipt` 章节与 `scripts/sync-receipt.mjs`，把主项目 `plugins/magpie-hud/webapp/shared` 的 `receipt-webgl.mjs` / `receipt3d.mjs` 及依赖闭包逐字同步到 `docs/receipt/` 并在官网直接挂载同一套 WebGL 小票（Verlet 纸张物理、热敏纸 / 赛博黑双主题、拖拽甩动、缩放、复制 3D 图片、保存 PNG、打印），配演示账单数据；官网章节编号顺延为 01–13。
@@ -20,6 +22,8 @@
 - **教程与 FAQ**：新增根目录双语 `TUTORIAL.md` / `FAQ.md`，官网 `#tutorial` / `#faq` 由 `docs/guides.js` 单一数据源驱动并进入导航与页脚；CLI `--help` 与结果页脚同步给出教程 / FAQ 入口；开源规范补齐 §11，校验脚本覆盖双语条目、DOM 与链接。
 
 ### English
+- **Site-wide search**: added a pure front-end search box in the hero (focus with `/` or `Ctrl / ⌘ K`) that searches all 27 channels, FAQ, changelog (including version numbers), roadmap, tutorial steps and all 12 in-site docs; results show a type tag and snippet, and Enter / click jumps to and highlights the match (docs open in the in-site reader) with zero backend and zero external scripts.
+- **Roadmap writeback**: moved finished items (interactive CLI 2.0, site roadmap / changelog, tutorial & FAQ) out of `Now` in both `ROADMAP.md` and `docs/releases.js`, leaving only the in-progress HUD v8; the search item was moved out of `Next` once shipped.
 - **Site icon and stats fallback**: added `docs/favicon.svg` with `rel="icon"` / `apple-touch-icon` so the site logo appears in browser tabs and the address bar. When the public GitHub API is rate-limited or offline, the stats panel now shows a dated snapshot from `docs/stats-snapshot.js` (refresh with `npm run stats:sync`) plus a static GitHub link instead of a panel full of `—`.
 - **Docs preview stays on-site**: removed the `↗` external links from doc cards and the arrow from the "Read ↗" labels; reading now happens in the in-site Markdown reader. `plugins/magpie-hud/README.md` and `plugins/magpie-nest/README.md` joined the `#docs` centre and the plugin drawer's README button opens the in-site reader; relative links to plugin READMEs resolve by path instead of falling back to the root README.
 - **Live 3D thermal receipt on the website (guidelines §12, v2.4)**: added the `#receipt` section and `scripts/sync-receipt.mjs`, which copies the main project's `receipt-webgl.mjs` / `receipt3d.mjs` and their dependency closure byte-for-byte from `plugins/magpie-hud/webapp/shared` into `docs/receipt/` so the site mounts the exact same WebGL receipt (Verlet paper physics, thermal / cyber themes, drag and flick, zoom, copy 3D image, save PNG, print) with sample billing data; site section numbers shifted to 01–13.

@@ -1,7 +1,7 @@
 # 鸿枫开源项目规范 / Open Source Guidelines
 
 > **适用范围：** `magpie-plugin-pack`、`dsh-plugin-pack`、`memloom`、`maple-strike` 及其它由鸿枫维护的开源项目。
-> **版本：** v2.4 · 2026-12-16
+> **版本：** v2.5 · 2026-12-16
 > **协议基准：** Community License v2.0 = PolyForm Perimeter License 1.0.1 + Additional Terms（制品免费 / 源码商用付费）。
 > **效力顺序：** 单个项目仓库的 `AGENTS.md`、`README*`、`LICENSE` 与本文冲突时，以项目文件为准，并同步修订本文。旧版本项目文件尚未升级时，仍按其自身版本执行。
 
@@ -138,6 +138,9 @@
   - 展示仓库公开数据（Stars / Forks / Watchers / Open issues / Latest release），来源仅限 GitHub 公开 REST API；访问次数只做**本机** `localStorage` 计数，**禁止**接入第三方统计 SDK、Cookie 追踪或外域 `<script>`。
   - 网络不可用时回退到仓库内的统计快照（`docs/stats-snapshot.js`，带快照日期，由 `npm run stats:sync` 更新）并保留 GitHub 静态入口；无快照可用时数字才显示 `—`，不能阻塞首屏。
   - 官网必须声明 `favicon.svg`（与站点品牌标识一致），保证浏览器标签栏 / 地址栏可见站点 Logo。
+- **全站检索（纯前端）**：
+  - 官网必须提供站内检索入口，覆盖渠道目录、FAQ、更新日志（含版本号）、路线图、教程与站内文档；索引全部来自站内 JS 数据文件，**禁止**引入第三方搜索服务或外域脚本。
+  - 结果须标明类型与摘要，点击 / 回车直达并定位：文档打开站内阅读器、FAQ 展开对应条目、更新日志高亮对应版本、渠道自动过滤目录；支持键盘操作（`/` 或 `Ctrl / ⌘ K` 聚焦、方向键选择、`Esc` 关闭），并纳入 `scripts/site-check.mjs` 门禁。
 - **随发版自动同步**：
   - `docs/releases.js` 的版本、更新日期与 `changelog` 由零依赖脚本（如 `scripts/sync-releases.mjs`）从 `package.json` + `CHANGELOG.md` 生成；支持 `--check` 只校验不写入。
   - GitHub Pages 工作流必须在部署前运行 `npm run docs:sync` 与 `npm run site:check`，并在 `paths` 中包含 `package.json`、`CHANGELOG.md`、`ROADMAP.md`、`README*.md`、`TUTORIAL.md`、`FAQ.md`、`LICENSE`、同步脚本与门禁脚本，确保只改版本号或更新日志也能触发部署。
@@ -149,6 +152,7 @@
 
 ## 版本历史
 
+- **v2.5（2026-12-16）**：§12 新增「全站检索（纯前端）」：官网提供站内检索入口，覆盖渠道目录、FAQ、更新日志（含版本号）、路线图、教程与站内文档，结果标明类型与摘要并支持键盘操作，禁止引入第三方搜索服务或外域脚本。
 - **v2.4（2026-12-16）**：§12 新增「官网互动演示必须复用主项目实现」：`scripts/sync-receipt.mjs` 将 `plugins/magpie-hud/webapp/shared` 的 3D 热敏小票模块逐字同步到 `docs/receipt/`，官网 `#receipt` 章节直接以 ES module 挂载同一套 WebGL 小票，主项目模块变更自动触发 Pages 同步与部署。
 - **v2.3（2026-12-15）**：新增 §12「文档站体验：在线预览、在线留言、网站统计与随发版自动同步」，约定 `docs/docs-data.js` + `docs/markdown.js` 站内文档中心、基于 GitHub Issues 的零后端留言板、无追踪站点统计、`scripts/sync-releases.mjs` 与 Pages 部署前同步门禁。
 - **v2.2（2026-12-15）**：新增 §11「教程文档与常见问题（FAQ）」，要求仓库根双语 `TUTORIAL.md` / `FAQ.md`、官网 `#tutorial` / `#faq` 由 `docs/guides.js` 单一数据源驱动、README 与 CLI 入口同步，并纳入 `scripts/site-check.mjs` 门禁。
