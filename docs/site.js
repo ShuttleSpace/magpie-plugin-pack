@@ -249,7 +249,7 @@
       docsSynced: 'Synced from repository Markdown · version',
       docsRepoLink: 'Browse source on GitHub ↗',
       docsEmpty: 'Document data is not loaded. Run npm run docs:sync.',
-      docsOpen: 'Read ↗',
+      docsOpen: 'Read',
       docReaderSource: 'Source ↗',
 
       feedbackTitle: 'Guestbook & Stats',
@@ -489,7 +489,7 @@
       docsSynced: '内容同步自仓库 Markdown · 版本',
       docsRepoLink: '在 GitHub 浏览源文件 ↗',
       docsEmpty: '文档数据未加载，请运行 npm run docs:sync。',
-      docsOpen: '阅读 ↗',
+      docsOpen: '阅读',
       docReaderSource: '源文件 ↗',
 
       feedbackTitle: '留言与统计',
@@ -942,7 +942,7 @@
           <pre class="code-block">${esc(p.testCmd)}</pre>
         </div>
         <div class="contrib-links">
-          <a class="btn btn-primary btn-sm" href="${REPO_URL}/blob/main/plugins/${esc(p.id)}/README.md" target="_blank" rel="noreferrer noopener">README.md ↗</a>
+          <button type="button" class="btn btn-primary btn-sm" id="drawerOpenDoc" data-doc-open="${esc(p.id === 'magpie-hud' ? 'hud-readme' : 'nest-readme')}">${esc(t.docsOpen)} README.md</button>
           <a class="btn btn-secondary btn-sm" href="${REPO_URL}/tree/main/plugins/${esc(p.id)}" target="_blank" rel="noreferrer noopener">GitHub Source ↗</a>
         </div>`
 
@@ -950,6 +950,13 @@
       if (copyInstall) copyInstall.addEventListener('click', () => copyText(p.installCmd, copyInstall))
       const copyQuick = document.getElementById('drawerCopyQuick')
       if (copyQuick) copyQuick.addEventListener('click', () => copyText(loc.quickSample, copyQuick))
+      const drawerOpenDoc = document.getElementById('drawerOpenDoc')
+      if (drawerOpenDoc) drawerOpenDoc.addEventListener('click', () => {
+        const key = drawerOpenDoc.getAttribute('data-doc-open')
+        closeDrawer()
+        window.location.hash = `docs?doc=${encodeURIComponent(key)}`
+        openDocReader(key)
+      })
     }
 
     if (backdrop) {
@@ -1070,6 +1077,7 @@
     readme: 'readme', 'readme-en': 'readme-en', tutorial: 'tutorial', faq: 'faq',
     roadmap: 'roadmap', changelog: 'changelog', contributing: 'contributing',
     'contributing-en': 'contributing-en', guidelines: 'guidelines', license: 'license',
+    'hud-readme': 'hud-readme', 'nest-readme': 'nest-readme',
   }
   const MD_LINK_MAP = {
     'readme.md': 'readme', 'readme.en.md': 'readme-en', 'tutorial.md': 'tutorial',
@@ -1077,6 +1085,11 @@
     'contributing.md': 'contributing-en', 'contributing.zh-cn.md': 'contributing',
     'open_source_guidelines.md': 'guidelines', 'license': 'license',
   }
+  // 插件 README 与根 README.md 同名，按原始路径区分，避免插件文档链接落到根 README。
+  const MD_PATH_MAP = [
+    [/plugins\/magpie-hud\/README\.md/i, 'hud-readme'],
+    [/plugins\/magpie-nest\/README\.md/i, 'nest-readme'],
+  ]
 
   function docLabel(meta) {
     return state.lang === 'zh' ? meta.titleZh : meta.titleEn
@@ -1101,7 +1114,6 @@
         <p class="doc-card-path mono">${esc(item.sourcePath || '')}</p>
         <div class="doc-card-actions">
           <button type="button" class="btn btn-secondary btn-sm" data-doc-open="${esc(item.key)}">${esc(t.docsOpen)}</button>
-          <a href="${esc(item.source)}" target="_blank" rel="noreferrer noopener" class="doc-card-source mono">↗</a>
         </div>
       </article>`).join('')
 
@@ -1135,8 +1147,9 @@
     }
     if (bodyEl) {
       bodyEl.innerHTML = window.MagpieMarkdown.render(markdown, {
-        docResolver: (file) => {
-          const doc = MD_LINK_MAP[file]
+        docResolver: (file, rawUrl) => {
+          const byPath = MD_PATH_MAP.find(([re]) => re.test(String(rawUrl || '')))
+          const doc = byPath ? byPath[1] : MD_LINK_MAP[file]
           return doc ? `#docs?doc=${doc}` : null
         },
       })

@@ -22,6 +22,8 @@ const DOCS = [
   { key: "contributing-en", titleZh: "Contributing · English", titleEn: "Contributing · English", file: "CONTRIBUTING.md", tag: "GUIDE" },
   { key: "guidelines", titleZh: "开源规范", titleEn: "Open Source Guidelines", file: "docs/OPEN_SOURCE_GUIDELINES.md", tag: "SPEC" },
   { key: "license", titleZh: "开源协议", titleEn: "License", file: "LICENSE", tag: "LEGAL" },
+  { key: "hud-readme", titleZh: "magpie-hud · 插件说明", titleEn: "magpie-hud · Plugin README", file: "plugins/magpie-hud/README.md", tag: "PLUGIN" },
+  { key: "nest-readme", titleZh: "magpie-nest · 插件说明", titleEn: "magpie-nest · Plugin README", file: "plugins/magpie-nest/README.md", tag: "PLUGIN" },
 ];
 
 const REPO = "https://github.com/hongmaple0820/magpie-plugin-pack/blob/main/";

@@ -2146,16 +2146,6 @@ html[lang='zh-CN'] .hero-title-2 {
   margin-top: 4px;
 }
 
-.doc-card-source {
-  color: var(--ink-3);
-  text-decoration: none;
-  font-size: 12px;
-}
-
-.doc-card-source:hover {
-  color: var(--accent);
-}
-
 .doc-reader {
   justify-content: center;
   align-items: center;

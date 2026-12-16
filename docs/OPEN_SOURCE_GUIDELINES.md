@@ -127,9 +127,9 @@
 静态官网是项目的门面，**能留在站内读完的，不要把人踢去 GitHub**；同时保持零后端、零第三方追踪脚本。
 
 - **站内 Markdown 在线预览（文档中心）**：
-  - 官网必须有 `#docs` 文档中心章节并进入导航与页脚编号，覆盖 `TUTORIAL.md`、`FAQ.md`、`README.md`、`README.en.md`、`ROADMAP.md`、`CHANGELOG.md`、`CONTRIBUTING*.md`、`docs/OPEN_SOURCE_GUIDELINES.md`、`LICENSE`。
+  - 官网必须有 `#docs` 文档中心章节并进入导航与页脚编号，覆盖 `TUTORIAL.md`、`FAQ.md`、`README.md`、`README.en.md`、`ROADMAP.md`、`CHANGELOG.md`、`CONTRIBUTING*.md`、`docs/OPEN_SOURCE_GUIDELINES.md`、`LICENSE` 以及各插件的 `README.md`（如 `plugins/<id>/README.md`）；插件卡片上的 README 入口必须打开站内阅读器，不得跳 GitHub。
   - 文档正文由零依赖脚本（如 `scripts/sync-docs.mjs`）从仓库根 Markdown 生成 `docs/docs-data.js`，**禁止在 `index.html` 手写文档正文**；阅读弹层用自研零依赖渲染器（如 `docs/markdown.js`）渲染，必须先转义原始 HTML 再排版，支持标题 / 段落 / 列表 / 引用 / 代码块 / 表格 / 链接 / 图片，并把相对 `.md` 链接映射到站内 `#docs?doc=<key>`、相对图片路径重写到 `docs/` 资源目录。
-  - 原来指向 `github.com/<owner>/<repo>/blob/main/...` 的文档主入口一律改为站内预览，GitHub 原文件仅作阅读器里的「源文件 ↗」次级链接；支持 `#docs?doc=<key>` 深链直达。
+  - 原来指向 `github.com/<owner>/<repo>/blob/main/...` 的文档主入口一律改为站内预览，GitHub 原文件仅作阅读器里的「源文件 ↗」次级链接；支持 `#docs?doc=<key>` 深链直达。文档卡片与按钮文案不得带 `↗` 等外链暗示，避免用户误以为必须跳 GitHub 才能阅读。
   - 教程步骤配图用仓库已有截图，`alt` 双语、点击放大，二维码 / 关键图不得使用 `loading="lazy"`。
 - **在线留言（零后端）**：
   - 留言板必须进入官网章节（如 `#feedback` 的 12.1）：读取带统一标签（如 `guestbook`）的 GitHub Issues 展示最新留言（作者、日期、标题、摘要），提交走预填标签的 GitHub Issue 新建链接；保留「查看全部」入口。

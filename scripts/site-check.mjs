@@ -265,7 +265,10 @@ check("docs/docs-data.js 与仓库 Markdown 逐字同步", () => {
   const docs = loadDocsData();
   assert(String(docs.version) === String(pkg.version), `docs-data 版本 ${docs.version} 与 package.json ${pkg.version} 不一致，请运行 npm run docs:sync`);
   const meta = Array.isArray(docs.meta) ? docs.meta : [];
-  assert(meta.length >= 8, `文档数量过少：${meta.length}`);
+  assert(meta.length >= 12, `文档数量过少：${meta.length}`);
+  for (const key of ["hud-readme", "nest-readme"]) {
+    assert(meta.some((item) => item.key === key), `文档中心缺少插件 README：${key}`);
+  }
   for (const item of meta) {
     assert(item.key && item.sourcePath, "文档元信息缺少 key / sourcePath");
     assert(typeof docs.files[item.key] === "string" && docs.files[item.key].length > 0, `docs-data 缺少 ${item.key} 正文`);
@@ -317,7 +320,13 @@ check("官网文档入口使用站内预览，不再直接跳 GitHub blob", () =
   }
   const blob = (html.match(/github\.com\/hongmaple0820\/magpie-plugin-pack\/blob\/main\//g) || []).length;
   assert(blob === 0, `index.html 仍有 ${blob} 处 GitHub blob 主链接未改为站内预览`);
-  return "6 个站内文档入口";
+  const siteJs = read("docs/site.js");
+  assert(!siteJs.includes("doc-card-source"), "文档卡片仍有 GitHub ↗ 次级链接，用户会误以为只能跳 GitHub 查看");
+  assert(!siteJs.includes("/blob/main/plugins/"), "插件 README 仍直接跳 GitHub blob，未走站内预览");
+  for (const key of ["hud-readme", "nest-readme"]) {
+    assert(siteJs.includes(`'${key}'`), `site.js 缺少 ${key} 的站内映射`);
+  }
+  return "6 个站内文档入口 + 插件 README 站内阅读";
 });
 
 check("site.css 包含文档中心与 Markdown 正文样式", () => {
