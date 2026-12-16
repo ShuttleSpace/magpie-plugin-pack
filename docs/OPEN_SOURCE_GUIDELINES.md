@@ -153,6 +153,8 @@
 ## 版本历史
 
 - **v2.5（2026-12-16）**：§12 新增「全站检索（纯前端）」：官网提供站内检索入口，覆盖渠道目录、FAQ、更新日志（含版本号）、路线图、教程与站内文档，结果标明类型与摘要并支持键盘操作，禁止引入第三方搜索服务或外域脚本。
+- **v2.5 增补（2026-12-16）**：§12 文档中心补充：各插件 `plugins/<id>/README.md` 纳入文档中心，插件卡片的 README 入口必须打开站内阅读器；文档卡片与按钮文案不得带 `↗` 等外链暗示，GitHub 原文件仅作阅读器内的「源文件 ↗」次级链接。
+- **v2.5 增补（2026-12-16）**：§12 网站统计补充：GitHub API 不可用时回退 `docs/stats-snapshot.js`（带快照日期，由 `npm run stats:sync` 更新），无快照可用时数字才显示 `—`；官网必须声明 `favicon.svg`，保证标签栏 / 地址栏可见站点 Logo。
 - **v2.4（2026-12-16）**：§12 新增「官网互动演示必须复用主项目实现」：`scripts/sync-receipt.mjs` 将 `plugins/magpie-hud/webapp/shared` 的 3D 热敏小票模块逐字同步到 `docs/receipt/`，官网 `#receipt` 章节直接以 ES module 挂载同一套 WebGL 小票，主项目模块变更自动触发 Pages 同步与部署。
 - **v2.3（2026-12-15）**：新增 §12「文档站体验：在线预览、在线留言、网站统计与随发版自动同步」，约定 `docs/docs-data.js` + `docs/markdown.js` 站内文档中心、基于 GitHub Issues 的零后端留言板、无追踪站点统计、`scripts/sync-releases.mjs` 与 Pages 部署前同步门禁。
 - **v2.2（2026-12-15）**：新增 §11「教程文档与常见问题（FAQ）」，要求仓库根双语 `TUTORIAL.md` / `FAQ.md`、官网 `#tutorial` / `#faq` 由 `docs/guides.js` 单一数据源驱动、README 与 CLI 入口同步，并纳入 `scripts/site-check.mjs` 门禁。
