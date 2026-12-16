@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Magpie Plugin Pack · 27 AI Channels &amp; Desktop HUD — Engineering Manual</title>
   <meta name="description" content="Two independent OpenCode v1 plugins: magpie-nest (27 web-session &amp; IDE AI channels with Tool Bridge and RiskGuard v2) and magpie-hud (native Desktop HUD, 105+ agents, 27 session scanners, 7 MCP tools). Artifacts free for any use; commercial use of the source code requires a paid license." />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="apple-touch-icon" href="./favicon.svg" />
   <link rel="stylesheet" href="./site.css" />
   <link rel="stylesheet" href="./receipt.css" />
 </head>
@@ -705,7 +707,10 @@
               <div class="stat-cell"><dt data-i18n="statRelease">Latest release</dt><dd id="statRelease" class="mono">—</dd></div>
               <div class="stat-cell"><dt data-i18n="statVisits">Your visits</dt><dd id="statVisits" class="mono">—</dd></div>
             </dl>
-            <p class="feedback-foot mono" id="statsUpdated" aria-live="polite"></p>
+            <p class="feedback-foot mono">
+              <span id="statsUpdated" aria-live="polite"></span>
+              <a href="https://github.com/hongmaple0820/magpie-plugin-pack" target="_blank" rel="noreferrer noopener">GitHub ↗</a>
+            </p>
           </article>
         </div>
       </div>
@@ -799,6 +804,7 @@
   <script src="./guides.js"></script>
   <script src="./docs-data.js"></script>
   <script src="./markdown.js"></script>
+  <script src="./stats-snapshot.js"></script>
   <script src="./site.js"></script>
   <script type="module" src="./receipt-demo.mjs"></script>
 </body>

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Magpie Plugin Pack">
+  <rect width="128" height="128" rx="10" fill="#1b1a15"/>
+  <path d="M68 76 C56 62 46 48 38 36 C33 29 30 24 26 19 C33 23 38 29 44 37 C52 49 60 60 72 70 Z" fill="#7ec8bd"/>
+  <ellipse cx="74" cy="66" rx="17" ry="14" fill="#f4f0e5"/>
+  <path d="M56 59 Q68 51 83 57 Q76 67 63 68 Q55 65 56 59 Z" fill="#1b1a15"/>
+  <circle cx="88" cy="50" r="12" fill="#1b1a15"/>
+  <circle cx="92" cy="48" r="2.2" fill="#d9a066"/>
+  <path d="M99 48 L110 51.5 L99 55 Z" fill="#d9a066"/>
+  <path d="M20 90 Q64 82 108 90 Q104 112 64 116 Q24 112 20 90 Z" fill="#9a4a12"/>
+</svg>

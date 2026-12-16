@@ -273,6 +273,7 @@
       statVisits: 'Your visits',
       statsUpdated: 'Updated',
       statsOffline: 'GitHub API unreachable — showing cached or placeholder values.',
+      statsSnapshot: 'GitHub API rate-limited — snapshot from {date}; open GitHub for live numbers.',
       statsVisitsUnit: 'time(s) on this device',
 
       roadmapTitle: 'Roadmap',
@@ -513,6 +514,7 @@
       statVisits: '你的访问',
       statsUpdated: '更新时间',
       statsOffline: 'GitHub API 暂不可达，显示缓存或占位值。',
+      statsSnapshot: 'GitHub API 限流中 · 显示 {date} 的统计快照，实时数据请打开 GitHub。',
       statsVisitsUnit: '次（本机）',
 
       roadmapTitle: '更新路线图',
@@ -1181,6 +1183,7 @@
 
   // 留言板与网站统计：静态站零后端，读取 GitHub 公开 API，结果本地缓存 10 分钟，失败时降级为静态入口。
   const API_REPO = 'https://api.github.com/repos/hongmaple0820/magpie-plugin-pack'
+  const STATS_SNAPSHOT = window.MAGPIE_STATS_SNAPSHOT || null
   const CACHE_TTL = 10 * 60 * 1000
   const feedbackState = { loaded: false, issues: null, error: false, repo: null, release: null }
 
@@ -1216,6 +1219,7 @@
   }
 
   function formatCount(value) {
+    if (value == null || value === '') return '—'
     const num = Number(value)
     if (!Number.isFinite(num)) return '—'
     return num >= 1000 ? `${(num / 1000).toFixed(1)}k` : String(num)
@@ -1260,10 +1264,13 @@
       const el = document.getElementById(id)
       if (el) el.textContent = text
     }
-    set('statStars', repo.stargazers_count != null ? formatCount(repo.stargazers_count) : '—')
-    set('statForks', repo.forks_count != null ? formatCount(repo.forks_count) : '—')
-    set('statWatchers', repo.subscribers_count != null ? formatCount(repo.subscribers_count) : '—')
-    set('statIssues', repo.open_issues_count != null ? formatCount(repo.open_issues_count) : '—')
+    // 实时 API 不可用时退回仓库内的统计快照，避免整块统计区只有「—」看起来像没做。
+    const stat = (live, fallback) => formatCount(live != null ? live : fallback)
+    const snap = STATS_SNAPSHOT
+    set('statStars', stat(repo.stargazers_count, snap && snap.stars))
+    set('statForks', stat(repo.forks_count, snap && snap.forks))
+    set('statWatchers', stat(repo.subscribers_count, snap && snap.watchers))
+    set('statIssues', stat(repo.open_issues_count, snap && snap.issues))
     set('statRelease', release.tag_name ? String(release.tag_name) : `v${VERSION}`)
     const visits = feedbackState.visits
     const visitsEl = document.getElementById('statVisits')
@@ -1271,9 +1278,13 @@
     const updatedEl = document.getElementById('statsUpdated')
     if (updatedEl) {
       const when = feedbackState.fetchedAt ? new Date(feedbackState.fetchedAt).toLocaleString() : ''
-      updatedEl.textContent = feedbackState.error
-        ? t.statsOffline
-        : `${t.statsUpdated}: ${when}`
+      if (!feedbackState.repo && STATS_SNAPSHOT && STATS_SNAPSHOT.updated) {
+        updatedEl.textContent = t.statsSnapshot.replace('{date}', STATS_SNAPSHOT.updated)
+      } else {
+        updatedEl.textContent = feedbackState.error
+          ? t.statsOffline
+          : `${t.statsUpdated}: ${when}`
+      }
     }
   }
 

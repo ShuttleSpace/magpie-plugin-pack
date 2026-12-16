@@ -2479,9 +2479,18 @@ html[lang='zh-CN'] .hero-title-2 {
 }
 
 .feedback-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
   margin: 12px 0 0;
   font-size: 10.5px;
   color: var(--ink-3);
+}
+
+.feedback-foot a {
+  color: var(--accent);
+  text-decoration: none;
 }
 
 /* ── 响应式 ───────────────────────────────────────────────────────────── */

@@ -136,7 +136,8 @@
   - 读取结果在 `localStorage` 缓存（约 10 分钟）并在离线 / 限流 / 未配置时**优雅降级**为提示文案 + GitHub 链接，不得让页面报错或空白。
 - **网站统计（无追踪）**：
   - 展示仓库公开数据（Stars / Forks / Watchers / Open issues / Latest release），来源仅限 GitHub 公开 REST API；访问次数只做**本机** `localStorage` 计数，**禁止**接入第三方统计 SDK、Cookie 追踪或外域 `<script>`。
-  - 网络不可用时数字显示 `—` 并保留静态入口，不能阻塞首屏。
+  - 网络不可用时回退到仓库内的统计快照（`docs/stats-snapshot.js`，带快照日期，由 `npm run stats:sync` 更新）并保留 GitHub 静态入口；无快照可用时数字才显示 `—`，不能阻塞首屏。
+  - 官网必须声明 `favicon.svg`（与站点品牌标识一致），保证浏览器标签栏 / 地址栏可见站点 Logo。
 - **随发版自动同步**：
   - `docs/releases.js` 的版本、更新日期与 `changelog` 由零依赖脚本（如 `scripts/sync-releases.mjs`）从 `package.json` + `CHANGELOG.md` 生成；支持 `--check` 只校验不写入。
   - GitHub Pages 工作流必须在部署前运行 `npm run docs:sync` 与 `npm run site:check`，并在 `paths` 中包含 `package.json`、`CHANGELOG.md`、`ROADMAP.md`、`README*.md`、`TUTORIAL.md`、`FAQ.md`、`LICENSE`、同步脚本与门禁脚本，确保只改版本号或更新日志也能触发部署。

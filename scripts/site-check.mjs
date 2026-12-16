@@ -424,16 +424,26 @@ check("官网包含 roadmap / changelog / tutorial / faq 章节并进入导航",
   return "4 个章节 · 8 个锚点";
 });
 
-check("index.html 先加载 releases.js / guides.js 再加载 site.js", () => {
+check("index.html 先加载 releases.js / guides.js / stats-snapshot.js 再加载 site.js", () => {
   const html = read("docs/index.html");
   const rel = html.indexOf("releases.js");
   const guide = html.indexOf("guides.js");
+  const snap = html.indexOf("stats-snapshot.js");
   const site = html.indexOf("site.js");
   assert(rel !== -1, "index.html 未加载 releases.js");
   assert(guide !== -1, "index.html 未加载 guides.js");
+  assert(snap !== -1, "index.html 未加载 stats-snapshot.js（统计离线快照）");
   assert(site !== -1, "index.html 未加载 site.js");
-  assert(rel < guide && guide < site, "加载顺序必须是 releases.js → guides.js → site.js");
-  return "releases.js → guides.js → site.js";
+  assert(rel < guide && guide < snap && snap < site, "加载顺序必须是 releases.js → guides.js → stats-snapshot.js → site.js");
+  return "releases.js → guides.js → stats-snapshot.js → site.js";
+});
+
+check("官网提供站点图标（favicon），浏览器标签栏可见", () => {
+  const html = read("docs/index.html");
+  assert(/<link[^>]+rel="icon"[^>]+href="\.\/favicon\.svg"/.test(html), "index.html 未声明 favicon.svg");
+  const icon = read("docs/favicon.svg");
+  assert(/^<svg[\s\S]+<\/svg>$/.test(icon.trim()) && icon.includes("viewBox=\"0 0 128 128\""), "favicon.svg 不是有效的 SVG 图标");
+  return "favicon.svg · SVG 128×128";
 });
 
 check("site.css 包含路线图、更新日志、教程与 FAQ 样式", () => {
@@ -465,6 +475,11 @@ check("官网包含 #feedback 留言板与站点统计并进入导航", () => {
   assert(site.includes("labels=guestbook"), "site.js 未以 guestbook 标签读取 / 提交留言");
   assert(site.includes("magpie.pack.site.cache.guestbook"), "site.js 缺少留言本地缓存（离线降级）");
   assert(site.includes("magpie.pack.site.visits"), "site.js 缺少本地访问计数");
+  assert(site.includes("STATS_SNAPSHOT") && site.includes("{date}"), "site.js 缺少 GitHub API 限流时的统计快照降级");
+  const snapshot = read("docs/stats-snapshot.js");
+  for (const key of ["stars", "forks", "watchers", "issues", "updated"]) {
+    assert(snapshot.includes(`"${key}"`), `stats-snapshot.js 缺少 ${key}`);
+  }
   // 零后端 / 无第三方追踪：只允许 GitHub 公开 API，不引入统计 SDK 或外域脚本
   const externalScripts = (html.match(/<script[^>]+src="(https?:)?\/\//g) || []).length;
   assert(externalScripts === 0, `index.html 引入了 ${externalScripts} 个外域脚本（应为零依赖、无第三方追踪）`);
