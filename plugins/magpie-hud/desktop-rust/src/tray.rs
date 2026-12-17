@@ -20,6 +20,8 @@ pub struct Tray {
     pub doctor: MenuId,
     /// 点击穿透开关：HUD 挡住屏幕时让鼠标穿过去；再点一次恢复（只能从托盘点回来）
     pub through: MenuId,
+    /// 桌宠鼠标穿透硬锁：开启后无视前端租约请求（Alt+Shift 仍可临时逃生）
+    pub pet_through_lock: MenuId,
     pub quit: MenuId,
 }
 
@@ -71,10 +73,11 @@ pub fn build() -> Option<Tray> {
     let toggle = MenuItem::new("显示 / 隐藏 HUD", true, None);
     let toggle_pet = MenuItem::new("显示 / 隐藏 桌宠小鹊", true, None);
     let sleep_pet = MenuItem::new("桌宠小鹊 打盹 / 唤醒", true, None);
-    let switch_mode = MenuItem::new("切换形态（药丸 / 刘海 / 星环）", true, None);
+    let switch_mode = MenuItem::new("切换形态（常规屏 / 刘海屏）", true, None);
     let panel = MenuItem::new("打开完整指挥台", true, None);
     let doctor = MenuItem::new("系统体检与一键自愈", true, None);
     let through = MenuItem::new("点击穿透（开 / 关）", true, None);
+    let pet_through_lock = MenuItem::new("桌宠穿透锁（开 / 关）", true, None);
     let quit = MenuItem::new("退出", true, None);
     menu.append(&toggle).ok()?;
     menu.append(&toggle_pet).ok()?;
@@ -83,6 +86,7 @@ pub fn build() -> Option<Tray> {
     menu.append(&panel).ok()?;
     menu.append(&doctor).ok()?;
     menu.append(&through).ok()?;
+    menu.append(&pet_through_lock).ok()?;
     menu.append(&quit).ok()?;
     let icon = TrayIconBuilder::new()
         .with_menu(Box::new(menu))
@@ -99,6 +103,7 @@ pub fn build() -> Option<Tray> {
         panel: panel.id().clone(),
         doctor: doctor.id().clone(),
         through: through.id().clone(),
+        pet_through_lock: pet_through_lock.id().clone(),
         quit: quit.id().clone(),
     })
 }

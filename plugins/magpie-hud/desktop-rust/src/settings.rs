@@ -35,8 +35,14 @@ pub struct Settings {
     pub pet_sleep: bool,
     pub pet_free_flight: bool,
     pub pet_click_through: bool,
+    pub pet_voice_mode: String,
     pub pet_x: i32,
     pub pet_y: i32,
+    /// 全局系统快捷键配置（v8 Phase 2）
+    pub hotkeys_enabled: bool,
+    pub hotkey_voice: String,
+    pub hotkey_toggle_hud: String,
+    pub hotkey_summon_pet: String,
 }
 
 impl Default for Settings {
@@ -51,7 +57,7 @@ impl Default for Settings {
             always_on_top: true,
             edge_snap: true,
             edge_snap_threshold: 28,
-            edge_auto_orient: true,
+            edge_auto_orient: false,
             snap_left: true,
             snap_right: true,
             snap_top: true,
@@ -65,8 +71,13 @@ impl Default for Settings {
             pet_sleep: false,
             pet_free_flight: true,
             pet_click_through: false,
+            pet_voice_mode: "ptt".into(),
             pet_x: -1,
             pet_y: -1,
+            hotkeys_enabled: true,
+            hotkey_voice: "RightAlt".into(),
+            hotkey_toggle_hud: "Alt+Space".into(),
+            hotkey_summon_pet: "Alt+Shift+P".into(),
         }
     }
 }
@@ -76,7 +87,7 @@ pub fn parse_settings(body: &str) -> Option<Settings> {
     let mut s = Settings::default();
     s.enabled = v.get("enabled").and_then(|x| x.as_bool()).unwrap_or(true);
     if let Some(m) = v.get("hudMode").and_then(|x| x.as_str()) {
-        s.hud_mode = m.to_string();
+        s.hud_mode = normalize_mode(m).to_string();
     }
     if let Some(p) = v.get("position").and_then(|x| x.as_str()) {
         s.position = p.to_string();
@@ -91,7 +102,7 @@ pub fn parse_settings(body: &str) -> Option<Settings> {
     if let Some(th) = v.get("edgeSnapThreshold").and_then(|x| x.as_i64()) {
         s.edge_snap_threshold = (th as i32).clamp(8, 96);
     }
-    s.edge_auto_orient = v.get("edgeAutoOrient").and_then(|x| x.as_bool()).unwrap_or(true);
+    s.edge_auto_orient = v.get("edgeAutoOrient").and_then(|x| x.as_bool()).unwrap_or(false);
     if let Some(edges) = v.get("edgeSnapEdges").and_then(|x| x.as_object()) {
         s.snap_left = edges.get("left").and_then(|x| x.as_bool()).unwrap_or(true);
         s.snap_right = edges.get("right").and_then(|x| x.as_bool()).unwrap_or(true);
@@ -122,11 +133,28 @@ pub fn parse_settings(body: &str) -> Option<Settings> {
         s.pet_sleep = pet.get("sleep").and_then(|x| x.as_bool()).unwrap_or(false);
         s.pet_free_flight = pet.get("freeFlight").and_then(|x| x.as_bool()).unwrap_or(true);
         s.pet_click_through = pet.get("clickThrough").and_then(|x| x.as_bool()).unwrap_or(false);
+        if let Some(vm) = pet.get("voiceMode").and_then(|x| x.as_str()) {
+            if matches!(vm, "off" | "ptt" | "continuous" | "hybrid") {
+                s.pet_voice_mode = vm.to_string();
+            }
+        }
         if let Some(px) = pet.get("x").and_then(|x| x.as_i64()) {
             s.pet_x = px as i32;
         }
         if let Some(py) = pet.get("y").and_then(|x| x.as_i64()) {
             s.pet_y = py as i32;
+        }
+    }
+    if let Some(hk) = v.get("hotkeys").and_then(|x| x.as_object()) {
+        s.hotkeys_enabled = hk.get("enabled").and_then(|x| x.as_bool()).unwrap_or(true);
+        if let Some(vk) = hk.get("voice").and_then(|x| x.as_str()) {
+            s.hotkey_voice = vk.trim().to_string();
+        }
+        if let Some(tk) = hk.get("toggleHud").and_then(|x| x.as_str()) {
+            s.hotkey_toggle_hud = tk.trim().to_string();
+        }
+        if let Some(sk) = hk.get("summonPet").and_then(|x| x.as_str()) {
+            s.hotkey_summon_pet = sk.trim().to_string();
         }
     }
     Some(s)
@@ -158,14 +186,22 @@ pub fn fetch(port: u16) -> Settings {
     try_fetch(port).unwrap_or_default()
 }
 
-/// 切换形态（药丸 / 刘海 / 圆形星环）写回设置
-pub fn save_mode(port: u16, mode: &str) -> bool {
-    let body = if mode == "notch" {
-        serde_json::json!({ "hudMode": "notch", "notch": true, "position": "top-center" }).to_string()
-    } else if mode == "bar" {
-        serde_json::json!({ "hudMode": "bar", "notch": false }).to_string()
+/// v8 严格双形态归一：仅保留常规屏 ("bar") 与刘海屏 ("notch")，旧配置 "orb"/"dock"/"standard" 自动回落常规屏。
+pub fn normalize_mode(raw: &str) -> &'static str {
+    if raw == "notch" {
+        "notch"
     } else {
-        serde_json::json!({ "hudMode": mode }).to_string()
+        "bar"
+    }
+}
+
+/// 切换双形态（常规屏 / 刘海屏）写回设置
+pub fn save_mode(port: u16, mode: &str) -> bool {
+    let norm = normalize_mode(mode);
+    let body = if norm == "notch" {
+        serde_json::json!({ "hudMode": "notch", "notch": true, "position": "top-center" }).to_string()
+    } else {
+        serde_json::json!({ "hudMode": "bar", "notch": false }).to_string()
     };
     crate::http::post(port, "/api/settings", &body)
 }
@@ -194,16 +230,8 @@ pub fn save_pet_sleep(port: u16, sleep: bool) -> bool {
 
 impl Settings {
     pub fn effective_mode(&self) -> &str {
-        if self.hud_mode == "notch" || (self.notch && self.hud_mode == "bar") {
+        if self.hud_mode == "notch" || self.notch {
             "notch"
-        } else if self.hud_mode == "orb" {
-            "orb"
-        } else if self.hud_mode == "dock"
-            || (self.auto_shape
-                && self.edge_auto_orient
-                && (self.position == "left" || self.position == "right"))
-        {
-            "dock"
         } else {
             "bar"
         }
@@ -214,31 +242,20 @@ impl Settings {
             return self.size_f();
         }
         match self.effective_mode() {
-            "dock" => (84.0, 320.0),
-            "orb" => (212.0, 212.0),
-            "notch" => (580.0, 56.0),
-            _ => (440.0, 56.0),
+            "notch" => (540.0, 50.0),
+            _ => (380.0, 52.0),
         }
     }
 
     pub fn size(&self) -> (u32, u32) {
-        if self.hud_mode == "orb" {
-            return (200, 200);
-        }
-        if self.hud_mode == "dock" {
-            return (84, 320);
-        }
         if self.hud_mode == "notch" || self.notch {
-            return (620, 140);
+            return (560, 140);
         }
         if !self.auto_shape && self.width > 0 && self.height > 0 {
             return (self.width as u32, self.height as u32);
         }
         if self.position.starts_with("top") || self.position.starts_with("bottom") {
             return (560, 160);
-        }
-        if self.position == "left" || self.position == "right" {
-            return (84, 320);
         }
         (self.width.max(200) as u32, self.height.max(80) as u32)
     }
@@ -321,24 +338,15 @@ pub const MARGIN: f64 = 8.0;
 pub fn clamp_size_for_work(work: Rect, w: f64, h: f64, mode: &str) -> (f64, f64) {
     let max_work_w = (work.w - 2.0 * MARGIN).max(64.0);
     let max_work_h = (work.h - 2.0 * MARGIN).max(40.0);
-    let (cap_w, cap_h) = match mode {
-        "bar" => (
-            (work.w * 0.50).clamp(340.0, 640.0),
-            (work.h * 0.72).clamp(240.0, 600.0),
-        ),
+    let (cap_w, cap_h) = match normalize_mode(mode) {
         "notch" => (
             (work.w * 0.56).clamp(440.0, 700.0),
             (work.h * 0.72).clamp(240.0, 600.0),
         ),
-        "dock" => (
-            (work.w * 0.36).clamp(64.0, 420.0),
-            (work.h * 0.68).clamp(220.0, 560.0),
+        _ => (
+            (work.w * 0.50).clamp(320.0, 640.0),
+            (work.h * 0.72).clamp(240.0, 600.0),
         ),
-        "orb" => (
-            (work.w * 0.40).clamp(116.0, 440.0),
-            (work.h * 0.72).clamp(116.0, 620.0),
-        ),
-        _ => (max_work_w.min(680.0), max_work_h.min(620.0)),
     };
     (
         w.clamp(64.0, cap_w.min(max_work_w)),
@@ -366,10 +374,11 @@ enum SnapEdge {
     Bottom,
 }
 
-/// 拖动松手后计算四边磁吸与横竖形态自适应：
-///   - 靠近或超出左/右边缘 → 贴边吸附，若启用 `edge_auto_orient` 则自动转为竖条 `dock`；
-///   - 靠近或超出上/下边缘 → 贴边吸附，保持/恢复横向 `bar`（若原是刘海且贴顶则保留 `notch`）；
-///   - 拖离左右边回到中间区域 → `custom` 并由竖条恢复为横向 `bar`。
+/// 拖动松手后计算四边磁吸（v8 严格双形态收敛：始终保持常规屏 bar 或刘海屏 notch，绝不强转竖条 dock）：
+///   - 靠近上边缘 → 贴顶吸附（若原为刘海则保留 notch 居中贴物理顶，否则按横向位置吸 top-left/center/right）；
+///   - 靠近下边缘 → 贴底吸附为 bottom-left/center/right（常规屏 bar）；
+///   - 靠近左/右边缘 → 贴左/贴右对齐但保持横向胶囊尺寸（bar）；
+///   - 停在中间区域 → custom（常规屏 bar）。
 pub fn snap_after_drag(
     mon: Rect,
     work: Rect,
@@ -387,24 +396,18 @@ pub fn snap_after_drag(
 
     let mut chosen: Option<(SnapEdge, f64)> = None;
     if cfg.edge_snap {
-        if cfg.snap_left && dist_left <= 4.0 && (!cfg.snap_right || dist_left <= dist_right) {
-            chosen = Some((SnapEdge::Left, dist_left));
-        } else if cfg.snap_right && dist_right <= 4.0 {
-            chosen = Some((SnapEdge::Right, dist_right));
-        } else {
-            let candidates = [
-                (cfg.snap_left, SnapEdge::Left, dist_left),
-                (cfg.snap_right, SnapEdge::Right, dist_right),
-                (cfg.snap_top, SnapEdge::Top, dist_top),
-                (cfg.snap_bottom, SnapEdge::Bottom, dist_bottom),
-            ];
-            for (enabled, edge, dist) in candidates {
-                if !enabled || dist > thresh {
-                    continue;
-                }
-                if chosen.map(|(_, best)| dist < best).unwrap_or(true) {
-                    chosen = Some((edge, dist));
-                }
+        let candidates = [
+            (cfg.snap_top, SnapEdge::Top, dist_top),
+            (cfg.snap_bottom, SnapEdge::Bottom, dist_bottom),
+            (cfg.snap_left, SnapEdge::Left, dist_left),
+            (cfg.snap_right, SnapEdge::Right, dist_right),
+        ];
+        for (enabled, edge, dist) in candidates {
+            if !enabled || dist > thresh {
+                continue;
+            }
+            if chosen.map(|(_, best)| dist < best).unwrap_or(true) {
+                chosen = Some((edge, dist));
             }
         }
     }
@@ -412,37 +415,28 @@ pub fn snap_after_drag(
     let cx = placed_x + w / 2.0;
     let cy = placed_y + h / 2.0;
     let rel_x = ((cx - work.x) / work.w.max(1.0)).clamp(0.0, 1.0);
-    let auto_orient = cfg.edge_auto_orient && cfg.hud_mode != "orb";
 
     let (position, hud_mode, notch, raw_w, raw_h, raw_x, raw_y, snapped) = match chosen {
         Some((SnapEdge::Left, _)) => {
-            let next_mode = if auto_orient { "dock".to_string() } else { cfg.hud_mode.clone() };
-            let (tw, th) = if next_mode == "dock" { (84.0, 320.0) } else { (w, h) };
-            let ny = cy - th / 2.0;
-            ("left".to_string(), next_mode, false, tw, th, work.x + MARGIN, ny, true)
+            let ny = cy - h / 2.0;
+            ("left".to_string(), "bar".to_string(), false, w, h, work.x + MARGIN, ny, true)
         }
         Some((SnapEdge::Right, _)) => {
-            let next_mode = if auto_orient { "dock".to_string() } else { cfg.hud_mode.clone() };
-            let (tw, th) = if next_mode == "dock" { (84.0, 320.0) } else { (w, h) };
-            let ny = cy - th / 2.0;
+            let ny = cy - h / 2.0;
             (
                 "right".to_string(),
-                next_mode,
+                "bar".to_string(),
                 false,
-                tw,
-                th,
-                work.right() - tw - MARGIN,
+                w,
+                h,
+                work.right() - w - MARGIN,
                 ny,
                 true,
             )
         }
         Some((SnapEdge::Top, _)) => {
             let keep_notch = cfg.hud_mode == "notch" || cfg.notch;
-            let next_mode = if auto_orient && cfg.hud_mode == "dock" {
-                "bar".to_string()
-            } else {
-                cfg.hud_mode.clone()
-            };
+            let next_mode = if keep_notch { "notch" } else { "bar" }.to_string();
             let pos = if keep_notch {
                 "top-center"
             } else if rel_x < 0.28 {
@@ -452,25 +446,15 @@ pub fn snap_after_drag(
             } else {
                 "top-center"
             };
-            let (tw, th) = if cfg.hud_mode == "dock" && next_mode == "bar" {
-                (440.0, 56.0)
-            } else {
-                (w, h)
-            };
             let nx = match pos {
                 "top-left" => work.x + MARGIN,
-                "top-right" => work.right() - tw - MARGIN,
-                _ => work.x + (work.w - tw) / 2.0,
+                "top-right" => work.right() - w - MARGIN,
+                _ => work.x + (work.w - w) / 2.0,
             };
             let ny = if keep_notch { mon.y } else { work.y + MARGIN };
-            (pos.to_string(), next_mode, keep_notch, tw, th, nx, ny, true)
+            (pos.to_string(), next_mode, keep_notch, w, h, nx, ny, true)
         }
         Some((SnapEdge::Bottom, _)) => {
-            let next_mode = if auto_orient && cfg.hud_mode == "dock" {
-                "bar".to_string()
-            } else {
-                cfg.hud_mode.clone()
-            };
             let pos = if rel_x < 0.28 {
                 "bottom-left"
             } else if rel_x > 0.72 {
@@ -478,31 +462,16 @@ pub fn snap_after_drag(
             } else {
                 "bottom-center"
             };
-            let (tw, th) = if cfg.hud_mode == "dock" && next_mode == "bar" {
-                (440.0, 56.0)
-            } else {
-                (w, h)
-            };
             let nx = match pos {
                 "bottom-left" => work.x + MARGIN,
-                "bottom-right" => work.right() - tw - MARGIN,
-                _ => work.x + (work.w - tw) / 2.0,
+                "bottom-right" => work.right() - w - MARGIN,
+                _ => work.x + (work.w - w) / 2.0,
             };
-            let ny = work.bottom() - th - MARGIN;
-            (pos.to_string(), next_mode, false, tw, th, nx, ny, true)
+            let ny = work.bottom() - h - MARGIN;
+            (pos.to_string(), "bar".to_string(), false, w, h, nx, ny, true)
         }
         None => {
-            let next_mode = if auto_orient && cfg.hud_mode == "dock" {
-                "bar".to_string()
-            } else {
-                cfg.hud_mode.clone()
-            };
-            let (tw, th, nx, ny) = if cfg.hud_mode == "dock" && next_mode == "bar" {
-                (440.0, 56.0, cx - 220.0, cy - 28.0)
-            } else {
-                (w, h, placed_x, placed_y)
-            };
-            ("custom".to_string(), next_mode, false, tw, th, nx, ny, false)
+            ("custom".to_string(), "bar".to_string(), false, w, h, placed_x, placed_y, false)
         }
     };
 
@@ -650,8 +619,9 @@ mod placement_tests {
         let fhd = Rect { x: 0.0, y: 0.0, w: 1920.0, h: 1040.0 };
         let (fw, _) = clamp_size_for_work(fhd, 900.0, 80.0, "bar");
         assert_eq!(fw, 640.0, "1080p bar max capped at 640");
-        let (_, dh) = clamp_size_for_work(fhd, 72.0, 800.0, "dock");
-        assert!(dh <= 560.0, "dock height capped cleanly: {dh}");
+        let (nw, nh) = clamp_size_for_work(fhd, 900.0, 800.0, "notch");
+        assert_eq!(nw, 700.0, "1080p notch width capped cleanly: {nw}");
+        assert!(nh <= 600.0, "notch height capped cleanly: {nh}");
 
         let vertical = Rect { x: 0.0, y: 0.0, w: 1080.0, h: 1880.0 };
         let (vw, _) = clamp_size_for_work(vertical, 800.0, 80.0, "bar");
@@ -672,90 +642,95 @@ mod placement_tests {
         assert_eq!(by, 1040.0 - 160.0 - 8.0);
 
         let cfg = Settings::default();
-        // 拖出左边界 → 自动吸附左侧 + 切换竖条 dock
-        let s_left = snap_after_drag(mon, work, -35.0, 320.0, 420.0, 56.0, &cfg);
+        // 拖出左边界 → 自动吸附左侧并始终保持常规屏横向 bar（不再强转竖条 dock）
+        let s_left = snap_after_drag(mon, work, -35.0, 320.0, 380.0, 52.0, &cfg);
         assert!(s_left.snapped);
         assert_eq!(s_left.position, "left");
-        assert_eq!(s_left.hud_mode, "dock");
+        assert_eq!(s_left.hud_mode, "bar");
         assert_eq!(s_left.x, 8.0);
-        assert!(s_left.w < 100.0);
+        assert_eq!(s_left.w, 380.0);
 
-        // 拖出右边界 → 自动吸附右侧 + 切换竖条 dock
-        let s_right = snap_after_drag(mon, work, 1540.0, 300.0, 420.0, 56.0, &cfg);
+        // 拖出右边界 → 自动吸附右侧并保持常规屏 bar
+        let s_right = snap_after_drag(mon, work, 1580.0, 300.0, 380.0, 52.0, &cfg);
         assert!(s_right.snapped);
         assert_eq!(s_right.position, "right");
-        assert_eq!(s_right.hud_mode, "dock");
+        assert_eq!(s_right.hud_mode, "bar");
         assert_eq!(s_right.x, 1920.0 - s_right.w - 8.0);
 
-        // 拖到底部边界 → 自动吸附 bottom-* + 横条 bar
-        let mut dock_cfg = Settings { hud_mode: "dock".into(), position: "left".into(), ..Settings::default() };
-        let s_bot = snap_after_drag(mon, work, 880.0, 820.0, 70.0, 260.0, &dock_cfg);
+        // 拖到底部边界 → 自动吸附 bottom-center + 常规屏 bar
+        let s_bot = snap_after_drag(mon, work, 770.0, 976.0, 380.0, 52.0, &cfg);
         assert!(s_bot.snapped);
         assert_eq!(s_bot.position, "bottom-center");
         assert_eq!(s_bot.hud_mode, "bar");
         assert_eq!(s_bot.y, 1040.0 - s_bot.h - 8.0);
 
-        // 竖条拖回屏幕中央 → custom + 恢复横条 bar
-        let s_mid = snap_after_drag(mon, work, 760.0, 360.0, 70.0, 260.0, &dock_cfg);
+        // 刘海模式拖到顶部中央 → 保留 notch 并紧贴物理顶
+        let notch_cfg = Settings { hud_mode: "notch".into(), notch: true, ..Settings::default() };
+        let s_notch_top = snap_after_drag(mon, work, 690.0, 6.0, 540.0, 50.0, &notch_cfg);
+        assert!(s_notch_top.snapped);
+        assert_eq!(s_notch_top.position, "top-center");
+        assert_eq!(s_notch_top.hud_mode, "notch");
+        assert!(s_notch_top.notch);
+        assert_eq!(s_notch_top.y, 0.0);
+
+        // 拖回屏幕中央 → custom + 常规屏 bar
+        let s_mid = snap_after_drag(mon, work, 760.0, 360.0, 380.0, 52.0, &notch_cfg);
         assert!(!s_mid.snapped);
         assert_eq!(s_mid.position, "custom");
         assert_eq!(s_mid.hud_mode, "bar");
+        assert!(!s_mid.notch);
 
         // 禁用左边缘吸附时不再吸左
-        dock_cfg.snap_left = false;
-        dock_cfg.hud_mode = "bar".into();
-        let s_no_left = snap_after_drag(mon, work, -20.0, 400.0, 420.0, 56.0, &dock_cfg);
+        let mut no_left_cfg = Settings { snap_left: false, ..Settings::default() };
+        no_left_cfg.hud_mode = "bar".into();
+        let s_no_left = snap_after_drag(mon, work, -20.0, 400.0, 380.0, 52.0, &no_left_cfg);
         assert_eq!(s_no_left.position, "custom");
         assert_eq!(s_no_left.hud_mode, "bar");
 
         // 总开关关闭时完全不吸附
-        let mut off_cfg = Settings { edge_snap: false, ..Settings::default() };
-        off_cfg.edge_auto_orient = true;
-        let s_off = snap_after_drag(mon, work, 1600.0, 300.0, 420.0, 56.0, &off_cfg);
+        let off_cfg = Settings { edge_snap: false, ..Settings::default() };
+        let s_off = snap_after_drag(mon, work, 1600.0, 300.0, 380.0, 52.0, &off_cfg);
         assert!(!s_off.snapped);
         assert_eq!(s_off.position, "custom");
         assert_eq!(s_off.hud_mode, "bar");
     }
 
     #[test]
-    fn effective_mode_place_with_size_and_corner_left_right_priority() {
+    fn effective_mode_strictly_converges_to_bar_and_notch() {
         let (mon, work) = screen();
-        let left_auto = Settings { position: "left".into(), hud_mode: "bar".into(), ..Settings::default() };
-        assert_eq!(left_auto.effective_mode(), "dock");
-        assert_eq!(left_auto.initial_size_f(), (84.0, 320.0));
+        // 即使停靠左右，v8 双形态也保持 bar，绝不变成 dock
+        let left_bar = Settings { position: "left".into(), hud_mode: "bar".into(), ..Settings::default() };
+        assert_eq!(left_bar.effective_mode(), "bar");
+        assert_eq!(left_bar.initial_size_f(), (380.0, 52.0));
 
-        let (px, py) = left_auto.place_with_size(mon, work, 84.0, 320.0);
+        let (px, py) = left_bar.place_with_size(mon, work, 380.0, 52.0);
         assert_eq!(px, 8.0);
-        assert_eq!(py, (1040.0 - 320.0) / 2.0);
+        assert_eq!(py, (1040.0 - 52.0) / 2.0);
 
-        let right_auto = Settings { position: "right".into(), hud_mode: "bar".into(), ..Settings::default() };
-        let (rx, _) = right_auto.place_with_size(mon, work, 84.0, 320.0);
-        assert_eq!(rx, 1920.0 - 84.0 - 8.0);
+        let right_bar = Settings { position: "right".into(), hud_mode: "bar".into(), ..Settings::default() };
+        let (rx, _) = right_bar.place_with_size(mon, work, 380.0, 52.0);
+        assert_eq!(rx, 1920.0 - 380.0 - 8.0);
 
-        // 从顶部横向直接拖贴左上角/右上角时，左右贴边优先转为竖条 dock
-        let cfg = Settings::default();
-        let top_left_flush = snap_after_drag(mon, work, 2.0, 8.0, 440.0, 56.0, &cfg);
-        assert!(top_left_flush.snapped);
-        assert_eq!(top_left_flush.position, "left");
-        assert_eq!(top_left_flush.hud_mode, "dock");
-        assert!(top_left_flush.w <= 88.0);
-        assert!(top_left_flush.h >= 220.0);
-
-        let top_right_flush = snap_after_drag(mon, work, 1920.0 - 440.0 - 2.0, 8.0, 440.0, 56.0, &cfg);
-        assert!(top_right_flush.snapped);
-        assert_eq!(top_right_flush.position, "right");
-        assert_eq!(top_right_flush.hud_mode, "dock");
-        assert!(top_right_flush.w <= 88.0);
-        assert!(top_right_flush.h >= 220.0);
+        let notch = Settings { hud_mode: "notch".into(), notch: true, ..Settings::default() };
+        assert_eq!(notch.effective_mode(), "notch");
+        assert_eq!(notch.initial_size_f(), (540.0, 50.0));
     }
 
     #[test]
     fn parse_settings_and_try_fetch_handle_failures_cleanly() {
         assert!(parse_settings("{not valid json").is_none(), "非法 JSON 应返回 None");
-        let ok = parse_settings(r#"{"enabled":false,"hudMode":"dock","position":"left"}"#).expect("合法 JSON 应返回 Some");
-        assert!(!ok.enabled);
-        assert_eq!(ok.hud_mode, "dock");
-        assert_eq!(ok.position, "left");
+        // 旧版 dock / orb 自动平滑迁移为 bar
+        let legacy = parse_settings(r#"{"enabled":false,"hudMode":"dock","position":"left"}"#).expect("合法 JSON 应返回 Some");
+        assert!(!legacy.enabled);
+        assert_eq!(legacy.hud_mode, "bar");
+        assert_eq!(legacy.position, "left");
+
+        let notch = parse_settings(r#"{"hudMode":"notch","notch":true,"pet":{"voiceMode":"off"},"hotkeys":{"enabled":true,"voice":"LeftAlt*2","toggleHud":"Alt+Space","summonPet":"F9"}}"#).expect("合法 notch JSON");
+        assert_eq!(notch.hud_mode, "notch");
+        assert_eq!(notch.effective_mode(), "notch");
+        assert_eq!(notch.pet_voice_mode, "off");
+        assert_eq!(notch.hotkey_voice, "LeftAlt*2");
+        assert_eq!(notch.hotkey_summon_pet, "F9");
 
         let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind ephemeral port");
         let dead_port = listener.local_addr().expect("local_addr").port();
