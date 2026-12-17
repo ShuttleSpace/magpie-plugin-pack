@@ -1,5 +1,30 @@
 # 变更记录 · 鹊楼 (magpie-hud)
 
+## 0.4.0 — 2026-12-17
+
+围绕 HUD v8（双形态六维交互、双引擎流式语音、桌宠物理与便签）与 v9（设置草案隔离、高危审批护栏、Rust 原生壳模块化、本地 BM25 分层记忆与预算治理、安全皮肤包、Ed25519 原子更新、13 维体检自愈）完成五阶段全量升级。
+
+### HUD 双形态与设置草案预览（v8 Phase 1 + v9 Phase 1）
+- **常规悬浮条 & 刘海屏双形态收敛**：统一 `bar` / `notch` 双形态（自动迁移旧 `dock` / `orb` 配置），清理死样式，补齐六维交互矩阵（`webapp/hud/interaction.mjs`）、微环遥测胶囊（`webapp/hud/telemetry.mjs`）与 `HoverMachine` 4 态状态机。
+- **10 个 MCP 工具与草案预览隔离**：`package.json` 与 `lib/tools.mjs` 对齐 10 个 MCP 工具；`update_hud_settings` 与 `/api/settings/draft` 支持 TTL 草案预览隔离与误读诊断，HUD 顶栏内联呈现接受/放弃横幅。
+
+### 高危命令审批护栏（v9 Phase 2）
+- **零依赖混淆还原与风险定级（`lib/safety/`）**：支持 POSIX / Windows Shell 混淆还原，拦截 32 类高危绕过攻击载荷，14 类常规开发命令 0 误报。
+- **审批链硬防线**：`lib/channel.mjs`、`lib/pet-chat.mjs` 与 `webapp/shared/components.mjs` 对 `critical` 风险强制禁用「总是允许」与小鹊盲批，要求二次确认。
+
+### 流式语音、桌宠物理、本地 BM25 记忆与安全皮肤包（v8 Phase 2–3 + v9 Phase 4–5）
+- **双引擎流式语音与双门限 VAD（`lib/voice/`、`webapp/pet/voice.mjs`、`mic-worklet.js`）**：支持 Windows SAPI 离线流式转写 + OpenAI 兼容 API 自动回退、双门限静音切分与 `voiceMode=off` 零占用硬开关。
+- **桌宠物理、8 态导演与 Markdown 便签（`webapp/pet/physics.mjs`、`lib/notes.mjs`）**：落地弹簧抛掷与 HUD 檐口落脚物理、8 态工具级导演、TTS 同步自适应气泡、滚轮缩放、本地安全 Markdown 便签与番茄钟专注模式。
+- **本地中英 BM25 分层记忆与预算治理（`lib/memory/bm25.mjs`、`lib/budget-governor.mjs`）**：千篇中英混合便签召回 P95 < 10ms，小鹊每轮附带可解释记忆回执；内置 3 桶滑动窗口预算治理器（`/api/budget`）与按 Agent 三档通知静默（`notifications.byAgent`）。
+- **声明式安全皮肤包与三段式睡觉（`lib/pet-packs.mjs`、`/api/pet/packs`、`webapp/pet/skins.mjs`）**：前后端双层白名单 100% 拦截 12 类 SVG XSS 载荷；落地 600ms / 4.2s / 450ms 三段式睡觉接力与 `prefers-reduced-motion` / `?anim=0` 静态门禁。
+
+### Rust 原生壳模块化、Ed25519 验签与 13 维自愈（v9 Phase 3 & 5）
+- **Rust 原生壳拆分（`desktop-rust/src/`）**：`main.rs` 精简至 <= 550 行，拆出 `hotkey.rs` / `hud_window.rs` / `pet_window.rs` / `ipc.rs` / `mouse_lease.rs` / `watchdog.rs`，落地全局 `Esc×2` 急停、有限 `MouseLease` 与休眠恢复看门狗。
+- **Ed25519 原子更新与 13 维自愈（`lib/updater-verify.mjs`、`lib/lifecycle.mjs`）**：纯内置 `node:crypto` 实现多公钥轮换验签与 `.mh-new` 原子事务回滚；Doctor 体检扩充至 13 维（新增 `notes-integrity`、`pet-chat-integrity`、`voice-readiness`、`hotkey-sanity`）并接入 `healSystem` 一键修复。
+
+### 回归测试与验收
+- `plugins/magpie-hud` **318/318**、`desktop-rust` `cargo test --release` **53/53**、`npm run check`（80 会话 0 违例，tarball 591 KB < 1 MB，0 条 `DEP0190` 警告）、`npm run smoke:hud` 冷启动 233ms 全部通过。
+
 ## 0.3.5 — 2026-12-14
 
 围绕「热路径提速、HUD 交互与视觉闭环、小鹊桌宠 v3.0 物理手感与待办伴侣、8 维系统健康体检与一键自愈」进行全链路升级。

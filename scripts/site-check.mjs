@@ -9,7 +9,7 @@
 //   6. #roadmap / #changelog 进入导航与脚本顺序正确，README 家族链接到 ROADMAP.md / CHANGELOG.md
 //
 // 用法: node scripts/site-check.mjs [--json]
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -194,14 +194,14 @@ check("路线图结构（Now / Next / Later，中英双语）", () => {
 check("路线图已完成项已回写，Now 只保留进行中项", () => {
   const md = read("ROADMAP.md");
   const nowZh = (md.match(/## 正在进行 \/ Now([\s\S]*?)## 下一步 \/ Next/) || [])[1] || "";
-  assert(nowZh.includes("鹊楼桌面 HUD v8"), "ROADMAP Now 缺少进行中的 HUD v8");
-  for (const done of ["交互式安装 / 更新 / 卸载 2.0", "官网路线图与更新日志", "使用教程与常见问题"]) {
+  assert(nowZh.includes("跨平台原生体验与签名离线分发"), "ROADMAP Now 缺少当前主线进行中项");
+  for (const done of ["交互式安装 / 更新 / 卸载 2.0", "官网路线图与更新日志", "使用教程与常见问题", "鹊楼桌面 HUD v8"]) {
     assert(!nowZh.includes(done), `ROADMAP Now 仍包含已完成项：${done}`);
   }
   const nowPhase = (releases.roadmap || []).find((p) => p.status === "now");
   assert(nowPhase && Array.isArray(nowPhase.items) && nowPhase.items.length === 1, `docs/releases.js 的 Now 应只保留 1 条进行中项，当前 ${nowPhase?.items?.length}`);
-  assert(nowPhase.items[0].zh.includes("HUD v8"), "docs/releases.js 的 Now 首条应为 HUD v8");
-  return "Now = HUD v8 · 已完成项在 CHANGELOG";
+  assert(nowPhase.items[0].zh.includes("跨平台原生体验与签名离线分发"), "docs/releases.js 的 Now 首条与 ROADMAP 不一致");
+  return "Now = 跨平台与签名离线分发 · 已完成项在 CHANGELOG";
 });
 
 check("官网提供全站检索（纯前端，无外域依赖）", () => {
@@ -575,6 +575,204 @@ check("开源规范包含 §9 / §10 / §11 / §12 与 CLI 入口约定", () => 
   assert(doc.includes("全站检索"), "§12 未约定官网全站检索");
   assert(doc.includes("magpie-pack"), "§10 未约定统一 CLI");
   return "v2.5";
+});
+
+// ── 平台说明文档（各大 Agent 市场清单 + 双语 LISTING）门禁 ──
+function readCatalogSource() {
+  return JSON.parse(read("catalog/source.json"));
+}
+
+function walkFiles(dir, ext, acc = []) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) walkFiles(full, ext, acc);
+    else if (entry.name.endsWith(ext)) acc.push(full);
+  }
+  return acc;
+}
+
+// 递归键路径：校验 i18n 中英两侧键树完全一致（不是只比顶层键或数量）。
+function keyTree(value, prefix = "") {
+  if (value === null || typeof value !== "object") return [prefix];
+  const keys = Array.isArray(value)
+    ? [`${prefix}[]`]
+    : Object.keys(value).sort().map((key) => `${prefix}.${key}`);
+  if (Array.isArray(value)) {
+    const child = value.length > 0 ? keyTree(value[0], `${prefix}[]`) : [];
+    return [...new Set([...keys, ...child])];
+  }
+  return keys.flatMap((key) => {
+    const name = key.slice(prefix.length + 1);
+    return [key, ...keyTree(value[name], key)];
+  });
+}
+
+function assertI18nKeys(label, i18n) {
+  assert(i18n && i18n.zh && i18n.en, `${label} 缺少 i18n.zh / i18n.en`);
+  const zhKeys = keyTree(i18n.zh).sort().join("|");
+  const enKeys = keyTree(i18n.en).sort().join("|");
+  assert(zhKeys === enKeys, `${label} 的 i18n 中英键树不一致`);
+}
+
+function assertLocalePair(label, pair, assert) {
+  for (const locale of ["zh", "en"]) {
+    assert(typeof pair?.[locale] === "string" && pair[locale].trim().length > 0, `${label}.${locale} 不能为空`);
+  }
+}
+
+check("平台清单与双语展示文档与单一源一致（marketplace:check）", () => {
+  const run = spawnSync(process.execPath, [join(root, "scripts/sync-marketplace.mjs"), "--check"], { cwd: root, encoding: "utf8" });
+  assert(run.status === 0, `sync-marketplace.mjs --check 失败：${(run.stderr || run.stdout || "").trim()}`);
+  return "4 个平台清单 + catalog/LISTING*.md";
+});
+
+check("平台文档内容质量（作者 / 社区 / Star / 截图 / 教程 / FAQ / 国际化）", () => {
+  const src = readCatalogSource();
+  const P = src.pack;
+  assert(P.author?.name && P.author?.email && P.author?.website, "作者信息缺少 name / email / website");
+  for (const key of ["wechat", "qq", "qqGroup", "wechatOfficial", "bilibili", "x"]) {
+    assert(P.author?.[key], `作者社区信息缺少 ${key}`);
+  }
+  assert(P.star?.repo && P.star.message?.zh && P.star.message?.en, "缺少 Star 引导（repo 或双语 message）");
+  assert(Array.isArray(P.screenshots) && P.screenshots.length >= 3, "平台文档至少需要 3 张界面截图");
+  const allShots = [...P.screenshots, ...src.plugins.flatMap((p) => p.screenshots || [])];
+  for (const s of allShots) {
+    assert(existsSync(join(root, s.file)), `截图文件不存在：${s.file}`);
+    assertLocalePair(`截图 ${s.file} alt`, s.alt, assert);
+  }
+  const requiredPlatforms = [
+    "marketplace.json",
+    ".claude-plugin/marketplace.json",
+    ".claude-plugin/plugin.json",
+    ".antigravity-plugin/marketplace.json",
+  ];
+  for (const rel of requiredPlatforms) assert(src.platforms?.includes(rel), `source.platforms 缺少 ${rel}`);
+
+  assert(P.highlights.zh.length === P.highlights.en.length && P.highlights.zh.length >= 4, "亮点条目中英数量不一致或过少");
+  assert(src.tutorials.zh.length === src.tutorials.en.length && src.tutorials.zh.length >= 5, "教程步骤中英数量不一致或少于 5 步");
+  for (let i = 0; i < src.tutorials.zh.length; i += 1) {
+    for (const locale of ["zh", "en"]) {
+      const step = src.tutorials[locale][i];
+      assert(step.title && step.body, `教程 ${locale}[${i}] 缺少标题或正文`);
+      assert(Array.isArray(step.code) && step.code.length > 0, `教程 ${locale}[${i}] 缺少可复制命令`);
+    }
+  }
+  assert(src.faq.zh.length === src.faq.en.length && src.faq.zh.length >= 8, "FAQ 中英数量不一致或少于 8 条");
+  for (const locale of ["zh", "en"]) {
+    for (const item of src.faq[locale]) assert(item.q && item.a, `FAQ ${locale} 存在空问答`);
+  }
+
+  const nest = src.plugins.find((p) => p.name === "magpie-nest");
+  const hud = src.plugins.find((p) => p.name === "magpie-hud");
+  assert(nest?.channels?.length === 27, `鹊巢渠道应为 27 家，实际 ${nest?.channels?.length ?? 0}`);
+  for (const c of nest.channels) {
+    assert(c.id.startsWith("nest-"), `渠道 id 应为 nest-* 命名空间：${c.id}`);
+    assertLocalePair(`${c.id}.name`, c.name, assert);
+    assertLocalePair(`${c.id}.login`, c.login, assert);
+    assertLocalePair(`${c.id}.note`, c.note, assert);
+  }
+  assert(hud?.tools?.length === 10, `鹊楼 MCP 工具应为 10 个，实际 ${hud?.tools?.length ?? 0}`);
+  assert(new Set(hud.tools.map((t) => t.name)).size === 10, "鹊楼 MCP 工具名重复");
+  for (const tool of hud.tools) assertLocalePair(`tool ${tool.name}`, tool.desc, assert);
+  for (const plugin of src.plugins) {
+    assert(plugin.features.zh.length === plugin.features.en.length && plugin.features.zh.length >= 4, `${plugin.name} 能力条目不足或中英不一致`);
+    assert(plugin.limits.zh.length === plugin.limits.en.length && plugin.limits.zh.length >= 3, `${plugin.name} 已知限制不足或中英不一致`);
+    assert(plugin.screenshots?.length >= 1, `${plugin.name} 缺少插件级截图`);
+    assert(plugin.install?.npm && plugin.install?.repo, `${plugin.name} 缺少安装命令`);
+  }
+
+  const zhDoc = read("catalog/LISTING.md");
+  const enDoc = read("catalog/LISTING.en.md");
+  for (const [label, doc] of [["LISTING.md", zhDoc], ["LISTING.en.md", enDoc]]) {
+    assert(doc.includes(P.author.website), `${label} 缺少作者官网`);
+    assert(doc.includes(P.links.repo), `${label} 缺少仓库链接`);
+    assert(doc.includes(P.star.repo), `${label} 缺少 Star 链接`);
+    assert(doc.includes("magpie plugin add magpie-nest") && doc.includes("magpie plugin add magpie-hud"), `${label} 缺少可复制安装命令`);
+    assert(doc.includes("uninstall --dry-run") && doc.includes("update --check-only"), `${label} 缺少更新 / 卸载命令`);
+    assert(doc.includes("catalog/source.json"), `${label} 缺少同步维护说明`);
+    assert((doc.match(/<img /g) || []).length >= 4, `${label} 截图数量不足`);
+  }
+  assert(zhDoc.includes("## 社区 / Community"), "LISTING.md 缺少「社区 / Community」章节");
+  assert(enDoc.includes("## Community"), "LISTING.en.md 缺少 Community 章节");
+  const headingCount = (doc) => (doc.match(/^#{2,4} /gm) || []).length;
+  const fenceCount = (doc) => (doc.match(/^```/gm) || []).length;
+  const imageCount = (doc) => (doc.match(/<img /g) || []).length;
+  assert(headingCount(zhDoc) === headingCount(enDoc), "中英 LISTING 章节数不一致");
+  assert(fenceCount(zhDoc) === fenceCount(enDoc), "中英 LISTING 代码块数不一致");
+  assert(imageCount(zhDoc) === imageCount(enDoc), "中英 LISTING 截图数不一致");
+  for (const c of nest.channels) assert(zhDoc.includes(c.id) && enDoc.includes(c.id), `LISTING 缺少渠道 ${c.id}`);
+  for (const tool of hud.tools) assert(zhDoc.includes(tool.name) && enDoc.includes(tool.name), `LISTING 缺少 MCP 工具 ${tool.name}`);
+
+  // 英文版不得混入中文或全角标点（作者名 / 公众号名 / 语言切换的原生语言名除外）。
+  let enStripped = enDoc;
+  for (const token of [P.author.name, P.author.wechatOfficial, "鸿枫", "简体中文"].sort((a, b) => b.length - a.length)) {
+    enStripped = enStripped.split(token).join("");
+  }
+  assert(!/[\u3400-\u9fff\uf900-\ufaff]/u.test(enStripped), "LISTING.en.md 混入中文");
+  assert(!/[：，。；（）！？、」「【】]/u.test(enStripped), "LISTING.en.md 混入全角标点");
+
+  // 平台清单：双语字段、截图、作者、Star、关键词去重、版本一致都要在 JSON 里。
+  const pkg = JSON.parse(read("package.json"));
+  const rawUrl = (file) => `https://raw.githubusercontent.com/hongmaple0820/magpie-plugin-pack/main/${file.replace(/^\.\//, "")}`;
+  for (const rel of requiredPlatforms) {
+    const manifest = JSON.parse(read(rel));
+    assert(manifest.version === pkg.version, `${rel} 版本 ${manifest.version} != package.json ${pkg.version}`);
+    assertI18nKeys(rel, manifest.i18n);
+    assert(manifest.i18n.zh.description && manifest.i18n.en.description, `${rel} i18n 描述为空`);
+    assert(Array.isArray(manifest.screenshots) && manifest.screenshots.length >= 3, `${rel} 缺少顶层截图`);
+    for (const shot of manifest.screenshots) {
+      assert(shot.url && shot.url.startsWith("https://"), `${rel} 截图 url 无效`);
+      assert(shot.alt?.zh && shot.alt?.en, `${rel} 截图缺少双语 alt`);
+    }
+    assert(manifest.keywords?.length === new Set(manifest.keywords).size, `${rel} 关键词存在重复`);
+    assert(manifest.star?.repo === P.star.repo, `${rel} 缺少 Star 信息`);
+    assert(Array.isArray(manifest.plugins) && manifest.plugins.length === 2, `${rel} 应包含 2 个插件`);
+    const authorLike = manifest.author || manifest.owner;
+    assert(authorLike?.email && (authorLike?.url || authorLike?.website), `${rel} 缺少作者邮箱或官网`);
+    for (const plugin of manifest.plugins) {
+      assert(plugin.version === pkg.version, `${rel} 插件 ${plugin.name} 版本不一致`);
+      assertI18nKeys(`${rel} ${plugin.name}`, plugin.i18n);
+      assert(plugin.i18n.zh.features?.length === plugin.i18n.en.features?.length && plugin.i18n.zh.features.length > 0, `${rel} 插件 ${plugin.name} 缺少双语能力列表`);
+      assert(plugin.screenshots?.length >= 1, `${rel} 插件 ${plugin.name} 缺少截图`);
+      assert(plugin.keywords?.length === new Set(plugin.keywords).size, `${rel} 插件 ${plugin.name} 关键词重复`);
+      for (const shot of plugin.screenshots) assert(shot.url?.startsWith("https://"), `${rel} 插件 ${plugin.name} 截图 url 无效`);
+    }
+  }
+  // 截图必须指向仓库里真实存在的文件，防止改名后图片 404。
+  const rootManifest = JSON.parse(read("marketplace.json"));
+  const allManifestShots = [...rootManifest.screenshots, ...rootManifest.plugins.flatMap((p) => p.screenshots)];
+  for (const shot of allManifestShots) assert(shot.url === rawUrl(shot.file), `截图 ${shot.file} 的 raw URL 与仓库路径不一致`);
+  return `4 清单 · 2 插件 · ${nest.channels.length} 渠道 · ${hud.tools.length} 工具 · ${src.faq.zh.length} FAQ · ${allShots.length} 图`;
+});
+
+check("平台文档与源码事实一致（渠道导出 / MCP 工具 / 依赖 / 版本号）", () => {
+  const src = readCatalogSource();
+  const pkg = JSON.parse(read("package.json"));
+  const nestIndex = read("plugins/magpie-nest/index.mjs");
+  const exportsCount = (nestIndex.match(/^export\s+\{[^}]+\}\s+from\s+"/gm) || []).length;
+  const nest = src.plugins.find((p) => p.name === "magpie-nest");
+  assert(exportsCount === 27, `鹊巢入口导出 ${exportsCount} 个插件，应为 27`);
+  assert(nest.channels.length === exportsCount, `source.json 渠道数 ${nest.channels.length} 与入口导出 ${exportsCount} 不一致`);
+  const nestLib = walkFiles(join(root, "plugins/magpie-nest/lib"), ".mjs").map((f) => readFileSync(f, "utf8")).join("\n");
+  for (const c of nest.channels) {
+    assert(nestLib.includes(`"${c.id}"`) || nestLib.includes(`'${c.id}'`), `渠道 ${c.id} 在 plugins/magpie-nest/lib 源码中不存在`);
+  }
+  const toolsSrc = read("plugins/magpie-hud/lib/tools.mjs");
+  const toolKeys = [...toolsSrc.matchAll(/^ {2}([a-z][a-z0-9_]*): \{\n {4}description:/gm)].map((m) => m[1]);
+  const hud = src.plugins.find((p) => p.name === "magpie-hud");
+  assert(toolKeys.length === 10, `鹊楼 MCP 工具数 ${toolKeys.length}，应为 10`);
+  assert(hud.tools.length === toolKeys.length, `source.json 工具数 ${hud.tools.length} 与源码 ${toolKeys.length} 不一致`);
+  for (const tool of hud.tools) assert(toolKeys.includes(tool.name), `工具 ${tool.name} 在 lib/tools.mjs 中不存在`);
+  for (const plugin of src.plugins) {
+    const pluginPkg = JSON.parse(read(`plugins/${plugin.name}/package.json`));
+    assert(pluginPkg.version === pkg.version, `${plugin.name} package.json 版本 ${pluginPkg.version} != 根 ${pkg.version}`);
+  }
+  const hudPkg = JSON.parse(read("plugins/magpie-hud/package.json"));
+  if (hudPkg.dependencies?.fzstd) {
+    const docs = read("catalog/LISTING.md") + read("catalog/LISTING.en.md");
+    assert(docs.includes("fzstd"), "鹊楼依赖 fzstd，但平台文档未如实说明");
+  }
+  return `${exportsCount} 渠道导出 · ${toolKeys.length} MCP 工具 · v${pkg.version}`;
 });
 
 // 输出

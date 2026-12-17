@@ -29,7 +29,7 @@ git clone https://github.com/hongmaple0820/magpie-plugin-pack.git
 cd magpie-plugin-pack
 ```
 
-`plugins/magpie-nest`（27 家网页版 / IDE AI 渠道）与 `plugins/magpie-hud`（桌面 HUD + 7 个 MCP 工具）是两个**互相独立**的插件，可以只装其中一个。
+`plugins/magpie-nest`（27 家网页版 / IDE AI 渠道）与 `plugins/magpie-hud`（桌面 HUD + 10 个 MCP 工具）是两个**互相独立**的插件，可以只装其中一个。
 
 ### 2. 安装
 
@@ -75,7 +75,7 @@ magpie plugin                          # 查看插件、账号与模型列表
 
 1. 安装 `magpie-hud` 后，桌面会出现常驻悬浮 HUD；点击可展开面板。
 2. 在 Magpie → 插件 → 已安装 → 鹊楼 → 设置中心，可切换悬浮模式、桌宠皮肤、货币与隐私显示；版本、自动更新与安全卸载见第 5、6 节。
-3. HUD 展示本机 Agent / 会话、额度、用量与风控冷却状态；同一套数据也通过 7 个 MCP 工具（`list_sessions`、`send_message`、`start_session`、`get_message`、`list_quotas`、`get_usage_summary`、`update_hud_settings`）暴露给 AI Agent。
+3. HUD 展示本机 Agent / 会话、额度、用量与风控冷却状态；同一套数据也通过 10 个 MCP 工具（`list_sessions`、`send_message`、`start_session`、`get_message`、`list_quotas`、`get_usage_summary`、`update_hud_settings`、`get_reset_radar`、`get_ai_briefing`、`get_free_token_deals`）暴露给 AI Agent。
 4. 如果 HUD 没出现，先运行 `magpie plugin` 确认插件已启用，再执行下面的体检命令。
 
 桌面悬浮条与展开后的会话面板：
@@ -88,7 +88,7 @@ magpie plugin                          # 查看插件、账号与模型列表
 
 ```bash
 node scripts/magpie-pack.mjs status     # 版本 / 注册状态 / HUD / 钩子
-node scripts/magpie-pack.mjs doctor     # 9 维深度体检（配置 / 引擎 / 钩子 / 渠道 / 缓存 / 二进制 / 宿主 / 待办 / 网络）
+node scripts/magpie-pack.mjs doctor     # 13 维深度体检（配置 / 引擎 / 钩子 / 渠道 / 缓存 / 二进制 / 宿主 / 待办 / 网络 / 便签 / 对话记忆 / 语音 / 快捷键）
 node scripts/magpie-pack.mjs heal       # 一键自愈
 node scripts/magpie-pack.mjs update     # 先预览 当前 → 最新，确认后更新
 node scripts/magpie-pack.mjs update --check-only   # 仅检查，纯 JSON
@@ -147,7 +147,7 @@ git clone https://github.com/hongmaple0820/magpie-plugin-pack.git
 cd magpie-plugin-pack
 ```
 
-`plugins/magpie-nest` (27 web-session / IDE AI channels) and `plugins/magpie-hud` (desktop HUD + 7 MCP tools) are **independent** plugins. Install either one or both.
+`plugins/magpie-nest` (27 web-session / IDE AI channels) and `plugins/magpie-hud` (desktop HUD + 10 MCP tools) are **independent** plugins. Install either one or both.
 
 ### 2. Install
 
@@ -186,7 +186,7 @@ Channel IDs are listed in the [README channel table](./README.md#包含的插件
 
 1. After installing `magpie-hud`, a persistent floating HUD appears on the desktop; click it to expand the panel.
 2. Open Magpie → Plugins → Installed → HUD → Settings to switch floating mode, pet skins, currency and privacy display. Version, auto-update and safe uninstall are covered in sections 5 and 6.
-3. The HUD shows local agents and sessions, quotas, usage and cooldown state. The same data is exposed through 7 MCP tools: `list_sessions`, `send_message`, `start_session`, `get_message`, `list_quotas`, `get_usage_summary`, `update_hud_settings`.
+3. The HUD shows local agents and sessions, quotas, usage and cooldown state. The same data is exposed through 10 MCP tools: `list_sessions`, `send_message`, `start_session`, `get_message`, `list_quotas`, `get_usage_summary`, `update_hud_settings`, `get_reset_radar`, `get_ai_briefing`, `get_free_token_deals`.
 4. If the HUD does not appear, run `magpie plugin` to confirm it is enabled, then run the health checks below.
 
 Desktop floating bar and the expanded session panel:
@@ -199,7 +199,7 @@ Desktop floating bar and the expanded session panel:
 
 ```bash
 node scripts/magpie-pack.mjs status
-node scripts/magpie-pack.mjs doctor     # 9 checks: settings / engine / hooks / channels / cache / binaries / host / todos / network
+node scripts/magpie-pack.mjs doctor     # 13 checks: settings / engine / hooks / channels / cache / binaries / host / todos / network / notes / pet-chat / voice / hotkeys
 node scripts/magpie-pack.mjs heal
 node scripts/magpie-pack.mjs update
 node scripts/magpie-pack.mjs update --check-only   # check only, pure JSON

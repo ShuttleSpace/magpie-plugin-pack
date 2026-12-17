@@ -2,15 +2,15 @@
   const REPO_URL = 'https://github.com/hongmaple0820/magpie-plugin-pack'
   const KB_URL = 'https://my.feishu.cn/wiki/CtlXw9ZXQiDWf6kg8oVcBocfnWb'
   // 版本与路线图/更新日志都来自 docs/releases.js（单一数据源），与 package.json 对齐
-  const RELEASES = (typeof window !== 'undefined' && window.MAGPIE_RELEASES) || { version: '0.3.5', updated: '', roadmap: [], changelog: [] }
+  const RELEASES = (typeof window !== 'undefined' && window.MAGPIE_RELEASES) || { version: '0.4.0', updated: '', roadmap: [], changelog: [] }
   const GUIDES = (typeof window !== 'undefined' && window.MAGPIE_GUIDES) || {
     tutorial: { zh: { intro: '', steps: [], outro: '' }, en: { intro: '', steps: [], outro: '' } },
     faq: { zh: [], en: [] },
   }
   const DOCS = (typeof window !== 'undefined' && window.MAGPIE_DOCS) || {
-    version: '0.3.5', meta: [], files: {},
+    version: '0.4.0', meta: [], files: {},
   }
-  const VERSION = String(RELEASES.version || '0.3.5')
+  const VERSION = String(RELEASES.version || '0.4.0')
   // 存储键保持历史值，避免老访客的主题/语言偏好丢失
   const STORAGE_LANG = 'magpie.pack.site.lang'
   const STORAGE_THEME = 'magpie.pack.site.theme'

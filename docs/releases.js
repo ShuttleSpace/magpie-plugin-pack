@@ -2,20 +2,20 @@
    Mirrors ROADMAP.md and CHANGELOG.md in the repository root, and `version` mirrors package.json.
    Update all three together; scripts/site-check.mjs fails the build when they drift. */
 window.MAGPIE_RELEASES = {
-  version: '0.3.5',
-  updated: '2026-12-14',
+  version: '0.4.0',
+  updated: '2026-12-17',
   roadmap: [
     {
       id: 'now',
       status: 'now',
       titleZh: '正在进行',
       titleEn: 'Now',
-      scopeZh: 'v0.3.5 · 主线',
-      scopeEn: 'v0.3.5 · mainline',
+      scopeZh: 'v0.4.0 · 主线',
+      scopeEn: 'v0.4.0 · mainline',
       items: [
         {
-          zh: '鹊楼桌面 HUD v8：六维交互矩阵、桌宠物理引擎与 8 态导演、便签与专注模式（详见 docs/magpie-hud-v8-master-plan.md）。',
-          en: 'Magpie HUD v8: six-dimensional interaction matrix, pet physics engine and 8-state director, notes and focus mode (see docs/magpie-hud-v8-master-plan.md).'
+          zh: '跨平台原生体验与签名离线分发：收敛 macOS / Linux 与 Windows 在托盘、点击穿透、全局快捷键与窗口前置上的差异，并将 Ed25519 验签接入离线整包与 Release 流水线。',
+          en: 'Cross-Platform Native Shell & Signed Bundles: close macOS / Linux vs Windows gaps in tray, click-through, global hotkeys and window focus, and wire Ed25519 manifest signing into offline bundles and the Release pipeline.'
         }
       ]
     },
@@ -24,20 +24,20 @@ window.MAGPIE_RELEASES = {
       status: 'next',
       titleZh: '下一步',
       titleEn: 'Next',
-      scopeZh: 'v0.4',
-      scopeEn: 'v0.4',
+      scopeZh: 'v0.5',
+      scopeEn: 'v0.5',
       items: [
-        {
-          zh: '离线整包完整性校验：在 SHA256SUMS.txt 之外补充产物清单与签名校验提示，离线安装前即可发现不完整或被篡改的压缩包。',
-          en: 'Offline bundle manifest and signature verification on top of SHA256SUMS.txt so incomplete or tampered archives fail before install.'
-        },
         {
           zh: '渠道协议回归常态化：27 家网页渠道离线 smoke 持续进 CI，并按上游改版节奏补充协议漂移回归用例。',
           en: 'Keep the 27-channel offline smoke suite in CI and add protocol-drift regressions as upstream vendors change.'
         },
         {
-          zh: 'HUD 平台差异补齐：持续收敛 macOS / Linux 与 Windows 在托盘、点击穿透、窗口前置上的差异。',
-          en: 'Close the remaining macOS / Linux vs Windows gaps in tray, click-through and window focus behaviour.'
+          zh: 'HUD 设置跨设备迁移：配置、便签与自定义皮肤包的一键导出 / 导入与版本兼容提示。',
+          en: 'One-click export / import for HUD settings, Markdown notes and custom pet packs across machines with version compatibility hints.'
+        },
+        {
+          zh: '社区皮肤包与插件模板：为自定义声明式宠物皮肤包、新渠道适配器与 HUD 面板提供脚手架与安全校验清单。',
+          en: 'Community templates and safety verification checklists for declarative pet packs, new channel adapters and HUD panels.'
         }
       ]
     },
@@ -46,33 +46,57 @@ window.MAGPIE_RELEASES = {
       status: 'later',
       titleZh: '更远规划',
       titleEn: 'Later',
-      scopeZh: 'v0.5+',
-      scopeEn: 'v0.5+',
+      scopeZh: 'v0.6+',
+      scopeEn: 'v0.6+',
       items: [
         {
           zh: '更多 Agent 宿主与渠道适配：跟随主流 AI 编程宿主扩展协议与网页渠道改版持续补齐。',
           en: 'More AI coding host integrations and web-channel adapters following mainstream extension protocols and vendor changes.'
         },
         {
-          zh: 'HUD 设置跨设备迁移：配置导出 / 导入的一键迁移与版本兼容提示。',
-          en: 'One-click HUD settings export / import across machines with version compatibility hints.'
-        },
-        {
-          zh: '社区插件模板：为新渠道适配器与 HUD 面板提供脚手架与校验清单。',
-          en: 'Community plugin templates and a verification checklist for new channel adapters and HUD panels.'
-        },
-        {
           zh: '双插件发布看板：在官网集中呈现两个包的历史版本、离线包与校验值。',
           en: 'A unified release dashboard for both packages on the site, with historical versions, bundles and checksums.'
+        },
+        {
+          zh: '多端遥测与协作回执：面向团队或双机开发的本地只读状态镜像与会话导出。',
+          en: 'Local read-only status mirroring and session export for multi-machine developer workflows.'
         }
       ]
     }
   ],
   changelog: [
     {
+      version: '0.4.0',
+      date: '2026-12-17',
+      current: true,
+      itemsZh: [
+        '**鹊楼 HUD 双形态与六维交互（v8 Phase 1 + v9 Phase 1）**：收敛桌面形态为常规悬浮条（`bar`）与刘海屏（`notch`），自动迁移旧版 `dock` / `orb` 配置并清理冗余样式；补齐六维交互矩阵（单击 / 双击 / 长按 / 右键 / 滚轮 / 全局快捷键）与微环遥测胶囊（<= 96px）；`package.json` 与 `lib/tools.mjs` 全面对齐 **10 个 MCP 工具**，新增设置草案隔离预览（`/api/settings/draft`，含 TTL 过期与误读诊断）并在 HUD 顶栏提供内联接受/放弃横幅。',
+        '**高危命令审批护栏（v9 Phase 2）**：新增零依赖 POSIX / Windows Shell 混淆还原与风险定级引擎（`lib/safety/`），精准拦截 32 类混淆绕过攻击载荷（14 类常规开发命令零误报）；`critical` 级别审批在审批卡与小鹊对话中强制禁用「总是允许」与盲批，要求二次确认。',
+        '**双引擎流式语音转写与双门限 VAD（v8 Phase 2）**：新增 Windows SAPI 本地离线流式转写与 OpenAI 兼容转写 API 双引擎（API 异常自动回退 SAPI），配套 `AudioWorklet` 采集、双门限静音切分与 `voiceMode=off` 零占用硬开关。',
+        '**小鹊桌宠物理、8 态导演与 Markdown 便签（v8 Phase 3）**：落地弹簧抛掷物理引擎（`webapp/pet/physics.mjs`，支持软边界回弹与 HUD 檐口落脚）、8 态工具级导演、TTS 同步自适应气泡、滚轮缩放、本地安全 Markdown 便签（`lib/notes.mjs`）与番茄钟专注模式。',
+        '**本地中英 BM25 分层记忆、预算治理与分级静默（v9 Phase 4）**：新增零依赖中英混合 Okapi BM25 检索引擎（`lib/memory/bm25.mjs`，千篇便签召回 P95 < 10ms），统一召回便签、待办、聊天与活跃会话并在小鹊气泡底部附带可解释回合回执；新增三桶滑动窗口预算治理器（`lib/budget-governor.mjs`、`/api/budget`）与按 Agent 三档通知静默（`notifications.byAgent`）。',
+        '**声明式安全皮肤包、三段睡觉、Ed25519 验签与 13 维自愈（v9 Phase 5）**：新增零脚本声明式宠物皮肤包（`lib/pet-packs.mjs`、`/api/pet/packs`），前后端双层白名单 100% 拦截 12 类 SVG XSS 载荷；落地三段式睡觉接力（600ms / 4.2s / 450ms）与 `prefers-reduced-motion` / `?anim=0` 静态门禁；新增内置 `node:crypto` Ed25519 多公钥轮换验签与 `.mh-new` 原子事务回滚（`lib/updater-verify.mjs`）；Doctor 体检扩充至 **13 维**（新增便签、对话记忆、语音就绪度与快捷键校验）并接入一键自愈。',
+        '**Rust 原生壳模块化与看门狗（v9 Phase 3）**：将 `desktop-rust/src/main.rs` 精简至 <= 550 行，拆分为 `hotkey.rs` / `hud_window.rs` / `pet_window.rs` / `ipc.rs` / `mouse_lease.rs` / `watchdog.rs`；新增全局 `Esc×2` 急停、有限租约 `MouseLease` 点击穿透与系统休眠恢复看门狗。',
+        '**鹊巢 (magpie-nest) 0.4.0**：27 家网页版 / IDE AI 渠道、Coding-Agent Tool Bridge、RiskGuard v2 与离线巡检对齐 `0.4.0` 主版本，保持零运行时依赖。',
+        '**交互式 CLI 2.0 与多平台市场清单**：新增零依赖 `magpie-pack` CLI（`scripts/magpie-pack.mjs`），由 `install.ps1` / `install.sh` / `uninstall.*` 统一转发（带品牌横幅、计划摘要、脏工作区保护 `update`、默认保留数据的 `uninstall` 与 `PURGE` 二次确认、非 TTY 纯 JSON）；新增 `catalog/source.json` 与 `scripts/sync-marketplace.mjs`，单一数据源同步 4 份平台市场清单与双语 `catalog/LISTING*.md`。',
+        '**官网全站体验、3D 热敏小票与发版门禁**：官网新增纯前端全站检索（`/` 或 `Ctrl / ⌘ K`）、`#docs` 站内 Markdown 文档中心与阅读器（含插件 README）、`#receipt` 3D 热敏算力小票在线体验（复用主项目 WebGL 物理引擎）、`#roadmap` / `#changelog` / `#tutorial` / `#faq` / `#feedback` 留言板与离线统计快照降级、`favicon.svg` 及 `npm run docs:sync` / `docs:check` 自动防漂移；补齐双语 `TUTORIAL.md` / `FAQ.md` 与开源规范 §9–§12，加固 `scripts/release.mjs`（消除 Windows `DEP0190` 警告与测试离线环境变量泄漏）。'
+      ],
+      itemsEn: [
+        '**Magpie HUD dual forms & six-axis interaction (v8 Phase 1 + v9 Phase 1)**: converged desktop layouts to `bar` and `notch` with automatic migration from legacy `dock` / `orb` settings and dead-CSS cleanup; added a six-axis interaction matrix (click / double-click / hold / right-click / wheel / global hotkeys) and an ultra-compact micro-ring telemetry pill (<= 96px); aligned `package.json` and `lib/tools.mjs` on **10 MCP tools**, and added isolated settings draft previews (`/api/settings/draft` with TTL expiry and misreading diagnostics) rendered as an inline accept/discard banner.',
+        '**Destructive command safety guard (v9 Phase 2)**: added a zero-dependency POSIX and Windows shell de-obfuscation and risk-grading engine (`lib/safety/`) blocking 32 obfuscated critical attack payloads with zero false positives across 14 benign dev commands; disabled always-allow and blind pet-chat approvals for `critical` risk and enforced two-step confirmation.',
+        '**Dual-engine streaming STT & dual-threshold VAD (v8 Phase 2)**: added offline Windows SAPI and OpenAI-compatible API streaming transcription with automatic API-to-SAPI fallback, `AudioWorklet` capture, two-stage silence segmentation, and a zero-overhead `voiceMode=off` kill switch.',
+        '**Desktop pet Xiaoque physics, 8-state director & Markdown notes (v8 Phase 3)**: shipped a spring-and-throw physics engine (`webapp/pet/physics.mjs` with soft-clamp bounce and HUD ledge landing), an 8-state tool-level director, TTS-synced balanced speech bubbles, wheel zoom, safe local Markdown notes (`lib/notes.mjs`), and a Pomodoro focus mode.',
+        '**Local bilingual BM25 memory, budget governor & per-agent muting (v9 Phase 4)**: added a zero-dependency CJK+EN Okapi BM25 engine (`lib/memory/bm25.mjs`, P95 < 10ms over 1,000 notes) unifying notes, todos, chat, and active sessions with collapsible turn memory receipts; added a 3-bucket sliding-window budget governor (`lib/budget-governor.mjs`, `/api/budget`) and 3-tier per-agent notification muting (`notifications.byAgent`).',
+        '**Declarative safe pet packs, 3-stage sleep, Ed25519 updates & 13-dimension doctor (v9 Phase 5)**: added script-free declarative pet packs (`lib/pet-packs.mjs`, `/api/pet/packs`) with dual server/client allowlists blocking 100% of 12 SVG XSS vectors; shipped a 3-stage sleep relay (600ms / 4.2s / 450ms) with `prefers-reduced-motion` and `?anim=0` static gates; added zero-dependency `node:crypto` Ed25519 multi-key manifest verification and `.mh-new` atomic rollback (`lib/updater-verify.mjs`); expanded Doctor self-heal to **13 dimensions** (adding notes, pet-chat, voice readiness, and hotkey sanity).',
+        '**Modular Rust native shell & watchdogs (v9 Phase 3)**: refactored `desktop-rust/src/main.rs` to <= 550 lines by extracting `hotkey.rs`, `hud_window.rs`, `pet_window.rs`, `ipc.rs`, `mouse_lease.rs`, and `watchdog.rs`; added global `Esc x2` emergency stop, finite `MouseLease` click-through, and sleep/resume recovery.',
+        '**Magpie Nest 0.4.0**: aligned all 27 web-session and IDE AI channels, Coding-Agent Tool Bridge, RiskGuard v2, and offline channel smoke checks to `0.4.0` while keeping zero runtime dependencies.',
+        '**Interactive CLI 2.0 & multi-platform marketplace manifests**: added the zero-dependency `magpie-pack` CLI (`scripts/magpie-pack.mjs`) delegated by `install.ps1` / `install.sh` / `uninstall.*` (branded banner, plan summary, dirty-worktree-safe `update`, keep-data-by-default `uninstall` with `PURGE` double confirmation, non-TTY pure JSON); added single-source `catalog/source.json` and `scripts/sync-marketplace.mjs` generating 4 platform manifests and bilingual `catalog/LISTING*.md`.',
+        '**Website experience, live 3D thermal receipt & release gates**: added pure front-end site-wide search (`/` or `Ctrl / Cmd K`), in-site `#docs` Markdown reader (including plugin READMEs), live `#receipt` 3D WebGL thermal receipt reusing the main physics engine, `#roadmap` / `#changelog` / `#tutorial` / `#faq` / `#feedback` guestbook with dated offline stats fallback, `favicon.svg`, and `npm run docs:sync` / `docs:check` drift checks; added bilingual `TUTORIAL.md` / `FAQ.md` and guidelines §9-§12, and hardened `scripts/release.mjs` (eliminating Windows `DEP0190` warnings and isolating offline test env vars).'
+      ]
+    },
+    {
       version: '0.3.5',
       date: '2026-12-14',
-      current: true,
       itemsZh: [
         '**鹊楼 (magpie-hud) 0.3.5**：增量尾读请求账簿、扫描缓存与 `ETag / 304` 快照/静态资源缓存带来热路径数量级提速；五态流体光晕边框与低闪烁渲染；互动桌宠「小鹊」v3.0（星轨灵鹊皮肤、阻尼眼动追踪、Q 弹物理、打盹勿扰与桌面待办）；8 维系统健康体检与一键自愈中心；Rust 原生壳轮询与托盘升级。',
         '**鹊巢 (magpie-nest) 0.3.5**：27 家网页版 / IDE 渠道与 Tool Bridge、RiskGuard v2 对齐当前主版本，保持零运行时依赖。',

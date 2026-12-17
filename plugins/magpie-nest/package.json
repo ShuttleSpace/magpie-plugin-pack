@@ -1,6 +1,6 @@
 {
   "name": "magpie-nest",
-  "version": "0.3.5",
+  "version": "0.4.0",
   "description": "鹊巢 (magpie-nest) — 27 web-session & IDE AI channels for magpie / OpenCode in one install, with Coding-Agent Tool Bridge, RiskGuard v2 anti-ban protection, and one-click OAuth / browser login.",
   "repository": {
     "type": "git",

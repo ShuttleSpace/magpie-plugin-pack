@@ -1,7 +1,7 @@
 {
   "name": "magpie-hud",
-  "version": "0.3.5",
-  "description": "鹊楼 (magpie-hud) — desktop HUD for local AI coding agents: 105+ host-aligned agents, 27 session scanners, RiskGuard cooldown visibility, and seven MCP tools in one plugin.",
+  "version": "0.4.0",
+  "description": "鹊楼 (magpie-hud) — desktop HUD for local AI coding agents: 105+ host-aligned agents, 27 session scanners, RiskGuard cooldown visibility, and ten MCP tools in one plugin.",
   "repository": {
     "type": "git",
     "url": "https://github.com/hongmaple0820/magpie-plugin-pack.git",
@@ -54,8 +54,8 @@
   "magpie": {
     "name": "鹊楼",
     "summary": {
-      "en": "Magpie HUD (鹊楼): the desktop HUD for your local AI coding agents — one plugin, both halves. Aligned with host magpie (105+ agents + dynamic WSL sync, 27 local session scanners), the panel shows sessions, full provider quotas, usage/cost, RiskGuard health and message delivery; the same engine gives every agent seven MCP tools through magpie's plugin tools server: list_sessions / send_message / start_session / get_message / list_quotas / get_usage_summary / update_hud_settings.",
-      "zh": "鹊楼：本机 AI coding agent 的桌面 HUD——一个插件两半。与宿主 magpie 全量对齐（105+ Agent 检测与动态 WSL 同步、27 类本地会话扫描），面板呈现会话、全渠道额度与用量花费、风控冷却状态与消息投递链；同一引擎另经 magpie 插件工具服务器给所有 agent 七个 MCP 工具：list_sessions / send_message / start_session / get_message / list_quotas / get_usage_summary / update_hud_settings。"
+      "en": "Magpie HUD (鹊楼): the desktop HUD for your local AI coding agents — one plugin, both halves. Aligned with host magpie (105+ agents + dynamic WSL sync, 27 local session scanners), the panel shows sessions, full provider quotas, usage/cost, RiskGuard health and message delivery; the same engine gives every agent ten MCP tools through magpie's plugin tools server: list_sessions / send_message / start_session / get_message / list_quotas / get_usage_summary / update_hud_settings / get_reset_radar / get_ai_briefing / get_free_token_deals.",
+      "zh": "鹊楼：本机 AI coding agent 的桌面 HUD——一个插件两半。与宿主 magpie 全量对齐（105+ Agent 检测与动态 WSL 同步、27 类本地会话扫描），面板呈现会话、全渠道额度与用量花费、风控冷却状态与消息投递链；同一引擎另经 magpie 插件工具服务器给所有 agent 十个 MCP 工具：list_sessions / send_message / start_session / get_message / list_quotas / get_usage_summary / update_hud_settings / get_reset_radar / get_ai_briefing / get_free_token_deals."
     },
     "page": {
       "title": "鹊楼",

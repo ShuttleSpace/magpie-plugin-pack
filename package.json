@@ -1,8 +1,8 @@
 {
   "name": "magpie-plugin-pack",
-  "version": "0.3.5",
+  "version": "0.4.0",
   "private": true,
-  "description": "Two magpie plugins: magpie-nest — 27 web-session AI channels in one install; magpie-hud — a desktop HUD for local AI coding agents (105+ host-aligned agents, 27 session scanners, panel + seven MCP tools).",
+  "description": "Two magpie plugins: magpie-nest — 27 web-session AI channels in one install; magpie-hud — a desktop HUD for local AI coding agents (105+ host-aligned agents, 27 session scanners, panel + ten MCP tools).",
   "author": "鸿枫 / hongmaple <2496155694@qq.com> (https://scale-os.hongmaple.top/)",
   "homepage": "https://hongmaple0820.github.io/magpie-plugin-pack/",
   "repository": {
@@ -20,8 +20,10 @@
   "scripts": {
     "cli": "node scripts/magpie-pack.mjs",
     "site:check": "node scripts/site-check.mjs",
-    "docs:sync": "node scripts/sync-docs.mjs && node scripts/sync-receipt.mjs && node scripts/sync-releases.mjs",
-    "docs:check": "node scripts/sync-docs.mjs --check && node scripts/sync-receipt.mjs --check && node scripts/sync-releases.mjs --check",
+    "docs:sync": "node scripts/sync-docs.mjs && node scripts/sync-receipt.mjs && node scripts/sync-releases.mjs && node scripts/sync-marketplace.mjs",
+    "docs:check": "node scripts/sync-docs.mjs --check && node scripts/sync-receipt.mjs --check && node scripts/sync-releases.mjs --check && node scripts/sync-marketplace.mjs --check",
+    "marketplace:sync": "node scripts/sync-marketplace.mjs",
+    "marketplace:check": "node scripts/sync-marketplace.mjs --check",
     "stats:sync": "node scripts/sync-stats.mjs",
     "test:cli": "node --test scripts/magpie-pack.test.mjs",
     "test": "node scripts/test-all.mjs",

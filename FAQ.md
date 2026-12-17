@@ -13,7 +13,7 @@
 ### 安装与环境
 
 **Q1：必须安装两个插件吗？**
-不必。`magpie-nest`（27 家网页版 / IDE AI 渠道）和 `magpie-hud`（桌面 HUD + 7 个 MCP 工具）相互独立。用 `--plugin nest` 或 `--plugin hud` 只装其一。
+不必。`magpie-nest`（27 家网页版 / IDE AI 渠道）和 `magpie-hud`（桌面 HUD + 10 个 MCP 工具）相互独立。用 `--plugin nest` 或 `--plugin hud` 只装其一。
 
 **Q2：为什么要 Node.js >= 22？插件不是零依赖吗？**
 「零运行时依赖」指插件包本身不引入第三方运行时库。交互式安装 / 更新 / 卸载 CLI 是仓库内的零依赖 Node 脚本，需要 Node >= 22；已经装好的插件运行不依赖 Node。
@@ -38,13 +38,13 @@ RiskGuard v2 采用单账号严格串行、拟人抖动，并在 429 + `Retry-Af
 ### 鹊楼 HUD
 
 **Q8：安装后桌面没有 HUD？**
-先运行 `magpie plugin` 确认已启用；再执行 `node scripts/magpie-pack.mjs status` 看桌面 HUD 与钩子状态；`doctor` 做 9 维体检（配置 / 引擎 / 钩子 / 渠道 / 缓存 / 二进制 / 宿主 / 待办 / 网络），`heal` 可一键自愈。原生壳二进制由 GitHub Releases 分发，若被安全软件拦截需手动放行。未配置网络检查时该项会显示警告，不影响其它维度。
+先运行 `magpie plugin` 确认已启用；再执行 `node scripts/magpie-pack.mjs status` 看桌面 HUD 与钩子状态；`doctor` 做 13 维体检（配置 / 引擎 / 钩子 / 渠道 / 缓存 / 二进制 / 宿主 / 待办 / 网络 / 便签 / 对话记忆 / 语音 / 快捷键），`heal` 可一键自愈。原生壳二进制由 GitHub Releases 分发，若被安全软件拦截需手动放行。未配置网络检查时该项会显示警告，不影响其它维度。
 
 **Q9：HUD 会上传我的会话数据吗？**
 HUD 扫描的是本机 Agent / 会话与本地额度数据，个人设置与历史统计保存在 `~/.magpie-agents`。可在鹊楼设置中心调整隐私与货币显示；卸载默认保留这些数据。
 
-**Q10：7 个 MCP 工具分别做什么？**
-`list_sessions` / `start_session` / `send_message` / `get_message` 管理会话与消息，`list_quotas` / `get_usage_summary` 查询额度与用量，`update_hud_settings` 更新 HUD 设置。
+**Q10：10 个 MCP 工具分别做什么？**
+`list_sessions` / `start_session` / `send_message` / `get_message` 管理会话与消息，`list_quotas` / `get_usage_summary` 查询额度与用量，`update_hud_settings` 更新或预览 HUD 设置，`get_reset_radar` / `get_ai_briefing` / `get_free_token_deals` 查询厂商重置雷达、AI 简报与免费算力情报。
 
 ### 更新与卸载
 
@@ -80,7 +80,7 @@ GitHub Issues：<https://github.com/hongmaple0820/magpie-plugin-pack/issues>。�
 ### Install and environment
 
 **Q1: Do I have to install both plugins?**
-No. `magpie-nest` (27 web-session / IDE AI channels) and `magpie-hud` (desktop HUD + 7 MCP tools) are independent. Use `--plugin nest` or `--plugin hud` to install just one.
+No. `magpie-nest` (27 web-session / IDE AI channels) and `magpie-hud` (desktop HUD + 10 MCP tools) are independent. Use `--plugin nest` or `--plugin hud` to install just one.
 
 **Q2: Why Node.js >= 22 if the plugins are "zero dependency"?**
 "Zero runtime dependencies" refers to the plugin packages themselves. The interactive install / update / uninstall CLI is a zero-dependency Node script in this repo and needs Node >= 22; installed plugins do not need Node at runtime.
@@ -105,13 +105,13 @@ RiskGuard v2 deliberately serialises each account, adds human-like jitter and ro
 ### Desktop HUD
 
 **Q8: No HUD appears after installing.**
-Run `magpie plugin` to confirm it is enabled, then `node scripts/magpie-pack.mjs status` to inspect HUD / hook state; `doctor` runs 9 checks (settings / engine / hooks / channels / cache / binaries / host / todos / network) and `heal` fixes what it can. The native shell binary ships via GitHub Releases — allow it if security software blocks it. An unconfigured network check warns without failing the other dimensions.
+Run `magpie plugin` to confirm it is enabled, then `node scripts/magpie-pack.mjs status` to inspect HUD / hook state; `doctor` runs 13 checks (settings / engine / hooks / channels / cache / binaries / host / todos / network / notes / pet-chat / voice / hotkeys) and `heal` fixes what it can. The native shell binary ships via GitHub Releases — allow it if security software blocks it. An unconfigured network check warns without failing the other dimensions.
 
 **Q9: Does the HUD upload my sessions?**
 No. It scans local agents, sessions and quota state. Personal settings and history live in `~/.magpie-agents`; privacy and currency display are configurable in HUD settings, and uninstall keeps that data by default.
 
-**Q10: What do the 7 MCP tools do?**
-`list_sessions` / `start_session` / `send_message` / `get_message` manage sessions and messages; `list_quotas` / `get_usage_summary` report quotas and usage; `update_hud_settings` updates settings.
+**Q10: What do the 10 MCP tools do?**
+`list_sessions` / `start_session` / `send_message` / `get_message` manage sessions and messages; `list_quotas` / `get_usage_summary` report quotas and usage; `update_hud_settings` updates or previews HUD settings; `get_reset_radar` / `get_ai_briefing` / `get_free_token_deals` query vendor reset radar, AI briefings and free token deals.
 
 ### Update and uninstall
 
