@@ -46,8 +46,8 @@ Magpie Plugin Pack 包含两款互相独立、可单独安装的插件：**鹊�
 
 | 项目 | 内容 |
 | --- | --- |
-| 包名 / 版本 | `magpie-plugin-pack` · v0.4.0 |
-| 插件 | `magpie-nest` (v0.4.0) · `magpie-hud` (v0.4.0) |
+| 包名 / 版本 | `magpie-plugin-pack` · v0.4.1 |
+| 插件 | `magpie-nest` (v0.4.1) · `magpie-hud` (v0.4.1) |
 | 开源协议 | [Magpie Plugin Pack 社区许可协议 v2.0](https://github.com/hongmaple0820/magpie-plugin-pack/blob/main/LICENSE) — 发布的制品（npm 包、Release、文档）免费使用，含商业用途，无需申请；使用源码进行商业活动（fork、改造、再分发、白标托管）需付费书面授权；两种情形都必须保留署名与上游链接。 |
 | 环境要求 | Node.js >= 22（仅交互式 CLI 与开发校验需要；插件本身不依赖 Node 运行时）<br/>Magpie 桌面应用及其 `magpie` 命令行工具<br/>OpenCode v1 插件包形态；Windows / macOS / Linux 均可运行（桌面 HUD 平台差异见鹊楼平台支持表） |
 | 文档语言 | 简体中文 · English |
@@ -59,7 +59,7 @@ Magpie Plugin Pack 包含两款互相独立、可单独安装的插件：**鹊�
 
 ## 插件一览
 
-### 鹊巢 · 27 家 AI 渠道 · `magpie-nest` v0.4.0
+### 鹊巢 · 27 家 AI 渠道 · `magpie-nest` v0.4.1
 
 > 一次安装，27 家网页与 IDE AI 渠道各自登录、各自隔离。
 
@@ -133,7 +133,7 @@ node scripts/magpie-pack.mjs install --plugin nest --yes
   </tr>
 </table>
 
-### 鹊楼 · 桌面 HUD · `magpie-hud` v0.4.0
+### 鹊楼 · 桌面 HUD · `magpie-hud` v0.4.1
 
 > 给本机 Agent 装一块仪表盘：额度、用量、会话、消息全在上面，还能反过来指挥 Agent。
 

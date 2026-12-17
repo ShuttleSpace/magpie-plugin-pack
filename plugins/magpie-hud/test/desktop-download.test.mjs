@@ -10,6 +10,10 @@
 // GET /api/desktop 的 download.state 暴露给页面轮询。
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { desktopAssetSpec, desktopStatus, noteLaunch } from "../lib/desktop.mjs";
 import { createPageService } from "../lib/pageservice.mjs";
 
 function fakeEngine() {
@@ -21,8 +25,52 @@ function fakeEngine() {
 }
 
 test("POST /api/desktop {action:download} answers 202 immediately instead of blocking on the download", async () => {
-  const prev = process.env.MAGPIE_HUD_PAGE_PORT;
+  const prevPort = process.env.MAGPIE_HUD_PAGE_PORT;
+  const prevHome = process.env.MAGPIE_AGENTS_HOME;
+  const prevOffline = process.env.MAGPIE_HUD_OFFLINE;
+  const prevIntelOffline = process.env.MAGPIE_HUD_INTEL_OFFLINE;
+  const realFetch = globalThis.fetch;
+
+  const tempHome = mkdtempSync(join(tmpdir(), "mh-dl-api-"));
   delete process.env.MAGPIE_HUD_PAGE_PORT;
+  delete process.env.MAGPIE_HUD_OFFLINE;
+  delete process.env.MAGPIE_HUD_INTEL_OFFLINE;
+  process.env.MAGPIE_AGENTS_HOME = tempHome;
+
+  let released = false;
+  let releaseGate;
+  const gate = new Promise((resolve) => {
+    releaseGate = resolve;
+  });
+
+  globalThis.fetch = async (input, init) => {
+    const url = typeof input === "string" ? input : String(input?.url ?? "");
+    if (url.startsWith("http://127.0.0.1:") || url.startsWith("http://localhost:")) {
+      return realFetch(input, init);
+    }
+    if (released) {
+      throw new Error("test download cancelled");
+    }
+    await new Promise((resolve) => {
+      let settled = false;
+      const onDone = () => {
+        if (settled) return;
+        settled = true;
+        init?.signal?.removeEventListener("abort", onDone);
+        resolve();
+      };
+      gate.then(onDone);
+      if (init?.signal) {
+        if (init.signal.aborted) {
+          onDone();
+        } else {
+          init.signal.addEventListener("abort", onDone, { once: true });
+        }
+      }
+    });
+    throw new Error("test download cancelled");
+  };
+
   const service = createPageService({ port: 0, engine: fakeEngine() });
   const port = await service.start();
   try {
@@ -45,9 +93,42 @@ test("POST /api/desktop {action:download} answers 202 immediately instead of blo
     assert.ok(elapsed < 4000, `必须秒级返回（实测 ${elapsed}ms）；等下载完成就会再次触发 Failed to fetch`);
     assert.ok(body.download !== undefined, "响应要带上当前 download 状态，页面才知道从哪继续轮询");
     assert.ok(body.status !== undefined, "响应要带上 desktopStatus 快照");
+
+    if (desktopAssetSpec() !== null) {
+      assert.equal(body.download.state, "downloading");
+      const t2 = Date.now();
+      const res2 = await fetch(`http://127.0.0.1:${port}/api/desktop`, {
+        method: "POST",
+        headers: { origin: "null", "content-type": "application/json" },
+        body: JSON.stringify({ action: "download" }),
+        signal: AbortSignal.timeout(5000),
+      });
+      const elapsed2 = Date.now() - t2;
+      const body2 = await res2.json();
+      assert.equal(res2.status, 202);
+      assert.equal(body2.accepted, true);
+      assert.equal(body2.alreadyRunning, true);
+      assert.ok(elapsed2 < 1000, `重复请求应命中去重并秒级返回（实测 ${elapsed2}ms）`);
+    }
   } finally {
+    released = true;
+    releaseGate();
+    const deadline = Date.now() + 500;
+    while (desktopStatus({ probeExternal: false }).download.state === "downloading" && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    noteLaunch(null);
     await service.stop();
-    if (prev != null) process.env.MAGPIE_HUD_PAGE_PORT = prev;
+    globalThis.fetch = realFetch;
+    if (prevPort != null) process.env.MAGPIE_HUD_PAGE_PORT = prevPort;
+    else delete process.env.MAGPIE_HUD_PAGE_PORT;
+    if (prevHome != null) process.env.MAGPIE_AGENTS_HOME = prevHome;
+    else delete process.env.MAGPIE_AGENTS_HOME;
+    if (prevOffline != null) process.env.MAGPIE_HUD_OFFLINE = prevOffline;
+    else delete process.env.MAGPIE_HUD_OFFLINE;
+    if (prevIntelOffline != null) process.env.MAGPIE_HUD_INTEL_OFFLINE = prevIntelOffline;
+    else delete process.env.MAGPIE_HUD_INTEL_OFFLINE;
+    rmSync(tempHome, { recursive: true, force: true });
   }
 });
 

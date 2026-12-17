@@ -123,9 +123,12 @@ function failMarkPath(bin = desktopBinary()) {
 let lastLaunch = null;
 let downloadState = { state: "idle", asset: null, tag: null, bytes: 0, error: null, at: null };
 let inflightDownload = null;
+const EXTERNAL_PROBE_TTL_MS = 2000;
+let externalProbeCache = null; // { key, pids, at }
 
 /** 记下这一次拉起的结果（index.mjs 在插件装载时调；传 null 清空本进程记忆）。 */
 export function noteLaunch(result) {
+  externalProbeCache = null;
   if (result == null) {
     lastLaunch = null;
     return null;
@@ -138,13 +141,20 @@ export function noteLaunch(result) {
  * 跨进程探测正在运行的原生桌面 HUD 进程 PID（供独立 CLI 的 status / doctor 使用）。
  * Windows 走 tasklist CSV 精确按镜像名匹配（避免 PowerShell 冷启动开销，且兼容中英系统语言）；
  * macOS / Linux 走 pgrep -f（避免 Linux /proc/comm 15 字符截断）。
+ * 默认走短 TTL 内存缓存（2s），避免高频轮询 / 并发状态查询反复同步阻塞事件循环。
  */
 export function detectExternalDesktopPids({
   binName,
   platform = process.platform,
   spawnSyncImpl = spawnSync,
+  ttlMs = EXTERNAL_PROBE_TTL_MS,
 } = {}) {
   if (!binName || typeof binName !== "string") return [];
+  const useCache = spawnSyncImpl === spawnSync && ttlMs > 0;
+  const cacheKey = `${platform}:${binName}`;
+  if (useCache && externalProbeCache && externalProbeCache.key === cacheKey && (Date.now() - externalProbeCache.at) < ttlMs) {
+    return [...externalProbeCache.pids];
+  }
   const pids = [];
   try {
     if (platform === "win32") {
@@ -179,6 +189,9 @@ export function detectExternalDesktopPids({
       }
     }
   } catch { /* best-effort probe */ }
+  if (useCache) {
+    externalProbeCache = { key: cacheKey, pids: [...pids], at: Date.now() };
+  }
   return pids;
 }
 

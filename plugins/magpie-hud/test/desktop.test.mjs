@@ -314,3 +314,44 @@ test("desktopStatus probes external process only when lastLaunch is unset", asyn
   assert.equal(stopped.reason, "已按设置关闭");
   noteLaunch(null);
 });
+
+test("detectExternalDesktopPids skips cache for custom spawnSyncImpl and desktopStatus respects probeExternal:false", async () => {
+  const { detectExternalDesktopPids, desktopStatus, noteLaunch } = await import("../lib/desktop.mjs");
+
+  let callCount = 0;
+  const outputs = [
+    '"magpie-hud-native.exe","11111","Console","1","10,000 K"\r\n',
+    '"magpie-hud-native.exe","22222","Console","1","10,000 K"\r\n',
+  ];
+  const fakeSpawn = () => {
+    const out = outputs[Math.min(callCount, outputs.length - 1)];
+    callCount++;
+    return { status: 0, stdout: out };
+  };
+
+  const first = detectExternalDesktopPids({
+    binName: "magpie-hud-native.exe",
+    platform: "win32",
+    spawnSyncImpl: fakeSpawn,
+  });
+  const second = detectExternalDesktopPids({
+    binName: "magpie-hud-native.exe",
+    platform: "win32",
+    spawnSyncImpl: fakeSpawn,
+  });
+  assert.deepEqual(first, [11111]);
+  assert.deepEqual(second, [22222]);
+  assert.equal(callCount, 2);
+
+  let probeCalls = 0;
+  noteLaunch(null);
+  const st = desktopStatus({
+    probeExternal: false,
+    spawnSyncImpl: () => {
+      probeCalls++;
+      return { status: 0, stdout: '"magpie-hud-native.exe","33333","Console","1","10,000 K"\r\n' };
+    },
+  });
+  assert.equal(probeCalls, 0);
+  assert.equal(st.external, false);
+});

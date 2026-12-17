@@ -642,13 +642,14 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
           const boundPort = server.listening ? server.address().port : port;
 
           if (action === "download") {
-            const current = desktopStatus().download;
+            const current = desktopStatus({ probeExternal: false }).download;
             if (current?.state === "downloading") {
+              const status = desktopStatus();
               send(202, "application/json; charset=utf-8", JSON.stringify({
                 accepted: true,
                 alreadyRunning: true,
-                download: current,
-                status: desktopStatus(),
+                download: status.download,
+                status,
               }));
               return;
             }
@@ -666,10 +667,11 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
               });
             // 让 brand-new 的 downloading 状态先落到 desktopStatus() 里再回复
             await new Promise((r) => setTimeout(r, 30));
+            const status = desktopStatus();
             send(202, "application/json; charset=utf-8", JSON.stringify({
               accepted: true,
-              download: desktopStatus().download,
-              status: desktopStatus(),
+              download: status.download,
+              status,
             }));
             void task; // 后台任务不阻塞响应
             return;

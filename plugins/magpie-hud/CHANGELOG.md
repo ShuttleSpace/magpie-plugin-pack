@@ -1,5 +1,12 @@
 # 变更记录 · 鹊楼 (magpie-hud)
 
+## 0.4.1 — 2026-12-18
+
+### 桌面探测、下载响应与测试加固
+- **跨进程桌面 HUD 探测（`lib/desktop.mjs`、`lib/lifecycle.mjs`）**：新增 Windows `tasklist` CSV / POSIX `pgrep -f` 跨进程探测与 13 维体检文案对齐（`webapp/app/view-settings.mjs`），解决独立 CLI `status` / `doctor` 将宿主已拉起的 HUD 误报为未运行的问题。
+- **异步下载接口与事件循环防阻塞（`lib/pageservice.mjs`、`lib/desktop.mjs`）**：修复 `POST /api/desktop {action:"download"}` 单次请求触发 3 次同步 `tasklist` 的阻塞问题（预检查改用 `desktopStatus({ probeExternal: false })` 并复用单次 `desktopStatus()`），为 `detectExternalDesktopPids` 增加 2 秒短 TTL 内存缓存（`noteLaunch()` 清缓存，自定义 `spawnSyncImpl` 不走缓存）。
+- **回归测试加固（`test/desktop-download.test.mjs`、`test/desktop.test.mjs`、`test/v6-overhaul.test.mjs`）**：隔离下载回归用例的外网请求并验证重复请求去重，补充 `probeExternal: false` 与自定义 `spawnSyncImpl` 单测，并将并发压测提升至 100 并发全接口预热及总耗时护栏（`magpie-hud` 321/321 全通过）。
+
 ## 0.4.0 — 2026-12-17
 
 围绕 HUD v8（双形态六维交互、双引擎流式语音、桌宠物理与便签）与 v9（设置草案隔离、高危审批护栏、Rust 原生壳模块化、本地 BM25 分层记忆与预算治理、安全皮肤包、Ed25519 原子更新、13 维体检自愈）完成五阶段全量升级。

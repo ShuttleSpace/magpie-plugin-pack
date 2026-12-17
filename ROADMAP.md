@@ -1,6 +1,6 @@
 # 更新路线图 / Roadmap
 
-> 最后更新：2026-12-17 · 当前版本：v0.4.0
+> 最后更新：2026-12-18 · 当前版本：v0.4.1
 > 路线图表达方向而非合同；已完成项记录在 [CHANGELOG.md](./CHANGELOG.md)，官网同步展示在 [hongmaple0820.github.io/magpie-plugin-pack/#roadmap](https://hongmaple0820.github.io/magpie-plugin-pack/#roadmap)。
 
 ## 正在进行 / Now

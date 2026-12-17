@@ -1,6 +1,6 @@
 {
   "name": "magpie-plugin-pack",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "description": "Two magpie plugins: magpie-nest — 27 web-session AI channels in one install; magpie-hud — a desktop HUD for local AI coding agents (105+ host-aligned agents, 27 session scanners, panel + ten MCP tools).",
   "author": "鸿枫 / hongmaple <2496155694@qq.com> (https://scale-os.hongmaple.top/)",

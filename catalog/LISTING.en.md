@@ -46,8 +46,8 @@ Magpie Plugin Pack ships two independent, separately installable plugins. **Nest
 
 | Item | Details |
 | --- | --- |
-| Package / version | `magpie-plugin-pack` · v0.4.0 |
-| Plugins | `magpie-nest` (v0.4.0) · `magpie-hud` (v0.4.0) |
+| Package / version | `magpie-plugin-pack` · v0.4.1 |
+| Plugins | `magpie-nest` (v0.4.1) · `magpie-hud` (v0.4.1) |
 | License | [Magpie Plugin Pack Community License v2.0](https://github.com/hongmaple0820/magpie-plugin-pack/blob/main/LICENSE) — Released artifacts (npm packages, releases, docs) are free to use, including commercial use, with no application needed. Commercial use of the source code (forking, modifying, redistributing, white-label hosting) requires a paid written license. Attribution and upstream links are required in both cases. |
 | Requirements | Node.js >= 22 (interactive CLI and dev checks only; the plugins have no Node runtime requirement)<br/>The Magpie desktop app and its `magpie` CLI<br/>OpenCode v1 plugin package format; runs on Windows, macOS and Linux (see the HUD platform table for desktop differences) |
 | Doc languages | 简体中文 · English |
@@ -59,7 +59,7 @@ Magpie Plugin Pack ships two independent, separately installable plugins. **Nest
 
 ## Plugins
 
-### Magpie Nest · 27 AI Channels · `magpie-nest` v0.4.0
+### Magpie Nest · 27 AI Channels · `magpie-nest` v0.4.1
 
 > One install, 27 web and IDE AI channels — each with its own login and isolation.
 
@@ -133,7 +133,7 @@ node scripts/magpie-pack.mjs install --plugin nest --yes
   </tr>
 </table>
 
-### Magpie HUD · Desktop Dashboard · `magpie-hud` v0.4.0
+### Magpie HUD · Desktop Dashboard · `magpie-hud` v0.4.1
 
 > A dashboard for your local agents: quotas, usage, sessions and messages in one place, plus 10 MCP tools that let agents talk to each other.
 

@@ -2,16 +2,16 @@
    Mirrors ROADMAP.md and CHANGELOG.md in the repository root, and `version` mirrors package.json.
    Update all three together; scripts/site-check.mjs fails the build when they drift. */
 window.MAGPIE_RELEASES = {
-  version: '0.4.0',
-  updated: '2026-12-17',
+  version: '0.4.1',
+  updated: '2026-12-18',
   roadmap: [
     {
       id: 'now',
       status: 'now',
       titleZh: '正在进行',
       titleEn: 'Now',
-      scopeZh: 'v0.4.0 · 主线',
-      scopeEn: 'v0.4.0 · mainline',
+      scopeZh: 'v0.4.1 · 主线',
+      scopeEn: 'v0.4.1 · mainline',
       items: [
         {
           zh: '跨平台原生体验与签名离线分发：收敛 macOS / Linux 与 Windows 在托盘、点击穿透、全局快捷键与窗口前置上的差异，并将 Ed25519 验签接入离线整包与 Release 流水线。',
@@ -66,9 +66,25 @@ window.MAGPIE_RELEASES = {
   ],
   changelog: [
     {
+      version: '0.4.1',
+      date: '2026-12-18',
+      current: true,
+      itemsZh: [
+        '**鹊楼 HUD 跨进程探测与下载响应优化（`lib/desktop.mjs`、`lib/pageservice.mjs`）**：新增跨进程桌面 HUD PID 探测（Windows `tasklist` CSV / POSIX `pgrep -f`）并对齐 13 维体检文案，避免独立 CLI `status` / `doctor` 将宿主已拉起的 HUD 误报为未运行；修复 `POST /api/desktop {action:"download"}` 单次请求触发 3 次同步 `tasklist` 阻塞事件循环（预检查改用 `desktopStatus({ probeExternal: false })` 并复用单次 `desktopStatus()`），为 `detectExternalDesktopPids` 增加 2 秒短 TTL 内存缓存（`noteLaunch()` 自动清除，自定义 `spawnSyncImpl` 不走缓存）。',
+        '**测试隔离与高负载压测加固（`plugins/magpie-hud/test/`）**：隔离 `test/desktop-download.test.mjs` 外网请求并补齐重复受理去重校验，在 `test/desktop.test.mjs` 补充 `probeExternal: false` 与自定义 `spawnSyncImpl` 单测，并将 `test/v6-overhaul.test.mjs` 并发压测扩大至 100 并发全接口预热及总耗时护栏。',
+        '**鹊巢 (magpie-nest) 0.4.1**：对齐 `0.4.1` 主版本，27 家渠道离线巡检与 300 项单测全部通过，保持零运行时依赖。',
+        '**CI 与文档门禁**：规范化文档同步脚本 CRLF 比对并为 `LICENSE` 强制 LF（`.gitattributes`、`scripts/sync-docs.mjs`、`scripts/site-check.mjs`）。'
+      ],
+      itemsEn: [
+        '**Magpie HUD external-process probe & async download fix (`lib/desktop.mjs`, `lib/pageservice.mjs`)**: added cross-process desktop HUD PID detection (Windows `tasklist` CSV / POSIX `pgrep -f`) and aligned 13-dimension Doctor copy so standalone CLI `status` / `doctor` no longer misreport host-launched HUDs as stopped; fixed `POST /api/desktop {action:"download"}` triggering 3 synchronous `tasklist` probes on the event loop by pre-checking `desktopStatus({ probeExternal: false })` and reusing a single `desktopStatus()` call, and added a 2s short-TTL memory cache to `detectExternalDesktopPids` (cleared in `noteLaunch()`, bypassed for custom `spawnSyncImpl`).',
+        '**Test isolation & high-load stress hardening (`plugins/magpie-hud/test/`)**: isolated external network requests in `test/desktop-download.test.mjs` with duplicate-request dedupe assertions, added `probeExternal: false` and custom `spawnSyncImpl` unit tests in `test/desktop.test.mjs`, and expanded `test/v6-overhaul.test.mjs` to 100 concurrent requests with full-endpoint warm-up and a wall-time guard.',
+        '**Magpie Nest 0.4.1**: aligned to `0.4.1` with all 27 channels passing offline smoke checks and 300 unit tests passing while keeping zero runtime dependencies.',
+        '**CI & doc sync gates**: normalized CRLF comparison in doc sync checks and enforced LF for `LICENSE` (`.gitattributes`, `scripts/sync-docs.mjs`, `scripts/site-check.mjs`).'
+      ]
+    },
+    {
       version: '0.4.0',
       date: '2026-12-17',
-      current: true,
       itemsZh: [
         '**鹊楼 HUD 双形态与六维交互（v8 Phase 1 + v9 Phase 1）**：收敛桌面形态为常规悬浮条（`bar`）与刘海屏（`notch`），自动迁移旧版 `dock` / `orb` 配置并清理冗余样式；补齐六维交互矩阵（单击 / 双击 / 长按 / 右键 / 滚轮 / 全局快捷键）与微环遥测胶囊（<= 96px）；`package.json` 与 `lib/tools.mjs` 全面对齐 **10 个 MCP 工具**，新增设置草案隔离预览（`/api/settings/draft`，含 TTL 过期与误读诊断）并在 HUD 顶栏提供内联接受/放弃横幅。',
         '**高危命令审批护栏（v9 Phase 2）**：新增零依赖 POSIX / Windows Shell 混淆还原与风险定级引擎（`lib/safety/`），精准拦截 32 类混淆绕过攻击载荷（14 类常规开发命令零误报）；`critical` 级别审批在审批卡与小鹊对话中强制禁用「总是允许」与盲批，要求二次确认。',

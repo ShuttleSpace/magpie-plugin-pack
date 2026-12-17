@@ -1,6 +1,6 @@
 [package]
 name = "magpie-hud-native"
-version = "0.4.0"
+version = "0.4.1"
 edition = "2021"
 
 # 外壳只做三件事：开一个无边框置顶窗口、把插件的紧凑页面（/hud.html）放进去、

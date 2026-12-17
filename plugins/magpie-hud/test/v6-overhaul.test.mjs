@@ -310,7 +310,7 @@ test("network resilience: offline zero-fetch, blackout circuit-breaker and 9-dim
   assert.ok(healed.actions.some((a) => a.id === "network-connectivity" && a.status === "fixed"));
 }, { offline: false }));
 
-test("high-load stress: 520 sessions + 100,000 ledger rows + 50 concurrent requests without blocking", withTempEnv(async (home) => {
+test("high-load stress: 520 sessions + 100,000 ledger rows + 100 concurrent requests without blocking", withTempEnv(async (home) => {
   const cfgDir = join(home, ".config", "magpie");
   const cacheDir = join(home, ".cache", "magpie");
   const claudeDir = join(home, ".claude", "projects", "stress-proj");
@@ -349,16 +349,12 @@ test("high-load stress: 520 sessions + 100,000 ledger rows + 50 concurrent reque
   assert.equal(tokWarm.totals.events, 500);
   assert.equal(tokWarm.totals.in, 500 * 800);
 
-  // 4. 启动本地服务并打 50 并发混合请求压测
+  // 4. 启动本地服务并打 100 并发混合请求压测
   const engine = await bridgeEngine();
   const svc = createPageService({ port: 0, engine });
   const port = await svc.start();
   try {
     const base = `http://127.0.0.1:${port}`;
-    // 先预热 1 次快照
-    const pre = await fetch(`${base}/api/hud-snapshot?period=24h&scope=all`);
-    assert.equal(pre.status, 200);
-
     const endpoints = [
       "/api/hud-snapshot?period=24h&scope=all",
       "/api/tokens?period=24h&scope=gateway",
@@ -366,9 +362,17 @@ test("high-load stress: 520 sessions + 100,000 ledger rows + 50 concurrent reque
       "/api/quotas",
       "/api/network",
     ];
+    // 先对全部 5 个目标接口各预热 1 次，避免首命中冷路径抖动计入并发样本
+    for (const ep of endpoints) {
+      const pre = await fetch(`${base}${ep}`);
+      assert.equal(pre.status, 200);
+      await pre.text();
+    }
+
+    const concurrency = 100;
     const t0 = performance.now();
     const latencies = await Promise.all(
-      Array.from({ length: 50 }, async (_, idx) => {
+      Array.from({ length: concurrency }, async (_, idx) => {
         const st = performance.now();
         const r = await fetch(base + endpoints[idx % endpoints.length]);
         assert.equal(r.status, 200);
@@ -379,7 +383,8 @@ test("high-load stress: 520 sessions + 100,000 ledger rows + 50 concurrent reque
     const totalWallMs = performance.now() - t0;
     latencies.sort((a, b) => a - b);
     const p99 = latencies[Math.min(latencies.length - 1, Math.floor(latencies.length * 0.99))];
-    assert.ok(p99 < 400, `50 并发压测 P99 应低于 400ms，实际 ${p99.toFixed(1)}ms（总耗时 ${totalWallMs.toFixed(1)}ms）`);
+    assert.ok(p99 < 400, `${concurrency} 并发压测 P99 应低于 400ms，实际 ${p99.toFixed(1)}ms（总耗时 ${totalWallMs.toFixed(1)}ms）`);
+    assert.ok(totalWallMs < 1500, `${concurrency} 并发压测总耗时应低于 1500ms，实际 ${totalWallMs.toFixed(1)}ms（P99 ${p99.toFixed(1)}ms）`);
   } finally {
     await svc.stop();
   }
