@@ -1,13 +1,26 @@
-// 形态 1：标准屏灵动药丸（Bar Mode）+ 全局共享高工艺展开抽屉（Bar / Notch / Orb / Dock 复用）。
+// 形态 1：常规屏悬浮胶囊（Standard / Bar Mode）+ 双形态共享高工艺展开抽屉（v8）
 // 升级亮点：
-//   - 收起态直接呈现用户可控的多 Engine 圆形徽标列（带实时工作流光、待办脉冲与一键切入）
-//   - 展开抽屉支持单 Engine 聚焦栏、实时权限审批/问答快回、一键前置/启动目标 Agent 应用或恢复 CLI 会话
+//   - 彻底移除品牌 Logo、常驻三点抓手与多余星环切换键，整条空白区天然支持六维手势
+//   - 右侧收敛为极简「微环遥测胶囊（≤ 90px）」，滚轮切换 额度/Token/花费/重置，释放 60%+ 宽度
+//   - 内联毛玻璃右键菜单 + 单 Engine 聚焦指令框 + 双标签页抽屉（工作台 / 额度与重置）
 import { api } from "../shared/api.mjs";
 import { agentAvatar, askCard, attachTooltip, el, equalizer, linearMeter } from "../shared/components.mjs";
-import { ago, buildResetCarouselItems, fmtMoney, fmtPct, freshnessInfo, phaseText, quotaMetric, shortNum, shortUntil, until, upcomingResets } from "../shared/format.mjs";
+import { ago, fmtMoney, fmtPct, freshnessInfo, phaseText, quotaMetric, shortNum, until, upcomingResets } from "../shared/format.mjs";
 import { clientMeta, uiIcon } from "../shared/icons.mjs";
-import { computeAdaptiveBudget, mountCarousel, stopCarousel, wireScrollStrip } from "./adaptive.mjs";
+import { computeAdaptiveBudget, stopCarousel, wireScrollStrip } from "./adaptive.mjs";
 import { buildEngineChip, STATUS_LEGEND, statusLabel } from "./engine-bar.mjs";
+import { bindGestures, buildHudContextMenu } from "./interaction.mjs";
+import { buildMicroTelemetry } from "./telemetry.mjs";
+
+let drawerTab = "work"; // "work"（工作台） | "quota"（额度与重置）
+
+export function setDrawerTab(next) {
+  if (next === "work" || next === "quota") drawerTab = next;
+}
+
+export function getDrawerTab() {
+  return drawerTab;
+}
 
 export function buildDrawer(ctx) {
   const {
@@ -32,8 +45,116 @@ export function buildDrawer(ctx) {
     drawer.append(stale);
   }
 
-  // 0. 单 Engine 聚焦栏（点击某个 Engine 徽标后展示 + 内联快捷下发指令闭环）
+  // 0. 顶部高工艺单行控制栏：严格双形态切换（常规屏 / 刘海屏）+ 精简工具组
+  const topCtrl = el("div", "hd-top-ctrl");
+  const modeGrp = el("div", "hd-ctrl-seg");
+  for (const [mId, lbl] of [["bar", "常规屏"], ["notch", "刘海屏"]]) {
+    const isOn = (ctx.mode === "notch" ? "notch" : "bar") === mId;
+    const mb = el("button", `hd-seg-btn${isOn ? " on" : ""}`, lbl);
+    mb.type = "button";
+    mb.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      if (!isOn) onSwitchMode(mId);
+    });
+    modeGrp.append(mb);
+  }
+  topCtrl.append(modeGrp);
+
+  const quickActs = el("div", "hd-ctrl-acts");
+  const isMinimal = settings?.hudTelemetryStyle === "minimal";
+  const topTeleBtn = el("button", `hd-tool-chip${isMinimal ? " on" : ""}`, isMinimal ? "微环:极简" : "微环:紧凑");
+  topTeleBtn.type = "button";
+  attachTooltip(topTeleBtn, "切换右侧微环遥测密度（极简微环 / 紧凑微环）");
+  topTeleBtn.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    ctx.onPatchSettings?.({ hudTelemetryStyle: isMinimal ? "compact" : "minimal" });
+  });
+
+  const privOnNow = Boolean(settings?.privacyMode);
+  const topPrivBtn = el("button", `hd-tool-chip${privOnNow ? " on" : ""}`, privOnNow ? "隐私:开" : "隐私");
+  topPrivBtn.type = "button";
+  attachTooltip(topPrivBtn, "隐私脱敏模式 (P) · 也可长按右侧微环临时开启");
+  topPrivBtn.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    ctx.onPatchSettings?.({ privacyMode: !privOnNow });
+  });
+
+  const petFlyOnNow = settings?.pet?.freeFlight !== false;
+  const topFlyBtn = el("button", `hd-tool-chip${petFlyOnNow ? " on" : ""}`, petFlyOnNow ? "小鹊飞" : "小鹊静");
+  topFlyBtn.type = "button";
+  attachTooltip(topFlyBtn, "切换小鹊自由飞翔 / 安静停栖");
+  topFlyBtn.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    ctx.onTogglePetFlight?.(!petFlyOnNow);
+  });
+
+  const topRefreshBtn = el("button", "hd-tool-chip", "刷新");
+  topRefreshBtn.type = "button";
+  attachTooltip(topRefreshBtn, "重扫本地会话并强刷额度 (R)");
+  topRefreshBtn.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    topRefreshBtn.textContent = "…";
+    ctx.onForceRefreshState?.();
+    ctx.onForceRefreshQuotas?.();
+  });
+
+  const topCfgBtn = el("button", "hd-tool-chip", "设置");
+  topCfgBtn.type = "button";
+  topCfgBtn.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    ctx.onOpenSettings?.();
+  });
+
+  quickActs.append(topTeleBtn, topPrivBtn, topFlyBtn, topRefreshBtn, topCfgBtn);
+  topCtrl.append(quickActs);
+  drawer.append(topCtrl);
+
+  // 0.2 实时操作回执条
+  if (ctx.hudNotice?.text) {
+    const nb = el("div", `hd-notice ${ctx.hudNotice.kind || "ok"}`, ctx.hudNotice.text);
+    drawer.append(nb);
+  }
+
+  // 0.3 抽屉双标签页导航（会话与审批 / 额度与重置）
+  const allAsksForTab = (channel?.asks ?? []).filter((a) => !a.answered);
+  const runningTotal = (sessions ?? []).filter((s) => s.state === "running" || s.pending).length;
   const activeEng = selectedEngine ? (engines?.all ?? []).find((e) => e.id === selectedEngine) : null;
+  if (activeEng || allAsksForTab.length > 0) drawerTab = "work";
+
+  const tabBar = el("div", "hd-tabs");
+  const workPane = el("div", "hd-pane");
+  const quotaPane = el("div", "hd-pane");
+  workPane.hidden = drawerTab !== "work";
+  quotaPane.hidden = drawerTab !== "quota";
+
+  const workTabBtn = el("button", `hd-tab${drawerTab === "work" ? " on" : ""}`);
+  workTabBtn.type = "button";
+  workTabBtn.append(el("span", "", "会话与审批"));
+  if (allAsksForTab.length > 0) workTabBtn.append(el("b", "hd-tab-badge warn", String(allAsksForTab.length)));
+  else if (runningTotal > 0) workTabBtn.append(el("b", "hd-tab-badge ok", String(runningTotal)));
+
+  const quotaTabBtn = el("button", `hd-tab${drawerTab === "quota" ? " on" : ""}`);
+  quotaTabBtn.type = "button";
+  quotaTabBtn.append(el("span", "", "额度与重置"));
+  if ((recommendations?.rateLimited?.length ?? 0) > 0 || (recommendations?.atRisk?.length ?? 0) > 0) {
+    quotaTabBtn.append(el("b", "hd-tab-badge warn", "!"));
+  } else if (tokens?.totals?.total > 0) {
+    quotaTabBtn.append(el("b", "hd-tab-badge tabular privacy-blur", shortNum(tokens.totals.total)));
+  }
+
+  const switchDrawerTab = (next) => {
+    drawerTab = next;
+    workTabBtn.classList.toggle("on", next === "work");
+    quotaTabBtn.classList.toggle("on", next === "quota");
+    workPane.hidden = next !== "work";
+    quotaPane.hidden = next !== "quota";
+  };
+  workTabBtn.addEventListener("click", (ev) => { ev.stopPropagation(); switchDrawerTab("work"); });
+  quotaTabBtn.addEventListener("click", (ev) => { ev.stopPropagation(); switchDrawerTab("quota"); });
+  tabBar.append(workTabBtn, quotaTabBtn);
+  drawer.append(tabBar, workPane, quotaPane);
+
+  // 0.5 单 Engine 聚焦栏（支持单击聚焦 / 长按直达指令输入框）
   if (activeEng) {
     const spotWrap = el("div", "hd-spotlight-wrap");
     const spot = el("div", "hd-spotlight");
@@ -52,6 +173,12 @@ export function buildDrawer(ctx) {
     left.append(info);
 
     const acts = el("div", "hd-spot-acts");
+    const pinBtn = el("button", `mh-btn ghost xs${activeEng.pinned ? " is-pinned" : ""}`, activeEng.pinned ? "已钉选" : "钉选");
+    pinBtn.type = "button";
+    pinBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      ctx.onTogglePinEngine?.(activeEng.id);
+    });
     const openApp = el("button", "mh-btn primary xs", activeEng.runningProc ? "切到窗口" : "打开应用");
     openApp.type = "button";
     openApp.addEventListener("click", (ev) => {
@@ -64,11 +191,10 @@ export function buildDrawer(ctx) {
       ev.stopPropagation();
       onSelectEngine?.(null);
     });
-    acts.append(openApp, clearBtn);
+    acts.append(pinBtn, openApp, clearBtn);
     spot.append(left, acts);
     spotWrap.append(spot);
 
-    // 支持快捷下发指令的客户端直接提供桌面内联输入框，无需切去完整面板
     const promptableClients = new Set(["dsh", "claude", "codex", "opencode", "mimocode", "gemini", "qwen"]);
     if (promptableClients.has(activeEng.id)) {
       const pRow = el("div", "hd-quick-prompt");
@@ -120,12 +246,16 @@ export function buildDrawer(ctx) {
       });
       pRow.append(inp, sendBtn);
       spotWrap.append(pRow, statusLine);
+
+      if (ctx.focusQuickPrompt) {
+        requestAnimationFrame(() => inp.focus?.());
+      }
     }
 
-    drawer.append(spotWrap);
+    workPane.append(spotWrap);
   }
 
-  // 1. 待你处理（最高优先级：实时审批与问答卡片，支持批准/拒绝/快速回复 + 打开目标 Agent）
+  // 1. 待你处理（最高优先级：实时审批与问答卡片）
   const allAsks = (channel?.asks ?? []).filter((a) => !a.answered);
   const asks = activeEng
     ? allAsks.filter((a) => String(a.sessionId || "").startsWith(activeEng.id + ":") || a.host === activeEng.id)
@@ -143,7 +273,7 @@ export function buildDrawer(ctx) {
         onOpenSession,
       }));
     }
-    drawer.append(sec);
+    workPane.append(sec);
   }
 
   // 2. 智能防爆 / 429 限流与备用渠道提醒
@@ -173,10 +303,10 @@ export function buildDrawer(ctx) {
     }
     txt.append(msg);
     alert.append(txt);
-    drawer.append(alert);
+    quotaPane.append(alert);
   }
 
-  // 3. 活跃与最近会话（每行支持一键打开目标 Agent / 跳转会话详情）
+  // 3. 活跃与最近会话
   const scoped = activeEng
     ? sessions.filter((s) => (s.client === "deepseek" ? "dsh" : s.client) === activeEng.id)
     : sessions;
@@ -225,7 +355,6 @@ export function buildDrawer(ctx) {
         const ts = s.evidence?.mtimeMs || s.recent?.lastWriteMs || s.mtimeMs;
         right.append(el("span", "", ts ? ago(ts) : phaseText(s)));
       }
-      // 一键打开/前置目标 Agent 窗口或恢复终端会话
       const jumpBtn = el("button", "hd-jump-btn");
       jumpBtn.type = "button";
       jumpBtn.append(uiIcon("external", 11));
@@ -240,9 +369,9 @@ export function buildDrawer(ctx) {
     }
   }
   sSec.append(ul);
-  drawer.append(sSec);
+  workPane.append(sSec);
 
-  // 3.5 状态颜色图例（一目了然区分 5 种状态点）
+  // 3.5 状态图例
   const leg = el("div", "hd-legend");
   for (const item of STATUS_LEGEND) {
     const row = el("span", "hd-leg-item");
@@ -251,9 +380,9 @@ export function buildDrawer(ctx) {
     row.append(dot, el("span", "", item.label));
     leg.append(row);
   }
-  drawer.append(leg);
+  workPane.append(leg);
 
-  // 4. 24h Token 计量看板（输入 / 输出 / 缓存命中 / 折算花费）
+  // 4. 24h Token 计量看板
   if (tokens?.totals) {
     const tSec = el("section", "hd-sec");
     const tHead = el("div", "hd-head");
@@ -275,10 +404,10 @@ export function buildDrawer(ctx) {
       tGrid.append(cell);
     }
     tSec.append(tGrid);
-    drawer.append(tSec);
+    quotaPane.append(tSec);
   }
 
-  // 5. 核心额度条（带新鲜度指示与一键强制刷新，陈旧 >30m 灰显标注，绝不误导）
+  // 5. 核心额度条（带新鲜度指示与一键强制刷新）
   const scopedProviders = activeEng
     ? providers.filter((p) => p.provider === activeEng.id || p.provider === (activeEng.id === "dsh" ? "deepseek" : activeEng.id))
     : providers;
@@ -319,15 +448,15 @@ export function buildDrawer(ctx) {
       grid.append(row);
     }
     qSec.append(grid);
-    drawer.append(qSec);
+    quotaPane.append(qSec);
   }
 
-  // 6. 重置预告（按最近重置时间排序，最多展示 6 项并在列表内滚动，绝不撑乱抽屉）
+  // 6. 重置预测（最多展示 6 项，列表内滚动）
   const resets = upcomingResets(quotas, 6);
   if (resets.length) {
     const rSec = el("section", "hd-sec");
     const rHead = el("div", "hd-head");
-    rHead.append(el("h2", "", "重置预告"), el("span", "", `最近 ${resets.length} 项`));
+    rHead.append(el("h2", "", "重置预测"), el("span", "", `最近 ${resets.length} 项`));
     rSec.append(rHead);
     const rList = el("div", "hd-reset-list");
     for (const r of resets) {
@@ -346,10 +475,10 @@ export function buildDrawer(ctx) {
       rList.append(row);
     }
     rSec.append(rList);
-    drawer.append(rSec);
+    quotaPane.append(rSec);
   }
 
-  // 6.5 多源官方重置公告对比（AIHOT + Si Reset 交叉核验，严格区别于个人周期）
+  // 6.5 多源官方重置公告对比
   const intelProviders = intelResets?.providers ?? [];
   if (intelProviders.length && !activeEng) {
     const iSec = el("section", "hd-sec");
@@ -396,10 +525,10 @@ export function buildDrawer(ctx) {
       iGrid.append(chip);
     }
     iSec.append(iGrid);
-    drawer.append(iSec);
+    quotaPane.append(iSec);
   }
 
-  // 7. 已打开·空闲（仅后台进程挂机、无活跃会话的客户端，不污染主栏）
+  // 7. 已打开·空闲（后台挂机进程）
   const bgProcs = engines?.backgroundProcs ?? [];
   if (bgProcs.length && !activeEng) {
     const bgSec = el("section", "hd-sec");
@@ -419,10 +548,10 @@ export function buildDrawer(ctx) {
       bgRow.append(b);
     }
     bgSec.append(bgRow);
-    drawer.append(bgSec);
+    workPane.append(bgSec);
   }
 
-  // 7.5 快捷启动其余已安装但未运行 Engine（收在展开抽屉，不污染收起态桌面 HUD）
+  // 7.5 快捷启动其余已安装但未运行 Engine
   const inactive = engines?.inactiveInstalled ?? [];
   if (inactive.length && !activeEng) {
     const lSec = el("section", "hd-sec");
@@ -442,36 +571,10 @@ export function buildDrawer(ctx) {
       lRow.append(b);
     }
     lSec.append(lRow);
-    drawer.append(lSec);
+    workPane.append(lSec);
   }
 
-  // 7.8 快捷控制条：重扫会话 / 刷新额度 / 小鹊自由飞开关
-  const qTools = el("div", "hd-quick-tools");
-  const rescanBtn = el("button", "hd-tool-chip", "重扫会话");
-  rescanBtn.type = "button";
-  rescanBtn.addEventListener("click", (ev) => {
-    ev.stopPropagation();
-    rescanBtn.textContent = "扫描中…";
-    ctx.onForceRefreshState?.();
-  });
-  const refreshQBtn = el("button", "hd-tool-chip", "刷新额度");
-  refreshQBtn.type = "button";
-  refreshQBtn.addEventListener("click", (ev) => {
-    ev.stopPropagation();
-    refreshQBtn.textContent = "刷新中…";
-    ctx.onForceRefreshQuotas?.();
-  });
-  const petFlightOn = settings?.pet?.freeFlight !== false;
-  const flyBtn = el("button", `hd-tool-chip${petFlightOn ? " on" : ""}`, petFlightOn ? "小鹊自由飞 · 开" : "小鹊自由飞 · 关");
-  flyBtn.type = "button";
-  flyBtn.addEventListener("click", (ev) => {
-    ev.stopPropagation();
-    ctx.onTogglePetFlight?.(!petFlightOn);
-  });
-  qTools.append(rescanBtn, refreshQBtn, flyBtn);
-  drawer.append(qTools);
-
-  // 4.5 快捷透明度滑条（25%–100%，实时生效并热存）
+  // 8. 快捷透明度滑条（25%–100%，实时生效并热存）
   const opRow = el("div", "hd-opacity-row");
   const curAlpha = Math.min(1, Math.max(0.25, Number(settings?.opacity ?? 0.94)));
   const opVal = el("span", "hd-opacity-val tabular", `${Math.round(curAlpha * 100)}%`);
@@ -497,7 +600,7 @@ export function buildDrawer(ctx) {
   opRow.append(el("span", "hd-opacity-label", "透明度"), opSlider, opVal);
   drawer.append(opRow);
 
-  // 5. 底栏：用量 + 形态快切（药丸 / 刘海 / 星环）+ 指挥台
+  // 9. 底栏：用量 + 常规/刘海快切 + 设置 + 指挥台
   const foot = el("div", "hd-foot");
   const left = el("span", "privacy-blur");
   const tok = shortNum(tokens?.totals?.total);
@@ -507,18 +610,20 @@ export function buildDrawer(ctx) {
   foot.append(left);
 
   const acts = el("div", "hd-foot-acts");
-  const modeChoices = [
-    ["bar", "药丸"],
-    ["notch", "刘海"],
-    ["orb", "星环"],
-  ];
-  for (const [mId, lbl] of modeChoices) {
-    if (ctx.mode === mId) continue;
-    const b = el("button", "hd-link", lbl);
-    b.type = "button";
-    b.addEventListener("click", (ev) => { ev.stopPropagation(); onSwitchMode(mId); });
-    acts.append(b);
-  }
+  const isNotch = ctx.mode === "notch";
+  const swapModeBtn = el("button", "hd-link", isNotch ? "切常规屏" : "切刘海屏");
+  swapModeBtn.type = "button";
+  swapModeBtn.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    onSwitchMode(isNotch ? "bar" : "notch");
+  });
+  acts.append(swapModeBtn);
+
+  const cfgBtn = el("button", "hd-link");
+  cfgBtn.type = "button";
+  cfgBtn.append(uiIcon("settings", 11), document.createTextNode("设置"));
+  cfgBtn.addEventListener("click", (ev) => { ev.stopPropagation(); ctx.onOpenSettings?.(); });
+  acts.append(cfgBtn);
 
   const openBtn = el("button", "hd-link");
   openBtn.type = "button";
@@ -531,42 +636,71 @@ export function buildDrawer(ctx) {
   return drawer;
 }
 
+export function buildDraftBanner(ctx) {
+  const draft = ctx.settingsDraft;
+  if (!draft) return null;
+  const keys = Array.isArray(draft.changedKeys) ? draft.changedKeys : [];
+  const bar = el("div", "hd-draft-bar");
+  const label = el("span", "hd-draft-txt", `预览建议（${keys.slice(0, 3).join(", ") || "外观"}）`);
+  const acts = el("div", "hd-draft-acts");
+  const okBtn = el("button", "hd-draft-btn primary", "采纳");
+  okBtn.type = "button";
+  okBtn.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    ctx.onApplySettingsDraft?.();
+  });
+  const noBtn = el("button", "hd-draft-btn", "还原");
+  noBtn.type = "button";
+  noBtn.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    ctx.onDiscardSettingsDraft?.();
+  });
+  acts.append(okBtn, noBtn);
+  bar.append(label, acts);
+  return bar;
+}
+
 export function renderBarMode(root, ctx) {
   const {
-    state, tokens, quotas, channel, settings, providers, engines, budget: ctxBudget,
-    selectedEngine, expanded, onToggleExpand, onSelectEngine,
-    onLaunchEngine, onDrag, onSwitchMode, offline,
+    state, channel, settings, engines, budget: ctxBudget,
+    selectedEngine, expanded, contextMenu, onToggleExpand, onSelectEngine,
+    onLaunchEngine, onHoldEngine, onDrag, onSwitchMode, onOpenContextMenu,
+    onCloseContextMenu, onOpacityStep, offline,
   } = ctx;
   const budget = ctxBudget ?? computeAdaptiveBudget();
-  const polarity = settings?.quotaPolarity ?? "remaining";
   const isBottom = String(settings?.position || "").startsWith("bottom");
-  const shell = el("div", `hud-glass bar-shell ${expanded ? "is-expanded" : "is-collapsed"}${isBottom ? " dock-bottom" : ""}`);
+  const shell = el("div", `hud-glass bar-shell ${expanded ? "is-expanded" : "is-collapsed"}${isBottom ? " dock-bottom" : ""}${contextMenu ? " has-ctx-menu" : ""}`);
+
+  stopCarousel("bar-quota");
+  stopCarousel("notch-quota");
 
   const head = el("div", "bar-head");
-  head.addEventListener("mousedown", (ev) => {
-    if (ev.button !== 0 || ev.target.closest("button, [role='button']")) return;
-    onDrag();
+  // 彻底去 Logo 与常驻抓手：整条顶栏空白区域天然支持六维手势
+  bindGestures(head, {
+    ignoreClosest: "button, [role='button'], input, textarea",
+    dragThresholdPx: 6,
+    holdMs: 320,
+    onClick: () => onToggleExpand(),
+    onDblClick: () => onSwitchMode("notch"),
+    onHoldStart: () => onDrag(),
+    onDrag: () => onDrag(),
+    onContextMenu: () => onOpenContextMenu?.({ kind: "surface" }),
+    onWheel: (ev) => {
+      if (ev.target?.closest?.(".eng-strip")) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      onOpacityStep?.(ev.deltaY > 0 ? -0.04 : 0.04);
+    },
   });
-  head.addEventListener("dblclick", (ev) => {
-    if (ev.target.closest("button, [role='button']")) return;
-    onToggleExpand();
-  });
-
-  // 极细隐形拖拽抓手（无品牌 Logo 占位；整条顶栏空白处均可拖拽）
-  const grip = el("div", "bar-grip");
-  grip.setAttribute("aria-hidden", "true");
-  grip.append(el("i"), el("i"), el("i"));
-  attachTooltip(grip, "按住拖动位置，双击展开/收起");
-  head.append(grip);
 
   if (offline && !state) {
-    head.append(el("div", "hud-offline", "正在连接鹊楼服务…"));
+    head.append(el("div", "hud-offline", "连接本地服务中…"));
     shell.append(head);
     root.replaceChildren(shell);
-    return { w: Math.min(budget.barMaxW, 420) };
+    return { w: Math.min(budget.barMaxW, 320) };
   }
 
-  // 多 Engine 滚动容器：超多 Agent 时支持滚轮横向滚动 + 快捷左右按钮，严格限制总宽度绝不压住右侧额度条
+  // 多 Engine 横向滚动条
   const scrollWrap = el("div", "eng-scroll-wrap");
   const prevBtn = el("button", "eng-scroll-btn prev", "‹");
   prevBtn.type = "button";
@@ -575,7 +709,7 @@ export function renderBarMode(root, ctx) {
 
   const engStrip = el("div", "eng-strip");
   const shown = engines?.shown ?? [];
-  const showLabels = shown.length <= 4 && budget.tier !== "compact";
+  const showLabels = shown.length <= 3 && budget.tier !== "compact";
   if (shown.length) {
     for (const eng of shown) {
       engStrip.append(buildEngineChip(eng, {
@@ -584,14 +718,19 @@ export function renderBarMode(root, ctx) {
         showLabel: showLabels,
         onSelect: (e) => onSelectEngine(e.id),
         onLaunch: (e) => onLaunchEngine(e),
+        onHold: (e) => onHoldEngine?.(e),
+        onContextMenu: (e) => onOpenContextMenu?.({ kind: "agent", target: e }),
       }));
     }
   } else {
     const standby = el("button", "bar-pill standby");
     standby.type = "button";
-    standby.append(el("i", "standby-dot"), el("span", "", "待命中"));
-    attachTooltip(standby, "当前无运行中的 Agent，点击展开快捷启动已安装 Agent");
-    standby.addEventListener("click", () => onToggleExpand(true));
+    standby.append(el("i", "standby-dot"), el("span", "", "待命"));
+    attachTooltip(standby, "当前无活跃 Agent · 单击展开快捷启动 · 双击空白切刘海屏 · 右键菜单");
+    standby.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      onToggleExpand(true);
+    });
     engStrip.append(standby);
   }
 
@@ -610,154 +749,71 @@ export function renderBarMode(root, ctx) {
     const askPill = el("button", "bar-pill warn");
     askPill.type = "button";
     askPill.append(uiIcon("alert", 12), el("b", "", String(asksCount)), el("span", "", "待办"));
-    askPill.addEventListener("click", () => onToggleExpand(true));
+    askPill.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      onToggleExpand(true);
+    });
     attachTooltip(askPill, `${asksCount} 项审批/提问等你处理`);
     head.append(askPill);
   }
 
   head.append(el("span", "bar-sep"));
 
-  // 实时遥测簇：24h Token 计量 + 最紧额度 & 重置预告（直接可见，不藏在 tooltip 里）
-  const hasTokens = tokens?.totals != null;
-  if (hasTokens) {
-    const tokBtn = el("button", "bar-tok");
-    tokBtn.type = "button";
-    tokBtn.addEventListener("click", () => onToggleExpand());
-    const tokTop = el("div", "bt-top");
-    tokTop.append(
-      el("span", "bt-lbl", "24h"),
-      el("b", "bt-val tabular privacy-blur", shortNum(tokens.totals.total)),
-    );
-    const subParts = [];
-    if (tokens.cost?.usd > 0) subParts.push(fmtMoney(tokens.cost.usd, settings));
-    if (tokens.totals.cacheHitRate != null) subParts.push(`缓存${Math.round(tokens.totals.cacheHitRate * 100)}%`);
-    const tokSub = el("div", "bt-sub privacy-blur", subParts.join(" · ") || `${shortNum(tokens.totals.in)}↑`);
-    tokBtn.append(tokTop, tokSub);
-    attachTooltip(tokBtn, [
-      `24h Token: ${shortNum(tokens.totals.total)} (入 ${shortNum(tokens.totals.in)} / 出 ${shortNum(tokens.totals.out)})`,
-      tokens.totals.cacheHitRate != null ? `缓存命中: ${fmtPct(tokens.totals.cacheHitRate)}` : null,
-      tokens.cost?.usd > 0 ? `折算花费: ${fmtMoney(tokens.cost.usd, settings)}` : null,
-      "点击展开查看完整计量",
-    ].filter(Boolean).join("\n"));
-    head.append(tokBtn);
-  }
+  // 右侧极简「微环遥测胶囊」（≤ 90px，彻底消灭臃肿占位）
+  const { node: teleNode, width: telemetryW } = buildMicroTelemetry({
+    ...ctx,
+    onOpenQuotaTab: () => {
+      drawerTab = "quota";
+      onToggleExpand(true);
+    },
+  });
+  head.append(teleNode);
 
-  const qBox = el("div", "bar-quotas");
-  const activeIntelResets = settings?.intel?.injectHudCarousel !== false ? ctx.intelResets : null;
-  const carouselItems = buildResetCarouselItems(providers, quotas, { limit: 12, intelResets: activeIntelResets });
-  if (carouselItems.length > 0) {
-    mountCarousel("bar-quota", qBox, carouselItems, (box, item, { index, total, animate, next }) => {
-      const m = item.isOfficialAlert ? null : quotaMetric(item.usedPct, polarity);
-      const fr = item.isOfficialAlert ? null : freshnessInfo(item.freshness, item.readAtMs);
-      const isStale = Boolean(fr?.stale);
-      const itemEl = el("div", `bq-item${item.isOfficialAlert ? " is-official" : ""}${isStale ? " is-stale" : ""}`);
-      itemEl.setAttribute("role", "button");
-      itemEl.addEventListener("click", () => onToggleExpand());
-      const body = el("div", `bq-body${animate ? " bq-tick-in" : ""}`);
-      const pMeta = clientMeta(item.provider);
-      const top = el("div", "bq-top");
-
-      if (item.isOfficialAlert) {
-        top.append(
-          el("span", "bq-name", pMeta.short),
-          el("span", "bq-official-tag", item.badge || "公告"),
-        );
-        body.append(top);
-        const mid = el("div", "bq-mid");
-        mid.append(el("span", "bq-reset is-official", item.windowText || "即将重置"));
-        if (total > 1) {
-          const pager = el("button", "bq-pager", `${index + 1}/${total}`);
-          pager.type = "button";
-          pager.addEventListener("click", (ev) => {
-            ev.stopPropagation();
-            next();
-          });
-          mid.append(pager);
-        }
-        body.append(mid);
-      } else {
-        top.append(
-          el("span", "bq-name", pMeta.short),
-          isStale ? el("span", "bq-stale-tag", "陈旧") : null,
-          el("span", "bq-val " + (isStale ? "off" : m.level), m.value != null ? m.short : (item.resetsAt ? shortUntil(item.resetsAt) : item.runsOut || "—")),
-        );
-        body.append(top);
-
-        const mid = el("div", "bq-mid");
-        if (m.value != null) mid.append(linearMeter(m.barPct, isStale ? "off" : m.level));
-        else mid.append(el("span", "bq-reset", item.window || "额度"));
-        if (total > 1) {
-          const pager = el("button", "bq-pager", `${index + 1}/${total}`);
-          pager.type = "button";
-          pager.addEventListener("click", (ev) => {
-            ev.stopPropagation();
-            next();
-          });
-          mid.append(pager);
-        }
-        body.append(mid);
-
-        const resetTxt = isStale && item.readAtMs
-          ? `读于 ${ago(item.readAtMs)}`
-          : item.resetsAt
-            ? `↻ ${shortUntil(item.resetsAt)}`
-            : (item.runsOut || item.window || "");
-        if (resetTxt) body.append(el("div", "bq-reset", resetTxt));
-      }
-      itemEl.append(body);
-
-      const others = total > 1
-        ? carouselItems
-            .filter((it) => it.key !== item.key)
-            .slice(0, 3)
-            .map((it) => `${clientMeta(it.provider).short}: ${it.isOfficialAlert ? it.badge : (it.resetsAt ? shortUntil(it.resetsAt) : (it.runsOut || "额度"))}`)
-            .join(" · ")
-        : "";
-      attachTooltip(itemEl, [
-        item.isOfficialAlert ? `${item.name || pMeta.name} · 全网官方公告（非个人实时额度）` : `${item.name || pMeta.name} · 个人额度 · ${item.window}`,
-        item.isOfficialAlert ? item.windowText : (m.value != null ? m.display : null),
-        !item.isOfficialAlert && item.readAtMs ? `数据状态: ${fr?.label || "未知"}（读于 ${ago(item.readAtMs)}）` : null,
-        item.isOfficialAlert && item.quote ? item.quote : (!item.isOfficialAlert && item.resetsAt ? `重置: ${until(item.resetsAt)}` : (item.runsOut || null)),
-        others ? `轮播队列: ${others}` : null,
-        total > 1 ? "悬停暂停 · 滚轮/点序号切换 · 点击展开全部" : "点击展开详情",
-      ].filter(Boolean).join("\n"));
-      box.replaceChildren(itemEl);
-    }, { intervalMs: 4500 });
-  } else {
-    stopCarousel("bar-quota");
-    qBox.classList.add("is-cost");
-    const costText = fmtMoney(tokens?.cost?.usd, settings);
-    qBox.append(el("span", "bar-cost privacy-blur", costText));
-  }
-  head.append(qBox);
-
-  // 快捷切星环
-  const orbBtn = el("button", "bar-icon-btn");
-  orbBtn.type = "button";
-  orbBtn.append(uiIcon("orb", 14));
-  orbBtn.addEventListener("click", () => onSwitchMode("orb"));
-  attachTooltip(orbBtn, "切换圆形多 Engine 星环");
-  head.append(orbBtn);
-
-  // 展开 / 收起
+  // 单一极简展开/收起按钮（双击切换刘海屏、右键弹快捷菜单）
   const expBtn = el("button", "bar-icon-btn");
   expBtn.type = "button";
   const expIcon = isBottom ? (expanded ? "chevronDown" : "chevronUp") : (expanded ? "chevronUp" : "chevronDown");
   expBtn.append(uiIcon(expIcon, 14));
-  expBtn.addEventListener("click", () => onToggleExpand());
-  attachTooltip(expBtn, expanded ? "收起" : "展开详情");
+  bindGestures(expBtn, {
+    stopPropagation: true,
+    onClick: () => onToggleExpand(),
+    onDblClick: () => onSwitchMode("notch"),
+    onContextMenu: () => onOpenContextMenu?.({ kind: "surface" }),
+  });
+  attachTooltip(expBtn, expanded ? "收起 · 双击切刘海屏 · 右键菜单" : "展开详情 · 双击切刘海屏 · 右键菜单");
   head.append(expBtn);
 
+  const menuEl = contextMenu
+    ? buildHudContextMenu({
+        kind: contextMenu.kind,
+        target: contextMenu.target,
+        ctx: { ...ctx, mode: "bar" },
+        onClose: onCloseContextMenu,
+      })
+    : null;
+
+  const draftEl = buildDraftBanner(ctx);
+
   if (expanded && isBottom) {
-    shell.append(buildDrawer({ ...ctx, mode: "bar" }), head);
+    shell.append(buildDrawer({ ...ctx, mode: "bar" }));
+    if (menuEl) shell.append(menuEl);
+    if (draftEl) shell.append(draftEl);
+    shell.append(head);
   } else {
     shell.append(head);
+    if (draftEl) shell.append(draftEl);
+    if (menuEl) shell.append(menuEl);
     if (expanded) shell.append(buildDrawer({ ...ctx, mode: "bar" }));
   }
+
   root.replaceChildren(shell);
-  const perChip = showLabels ? 76 : 32;
-  const chipW = shown.length ? shown.length * perChip : 78;
-  const telemetryW = (hasTokens ? 88 : 0) + (carouselItems.length ? 112 : 56);
-  const dynamicW = Math.min(budget.barMaxW, Math.max(280, 102 + telemetryW + chipW + (asksCount > 0 ? 74 : 0)));
-  return { w: expanded ? Math.min(budget.barExpandedW, Math.max(dynamicW, Math.min(540, budget.barExpandedW))) : dynamicW };
+  const perChip = showLabels ? 74 : 32;
+  const chipW = shown.length ? shown.length * perChip : 64;
+  const dynamicW = Math.min(budget.barMaxW, Math.max(210, 68 + telemetryW + chipW + (asksCount > 0 ? 68 : 0)));
+  const needW = expanded
+    ? Math.min(budget.barExpandedW, Math.max(dynamicW, Math.min(520, budget.barExpandedW)))
+    : menuEl || draftEl
+      ? Math.max(dynamicW, 276)
+      : dynamicW;
+  return { w: needW };
 }

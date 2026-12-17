@@ -17,6 +17,8 @@ import { autoConnectAll, channelsOverview, syncInstalledHooks, uninstallAllHooks
 import { clearFailMark, desktopBinary, desktopCacheDir, desktopStatus, retryDesktop, stopAllHudProcesses } from "./desktop.mjs";
 import { readSettings, resetSettings, settingsPath, writeSettings } from "./settings.mjs";
 import { listTodos, todosPath } from "./todos.mjs";
+import { notesPath } from "./notes.mjs";
+import { verifyManifestSignature } from "./updater-verify.mjs";
 import {
   adaptiveTimeoutMs,
   getNetworkSnapshot,
@@ -1154,6 +1156,127 @@ export function runDoctor({ env = process.env, pkgDir = PLUGIN_ROOT, root = chan
     healable: netHealable,
   });
 
+  // 10. 便签存储完整性（pet-notes.json）
+  const ntPath = notesPath(env);
+  let notesOk = true;
+  let notesDetail = "pet-notes.json 结构完好（尚无便签）";
+  if (existsSync(ntPath)) {
+    try {
+      const parsed = JSON.parse(readFileSync(ntPath, "utf8"));
+      if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.items)) {
+        notesOk = false;
+        notesDetail = "pet-notes.json 缺少 items 数组";
+      } else {
+        notesDetail = `共 ${parsed.items.length} 篇随手便签，格式完好`;
+      }
+    } catch {
+      notesOk = false;
+      notesDetail = "pet-notes.json JSON 已损坏";
+    }
+  }
+  checks.push({
+    id: "notes-integrity",
+    label: "便签存储完整性",
+    status: notesOk ? "ok" : "bad",
+    detail: notesDetail,
+    healable: !notesOk,
+  });
+
+  // 11. 桌宠对话记忆完整性（pet-chat.json）
+  const chatFile = env.MAGPIE_HUD_PET_CHAT || join(agentsRoot(env), "pet-chat.json");
+  let chatOk = true;
+  let chatHealable = false;
+  let chatDetail = "pet-chat.json 结构完好（尚无对话记录）";
+  let chatNeedsTrim = false;
+  if (existsSync(chatFile)) {
+    try {
+      const parsed = JSON.parse(readFileSync(chatFile, "utf8"));
+      if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.messages)) {
+        chatOk = false;
+        chatHealable = true;
+        chatDetail = "pet-chat.json 缺少 messages 数组";
+      } else if (parsed.messages.length > 40) {
+        chatNeedsTrim = true;
+        chatHealable = true;
+        chatDetail = `pet-chat.json 含 ${parsed.messages.length} 条记录（超出 40 条上限，建议裁剪）`;
+      } else {
+        chatDetail = `共 ${parsed.messages.length} 条对话记忆，格式与上限完好`;
+      }
+    } catch {
+      chatOk = false;
+      chatHealable = true;
+      chatDetail = "pet-chat.json JSON 已损坏";
+    }
+  }
+  checks.push({
+    id: "pet-chat-integrity",
+    label: "小鹊对话记忆完整性",
+    status: !chatOk ? "bad" : (chatNeedsTrim ? "warn" : "ok"),
+    detail: chatDetail,
+    healable: chatHealable,
+  });
+
+  // 12. 语音转写引擎就绪度（离线模式跳过外网探针）
+  const petVoiceMode = settings?.pet?.voiceMode || "ptt";
+  const sttEngine = settings?.pet?.sttEngine || "auto";
+  const sttApiUrl = String(settings?.pet?.sttApiBaseUrl || "").trim();
+  const isOffline = net.profile === "offline" || env.MAGPIE_HUD_OFFLINE === "1" || settings?.network?.offlineMode;
+  let voiceStatus = "ok";
+  let voiceDetail = "";
+  if (petVoiceMode === "off") {
+    voiceDetail = "语音模式已关闭（零麦克风/守护进程占用）";
+  } else if (sttEngine === "api" && !sttApiUrl) {
+    voiceStatus = "warn";
+    voiceDetail = "已指定 OpenAI 兼容转写 API，但未配置 sttApiBaseUrl（将回退不可用）";
+  } else if (isOffline && sttEngine === "api") {
+    voiceStatus = "warn";
+    voiceDetail = "当前处于离线模式，已跳过远程转写 API 探针（建议切回 auto / sapi）";
+  } else if (process.platform === "win32") {
+    voiceDetail = sttApiUrl && !isOffline
+      ? `API 优先 + Windows 离线 SAPI 双引擎就绪（模式：${petVoiceMode}）`
+      : `Windows 离线 SAPI 语音引擎就绪（模式：${petVoiceMode}）`;
+  } else if (sttApiUrl) {
+    voiceDetail = `OpenAI 兼容转写 API 已配置（模式：${petVoiceMode}）`;
+  } else {
+    voiceStatus = "warn";
+    voiceDetail = `当前平台（${process.platform}）无内置 SAPI，请配置 sttApiBaseUrl 启用语音转写`;
+  }
+  checks.push({
+    id: "voice-readiness",
+    label: "语音转写引擎就绪度",
+    status: voiceStatus,
+    detail: voiceDetail,
+    healable: false,
+  });
+
+  // 13. 全局快捷键语法与冲突体检（hotkey-sanity）
+  const hk = settings?.hotkeys ?? {};
+  const hkEntries = [
+    ["voice", String(hk.voice || "").trim()],
+    ["toggleHud", String(hk.toggleHud || "").trim()],
+    ["summonPet", String(hk.summonPet || "").trim()],
+  ];
+  const validHkRe = /^[A-Za-z0-9+*_-]+$/;
+  const badHks = hkEntries.filter(([, v]) => v && !validHkRe.test(v));
+  const seenHks = new Map();
+  const dupHks = [];
+  for (const [k, v] of hkEntries) {
+    if (!v) continue;
+    const norm = v.toLowerCase();
+    if (seenHks.has(norm)) dupHks.push(`${seenHks.get(norm)} 与 ${k} 冲突(${v})`);
+    else seenHks.set(norm, k);
+  }
+  const hkBad = badHks.length > 0 || dupHks.length > 0;
+  checks.push({
+    id: "hotkey-sanity",
+    label: "全局快捷键合法性与冲突",
+    status: hkBad ? "warn" : "ok",
+    detail: hkBad
+      ? [...badHks.map(([k, v]) => `${k} 语法非法(${v})`), ...dupHks].join("；")
+      : `快捷键配置无冲突（语音 ${hk.voice || "未设"} · HUD ${hk.toggleHud || "未设"} · 召唤 ${hk.summonPet || "未设"}）`,
+    healable: hkBad,
+  });
+
   const okCount = checks.filter((c) => c.status === "ok").length;
   const badCount = checks.filter((c) => c.status === "bad").length;
   const warnCount = checks.filter((c) => c.status === "warn").length;
@@ -1171,7 +1294,7 @@ export function runDoctor({ env = process.env, pkgDir = PLUGIN_ROOT, root = chan
     },
     checks,
     network: net,
-    _internal: { badCaches, oldBinDirs, settingsOk, todosOk, net },
+    _internal: { badCaches, oldBinDirs, settingsOk, todosOk, notesOk, chatOk, chatNeedsTrim, chatFile, hkBad, net },
   };
 }
 
@@ -1298,6 +1421,46 @@ export function healSystem({
     }
     if (fixedBits.length) {
       actions.push({ id: "network-connectivity", status: "fixed", detail: fixedBits.join(" · ") });
+    }
+  }
+
+  // 9. 修复损坏的 pet-notes.json
+  if (!before._internal.notesOk) {
+    const ntPath = notesPath(env);
+    try {
+      if (existsSync(ntPath)) copyFileSync(ntPath, `${ntPath}.corrupt.${Date.now()}.bak`);
+      atomicWriteJson(ntPath, { version: 1, updatedAt: Date.now(), items: [] });
+      actions.push({ id: "notes-integrity", status: "fixed", detail: "已备份损坏便签文件并重建空便签本" });
+    } catch (err) {
+      actions.push({ id: "notes-integrity", status: "failed", detail: String(err?.message ?? err) });
+    }
+  }
+
+  // 10. 修复损坏或超长的 pet-chat.json
+  if (!before._internal.chatOk || before._internal.chatNeedsTrim) {
+    const cFile = before._internal.chatFile;
+    try {
+      if (!before._internal.chatOk) {
+        if (existsSync(cFile)) copyFileSync(cFile, `${cFile}.corrupt.${Date.now()}.bak`);
+        atomicWriteJson(cFile, { version: 1, updatedAt: Date.now(), messages: [] });
+        actions.push({ id: "pet-chat-integrity", status: "fixed", detail: "已备份损坏对话文件并重建空记录" });
+      } else {
+        const parsed = JSON.parse(readFileSync(cFile, "utf8"));
+        atomicWriteJson(cFile, { version: 1, updatedAt: Date.now(), messages: parsed.messages.slice(-40) });
+        actions.push({ id: "pet-chat-integrity", status: "fixed", detail: "已将对话历史裁剪至最近 40 条" });
+      }
+    } catch (err) {
+      actions.push({ id: "pet-chat-integrity", status: "failed", detail: String(err?.message ?? err) });
+    }
+  }
+
+  // 11. 修复冲突或语法非法的全局快捷键
+  if (before._internal.hkBad) {
+    try {
+      writeSettings({ hotkeys: { voice: "RightAlt", toggleHud: "Alt+Space", summonPet: "Alt+Shift+P" } });
+      actions.push({ id: "hotkey-sanity", status: "fixed", detail: "已恢复默认无冲突全局快捷键组合" });
+    } catch (err) {
+      actions.push({ id: "hotkey-sanity", status: "failed", detail: String(err?.message ?? err) });
     }
   }
 

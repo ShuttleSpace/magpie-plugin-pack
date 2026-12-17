@@ -3,7 +3,7 @@ import { agentAvatar, askCard, attachTooltip, el, equalizer, linearMeter } from 
 import { ago, fmtLatency, fmtMoney, fmtPct, freshnessInfo, phaseText, quotaMetric, shortNum, until } from "../shared/format.mjs";
 import { clientMeta, uiIcon } from "../shared/icons.mjs";
 import { api } from "../shared/api.mjs";
-import { mountOrUpdate3DReceipt } from "../shared/receipt3d.mjs";
+import { mountOrUpdate3DReceipt } from "../shared/receipt-webgl.mjs";
 import { resolveHudEngines, statusLabel } from "../hud/engine-bar.mjs";
 
 function buildChannelSetupCard(channels, onChanged) {

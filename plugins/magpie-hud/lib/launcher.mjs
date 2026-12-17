@@ -249,8 +249,11 @@ function psSingleQuote(s) {
   return "'" + String(s || "").replace(/'/g, "''") + "'";
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
- * 尝试前置已运行的桌面应用窗口（Windows 使用 Win32 SetForegroundWindow，macOS 使用 osascript）。
+ * 尝试前置已运行的桌面应用或终端窗口（参考 agent-hud-open navigation：
+ * 使用 EnumWindows 覆盖 Electron 多进程与最小化窗口，并经 AttachThreadInput 绕过 Win32 前台锁）。
  */
 async function focusRunningWindow(procNames, titleHint = "") {
   if (!procNames?.length) return false;
@@ -260,37 +263,74 @@ async function focusRunningWindow(procNames, titleHint = "") {
     const script = `
 Add-Type @"
 using System;
+using System.Text;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 public class MagpieWinFocus {
-  [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);
-  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
-  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
+  public delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int nCmdShow);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr h);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
+  [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowTextW(IntPtr h, StringBuilder sb, int max);
+
+  public static string FocusMatch(string[] names, string hint) {
+    var nameSet = new HashSet<string>(names, StringComparer.OrdinalIgnoreCase);
+    var pidName = new Dictionary<uint, string>();
+    foreach (var p in Process.GetProcesses()) {
+      try {
+        if (nameSet.Contains(p.ProcessName)) pidName[(uint)p.Id] = p.ProcessName;
+      } catch {}
+    }
+    if (pidName.Count == 0) return "";
+    IntPtr best = IntPtr.Zero;
+    int bestScore = -1;
+    string bestTitle = "";
+    string bestProc = "";
+    EnumWindows((h, l) => {
+      uint pid; GetWindowThreadProcessId(h, out pid);
+      if (!pidName.ContainsKey(pid)) return true;
+      var sb = new StringBuilder(256);
+      GetWindowTextW(h, sb, 256);
+      string title = sb.ToString().Trim();
+      if (string.IsNullOrEmpty(title)) return true;
+      bool vis = IsWindowVisible(h);
+      bool iconic = IsIconic(h);
+      if (!vis && !iconic) return true;
+      int score = vis ? 10 : 5;
+      if (!string.IsNullOrEmpty(hint) && title.IndexOf(hint, StringComparison.OrdinalIgnoreCase) >= 0) score += 50;
+      if (score > bestScore) { bestScore = score; best = h; bestTitle = title; bestProc = pidName[pid]; }
+      return true;
+    }, IntPtr.Zero);
+    if (best == IntPtr.Zero) return "";
+    if (IsIconic(best)) ShowWindow(best, 9); else ShowWindow(best, 5);
+    IntPtr fg = GetForegroundWindow();
+    uint fgPid; uint fgTid = fg != IntPtr.Zero ? GetWindowThreadProcessId(fg, out fgPid) : 0;
+    uint curTid = GetCurrentThreadId();
+    uint dummy; uint targetTid = GetWindowThreadProcessId(best, out dummy);
+    if (fgTid != 0 && fgTid != curTid) AttachThreadInput(curTid, fgTid, true);
+    if (targetTid != 0 && targetTid != curTid) AttachThreadInput(curTid, targetTid, true);
+    BringWindowToTop(best);
+    SetForegroundWindow(best);
+    if (fgTid != 0 && fgTid != curTid) AttachThreadInput(curTid, fgTid, false);
+    if (targetTid != 0 && targetTid != curTid) AttachThreadInput(curTid, targetTid, false);
+    return "FOCUSED:" + bestProc + "|" + bestTitle;
+  }
 }
 "@
 $names = @(${namesArr})
 $hint = ${hint}
-$matched = @()
-foreach ($p in (Get-Process | Where-Object { $_.MainWindowHandle -ne 0 })) {
-  foreach ($n in $names) {
-    if ($p.ProcessName -ieq $n) {
-      $matched += $p; break
-    }
-  }
-}
-$target = $null
-if ($hint -and $matched.Count -gt 1) {
-  $target = $matched | Where-Object { $_.MainWindowTitle -ilike "*$hint*" } | Select-Object -First 1
-}
-if (-not $target) { $target = $matched | Select-Object -First 1 }
-if ($target) {
-  $h = $target.MainWindowHandle
-  if ([MagpieWinFocus]::IsIconic($h)) { [MagpieWinFocus]::ShowWindowAsync($h, 9) | Out-Null }
-  else { [MagpieWinFocus]::ShowWindowAsync($h, 5) | Out-Null }
-  [MagpieWinFocus]::SetForegroundWindow($h) | Out-Null
-  Write-Output "FOCUSED:$($target.ProcessName)"
-}
+$res = [MagpieWinFocus]::FocusMatch($names, $hint)
+if ($res) { Write-Output $res }
 `;
-    const r = await psRun(script, 4500);
+    const r = await psRun(script, 5000);
     return r.stdout.includes("FOCUSED:");
   }
   if (process.platform === "darwin") {
@@ -300,6 +340,28 @@ if ($target) {
     });
   }
   return false;
+}
+
+/**
+ * 构建精确会话深链（对齐 agent-hud-open/crates/platform/src/navigation.rs）：
+ *   - Codex 线程：codex://threads/<uuid>
+ *   - Cursor 云端/本地会话：cursor://anysphere.cursor-deeplink/agent?id=<bc-...> 或 cursor://file/<path>
+ */
+export function buildSessionDeepLink(client, rawSid, validProject = "") {
+  const cid = String(client || "").toLowerCase();
+  if (cid === "codex" && rawSid && UUID_RE.test(rawSid)) {
+    return `codex://threads/${rawSid}`;
+  }
+  if (cid === "cursor") {
+    if (rawSid && rawSid.startsWith("bc-") && /^[A-Za-z0-9_-]{4,128}$/.test(rawSid)) {
+      return `cursor://anysphere.cursor-deeplink/agent?id=${encodeURIComponent(rawSid)}`;
+    }
+    if (validProject) {
+      const normalized = validProject.replace(/\\/g, "/").replace(/^\/?/, "/");
+      return `cursor://file${normalized}`;
+    }
+  }
+  return null;
 }
 
 function findWinExe(candidates = []) {
@@ -393,11 +455,30 @@ export async function launchOrFocusAgent({ client, sessionId = "", project = "",
   const titleHint = validProject ? basename(validProject) : "";
   const rawSid = stripPrefix(cid, sessionId);
 
-  // 1. 若是 GUI 应用且非强制新建，先尝试把已运行窗口置顶
+  // 0. 精确会话深链优先（如 codex://threads/<uuid>、cursor://anysphere.cursor-deeplink/agent?id=...）
+  if (mode !== "launch") {
+    const deepLink = buildSessionDeepLink(cid, rawSid, validProject);
+    if (deepLink && process.platform === "win32" && (await isWinUriRegistered(deepLink))) {
+      const ok = spawnDetached("cmd.exe", ["/c", "start", "", deepLink]);
+      if (ok) {
+        return { ok: true, action: "deeplink", client: cid, url: deepLink, message: `已直达 ${cid} 具体会话` };
+      }
+    }
+  }
+
+  // 1. 若是 GUI 应用且非强制新建，先尝试把已运行窗口（按项目目录标题优先）置顶
   if (spec.kind === "gui" && mode !== "resume") {
     const focused = await focusRunningWindow(spec.procNames, titleHint);
     if (focused) {
-      return { ok: true, action: "focused", client: cid, message: `已前置 ${cid} 窗口` };
+      return { ok: true, action: "focused", client: cid, message: titleHint ? `已前置 ${cid}（${titleHint}）窗口` : `已前置 ${cid} 窗口` };
+    }
+  }
+
+  // 1.5 CLI 会话（Claude/Gemini/Qwen/OpenCode）：focus 模式下优先找含项目名的活跃终端窗口前置
+  if (spec.kind === "cli" && mode === "focus" && titleHint) {
+    const termFocused = await focusRunningWindow(["WindowsTerminal", "pwsh", "powershell", "cmd", "Code", "Cursor", "Antigravity"], titleHint);
+    if (termFocused) {
+      return { ok: true, action: "focused-terminal", client: cid, message: `已前置含 ${titleHint} 的终端/编辑器窗口` };
     }
   }
 
@@ -531,4 +612,70 @@ try {
     });
   }
   return { ok: false, error: "当前系统不支持原生通知命令。" };
+}
+
+// ── 本机原生 TTS 兜底（Windows System.Speech / macOS say）─────────────────
+let activeSpeechChild = null;
+
+export function stopNativeSpeech() {
+  if (activeSpeechChild) {
+    try { activeSpeechChild.kill(); } catch { /* ignore */ }
+    activeSpeechChild = null;
+  }
+  return { ok: true };
+}
+
+/**
+ * 异步非阻塞朗读文本（供小鹊桌宠在 WebView2 speechSynthesis 无音色时的本机 SAPI 兜底）。
+ */
+export function speakNativeText({ text = "", rate = 1.0, volume = 0.9 } = {}) {
+  const clean = String(text || "")
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 260);
+  if (!clean) return { ok: false, error: "朗读文本为空" };
+  stopNativeSpeech();
+
+  if (process.platform === "win32") {
+    const sapiRate = Math.max(-4, Math.min(4, Math.round((Number(rate) - 1) * 6)));
+    const sapiVol = Math.max(0, Math.min(100, Math.round(Number(volume) * 100)));
+    const b64 = Buffer.from(clean, "utf8").toString("base64");
+    const script = `
+Add-Type -AssemblyName System.Speech
+$s = New-Object System.Speech.Synthesis.SpeechSynthesizer
+$zh = $s.GetInstalledVoices() | Where-Object { $_.Enabled -and $_.VoiceInfo.Culture.Name -like 'zh*' } | Select-Object -First 1
+if ($zh) { $s.SelectVoice($zh.VoiceInfo.Name) }
+$s.Rate = ${sapiRate}
+$s.Volume = ${sapiVol}
+$txt = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('${b64}'))
+$s.Speak($txt)
+$s.Dispose()
+`;
+    try {
+      const child = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script], {
+        stdio: "ignore",
+        windowsHide: true,
+      });
+      activeSpeechChild = child;
+      child.once("exit", () => { if (activeSpeechChild === child) activeSpeechChild = null; });
+      child.unref?.();
+      return { ok: true, engine: "windows-sapi" };
+    } catch (error) {
+      return { ok: false, error: String(error?.message ?? error) };
+    }
+  }
+  if (process.platform === "darwin") {
+    try {
+      const wpm = Math.max(120, Math.min(320, Math.round(190 * (Number(rate) || 1))));
+      const child = spawn("say", ["-r", String(wpm), clean], { stdio: "ignore" });
+      activeSpeechChild = child;
+      child.once("exit", () => { if (activeSpeechChild === child) activeSpeechChild = null; });
+      child.unref?.();
+      return { ok: true, engine: "macos-say" };
+    } catch (error) {
+      return { ok: false, error: String(error?.message ?? error) };
+    }
+  }
+  return { ok: false, error: "当前平台不支持原生 TTS" };
 }

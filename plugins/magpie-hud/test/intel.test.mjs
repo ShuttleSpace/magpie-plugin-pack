@@ -252,7 +252,9 @@ test("intel resilience under partial failure, settings merge, offline pageservic
   assert.equal(sanitize({ intel: { enabled: "bad" } }).intel.enabled, true);
 
   // 2. Simulated failover with AIHOT failing & Si Reset + OpenRouter succeeding (bypass offline env temporarily)
+  const prevHudOffline = process.env.MAGPIE_HUD_OFFLINE;
   delete process.env.MAGPIE_HUD_INTEL_OFFLINE;
+  delete process.env.MAGPIE_HUD_OFFLINE;
   try {
     const mockFetch = async (url) => {
       if (url.includes("aihot.news")) throw new Error("timeout");
@@ -283,6 +285,8 @@ test("intel resilience under partial failure, settings merge, offline pageservic
     assert.equal(snap.briefing.fallbackActive, false);
   } finally {
     process.env.MAGPIE_HUD_INTEL_OFFLINE = "1";
+    if (prevHudOffline === undefined) delete process.env.MAGPIE_HUD_OFFLINE;
+    else process.env.MAGPIE_HUD_OFFLINE = prevHudOffline;
     resetIntelCache();
   }
 

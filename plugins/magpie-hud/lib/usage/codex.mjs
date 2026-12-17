@@ -90,8 +90,8 @@ function parseLimits(limits, account) {
       const period = periodOf(seconds);
       const name =
         bucketId === "codex"
-          ? slot === "secondary" ? "Secondary window" : period?.name ?? "Usage"
-          : service + " · " + (period?.name ?? slot === "secondary" ? "Secondary" : "Usage");
+          ? (period?.name ?? (slot === "secondary" ? "Secondary window" : "Usage"))
+          : service + " · " + (period?.name ?? (slot === "secondary" ? "Secondary" : "Usage"));
       const resetAt =
         typeof window?.resetsAt === "number" && Number.isFinite(window.resetsAt)
           ? new Date(window.resetsAt * 1000).toISOString()

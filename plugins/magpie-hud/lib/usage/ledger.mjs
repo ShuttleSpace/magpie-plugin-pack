@@ -30,6 +30,10 @@ function homeDir() {
 function configCandidates() {
   const home = homeDir();
   const out = [];
+  if (process.env.MAGPIE_AGENTS_HOME) {
+    out.push(join(home, ".config", "magpie"));
+    return out;
+  }
   if (process.env.XDG_CONFIG_HOME) out.push(join(process.env.XDG_CONFIG_HOME, "magpie"));
   out.push(join(home, ".config", "magpie"));
   if (process.env.APPDATA) out.push(join(process.env.APPDATA, "magpie"));

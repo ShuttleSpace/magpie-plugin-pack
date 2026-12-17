@@ -111,11 +111,17 @@ export function sparkline(points, { height = 24, color = "var(--primary)" } = {}
  */
 export function askCard(ask, { sessions = [], compact = false, onAnswered, onOpenSession } = {}) {
   const isQ = ask.kind === "question";
-  const box = el("div", "mh-ask " + (isQ ? "question" : "approval"));
+  const risk = !isQ && ask.risk && typeof ask.risk === "object" ? ask.risk : null;
+  const isCritical = risk?.level === "critical";
+  const isConfirmRisk = risk?.level === "confirm";
+  const riskCls = isCritical ? " risk-critical" : isConfirmRisk ? " risk-confirm" : "";
+  const box = el("div", "mh-ask " + (isQ ? "question" : "approval") + riskCls);
   box.dataset.id = ask.id;
+  if (risk?.level) box.dataset.risk = risk.level;
 
   const head = el("div", "mh-ask-head");
-  head.append(el("span", "mh-pill " + (isQ ? "live" : "warn"), isQ ? "提问" : "审批"));
+  head.append(el("span", "mh-pill " + (isQ ? "live" : isCritical ? "bad" : "warn"), isQ ? "提问" : isCritical ? "高危拦截" : "审批"));
+  if (isConfirmRisk) head.append(el("span", "mh-pill warn", "需复核"));
   const matched = sessions.find((s) => s.id === ask.sessionId);
   const title = isQ ? (matched?.title || ask.sessionId || "提问") : (ask.toolName || "工具调用");
   head.append(el("span", "mh-ask-tool", title));
@@ -175,18 +181,62 @@ export function askCard(ask, { sessions = [], compact = false, onAnswered, onOpe
   };
 
   if (!isQ) {
+    if ((isCritical || isConfirmRisk) && Array.isArray(risk.reasons) && risk.reasons.length > 0) {
+      const banner = el("div", `mh-risk-banner ${isCritical ? "critical" : "confirm"}`);
+      banner.append(
+        el(
+          "div",
+          "mh-risk-title",
+          isCritical ? "安全围栏 · 检测到高危命令" : "安全提示 · 建议核对参数",
+        ),
+      );
+      const list = el("ul", "mh-risk-reasons");
+      for (const r of risk.reasons.slice(0, 4)) {
+        list.append(el("li", "", r));
+      }
+      banner.append(list);
+      if (risk.obfuscated && risk.normalizedSnippet) {
+        banner.append(el("div", "mh-risk-deobf", `反混淆还原：${risk.normalizedSnippet}`));
+      }
+      box.append(banner);
+    }
     if (ask.arguments) {
       const det = el("details", "mh-ask-args");
+      if (isCritical) det.open = true;
       det.append(el("summary", "", "查看调用参数"), el("pre", "", ask.arguments));
       box.append(det);
     }
     const acts = el("div", "mh-ask-acts");
-    const yes = el("button", "mh-btn primary", "允许一次");
+    const blockAlways = Boolean(isCritical && risk?.allowAlwaysBlocked !== false);
+    const yes = el("button", blockAlways ? "mh-btn danger-confirm" : "mh-btn primary", blockAlways ? "允许一次（需确认）" : "允许一次");
     yes.type = "button";
-    yes.addEventListener("click", () => submit("allowed-once", "允许"));
+    let armed = false;
+    let armTimer = null;
+    yes.addEventListener("click", () => {
+      if (blockAlways && !armed) {
+        armed = true;
+        yes.classList.add("is-armed");
+        yes.textContent = "再次点击确认放行";
+        clearTimeout(armTimer);
+        armTimer = setTimeout(() => {
+          armed = false;
+          yes.classList.remove("is-armed");
+          yes.textContent = "允许一次（需确认）";
+        }, 5000);
+        return;
+      }
+      clearTimeout(armTimer);
+      submit("allowed-once", "允许");
+    });
     const always = el("button", "mh-btn", "始终允许");
     always.type = "button";
-    always.addEventListener("click", () => submit("allowed-always", "始终允许"));
+    if (blockAlways) {
+      always.disabled = true;
+      always.dataset.blocked = "critical";
+      always.title = "安全围栏：高危命令禁止一键始终允许";
+    } else {
+      always.addEventListener("click", () => submit("allowed-always", "始终允许"));
+    }
     const no = el("button", "mh-btn danger", "拒绝");
     no.type = "button";
     no.addEventListener("click", () => submit("rejected", "拒绝"));

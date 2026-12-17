@@ -214,10 +214,12 @@ test("opacity range accepts 0.25–1, resolveHudEngines filters obsidian & 3min 
   });
   assert.ok(resPinned.shown.some((e) => e.id === "obsidian"), "obsidian included when explicitly pinned");
 
-  const mainRs = readFileSync(join(PLUGIN_ROOT, "desktop-rust", "src", "main.rs"), "utf8");
-  const shadowCalls = mainRs.match(/\.with_undecorated_shadow\(false\)/g) ?? [];
+  const rustWinSrc = ["main.rs", "hud_window.rs", "pet_window.rs"]
+    .map((f) => readFileSync(join(PLUGIN_ROOT, "desktop-rust", "src", f), "utf8"))
+    .join("\n");
+  const shadowCalls = rustWinSrc.match(/\.with_undecorated_shadow\(false\)/g) ?? [];
   assert.ok(shadowCalls.length >= 2, "HUD, Pet, and selftest builders must disable undecorated shadow");
-  const noRedirCalls = mainRs.match(/\.with_no_redirection_bitmap\(true\)/g) ?? [];
+  const noRedirCalls = rustWinSrc.match(/\.with_no_redirection_bitmap\(true\)/g) ?? [];
   assert.ok(noRedirCalls.length >= 3, "HUD, Pet, and selftest builders must enable WS_EX_NOREDIRECTIONBITMAP");
 
   const platformRs = readFileSync(join(PLUGIN_ROOT, "desktop-rust", "src", "platform.rs"), "utf8");
@@ -740,7 +742,7 @@ test("HUD Bar/Notch/Dock/Orb expand drawer and agent chip click render cleanly w
   assert.deepEqual(selectCalls, ["antigravity"]);
 
   const iconBtns = root.querySelectorAll(".bar-icon-btn");
-  assert.ok(iconBtns.length >= 2);
+  assert.ok(iconBtns.length >= 1, "v8 collapsed bar keeps single clean expand button");
   iconBtns[iconBtns.length - 1].click();
   assert.equal(toggleCalls, 1);
 
@@ -748,6 +750,8 @@ test("HUD Bar/Notch/Dock/Orb expand drawer and agent chip click render cleanly w
   const expandedHint = renderBarMode(root, { ...ctx, expanded: true, selectedEngine: null });
   assert.ok(expandedHint.w >= 400);
   assert.ok(root.querySelector(".hud-drawer"), "expanded bar attaches .hud-drawer");
+  assert.ok(root.querySelector(".hd-top-ctrl"), "drawer mounts top single-row quick control bar");
+  assert.ok(root.querySelector(".hd-tabs"), "drawer mounts dual-tab navigation");
   assert.ok(root.querySelector(".hd-reset-list"), "drawer renders .hd-reset-list via upcomingResets");
   assert.ok(root.querySelector(".hd-intel-grid"), "drawer renders official reset comparison grid");
 
@@ -755,29 +759,22 @@ test("HUD Bar/Notch/Dock/Orb expand drawer and agent chip click render cleanly w
   renderBarMode(root, { ...ctx, expanded: true, selectedEngine: "antigravity" });
   assert.ok(root.querySelector(".hd-spotlight"), "clicking Agent chip renders .hd-spotlight drawer");
 
-  // Direct buildDrawer & all 3 sibling modes (Notch with official alert tooltip, Dock, Orb)
+  // Direct buildDrawer & Notch mode + legacy compat shims (orb/dock delegate cleanly to bar)
   const directDrawer = buildDrawer(ctx);
   assert.ok(directDrawer.querySelector(".hd-reset-list"));
   renderNotchMode(root, { ...ctx, mode: "notch", expanded: false });
+  const notchTele = root.querySelector(".bar-mini-tele");
+  assert.ok(notchTele, "notch renders compact micro-ring telemetry capsule");
+  assert.ok(notchTele.querySelector("svg")?.getAttribute?.("class")?.includes("micro-ring"), "notch telemetry renders SVG micro progress ring");
   renderNotchMode(root, { ...ctx, mode: "notch", expanded: true, selectedEngine: "antigravity" });
-  const dockHint = renderDockMode(root, { ...ctx, mode: "dock", expanded: false, settings: { ...ctx.settings, position: "left" } });
-  assert.ok(dockHint.w >= 72, "vertical dock width supports full-parity telemetry without truncation");
-  assert.ok(root.querySelector(".dock-tok"), "dock renders 24h tokens + cost + cache block");
-  const dockQuota = root.querySelector(".dock-quota");
-  assert.ok(dockQuota, "dock renders quota/reset carousel card");
-  assert.ok(dockQuota.querySelector(".dock-q-reset"), "dock renders reset/alert subtitle");
-  const dockPager = dockQuota.querySelector(".bq-pager");
-  if (dockPager) dockPager.click();
-  renderDockMode(root, { ...ctx, mode: "dock", expanded: false, intelResets: null, settings: { ...ctx.settings, position: "right" } });
-  const dockPersonalQuota = root.querySelector(".dock-quota");
-  assert.ok(dockPersonalQuota?.querySelector(".mh-meter"), "dock renders progress bar in personal quota card");
-  assert.ok(dockPersonalQuota?.querySelector(".dock-q-val"), "dock renders explicit quota value");
-  assert.ok(dockPersonalQuota?.querySelector(".dock-q-reset"), "dock renders reset countdown");
-  const dockActs = root.querySelector(".dock-acts");
-  assert.equal(dockActs?.querySelectorAll(".bar-icon-btn").length, 2, "dock renders Orb switch + directional expand actions");
-  renderDockMode(root, { ...ctx, mode: "dock", expanded: true });
+  assert.ok(root.querySelector(".hud-drawer"), "notch expanded renders shared drawer");
+
+  // Legacy mode-dock / mode-orb shims gracefully delegate to standard bar mode
+  const legacyDockHint = renderDockMode(root, { ...ctx, mode: "dock", expanded: false });
+  assert.ok(legacyDockHint.w >= 200, "legacy dock shim delegates to bar mode");
+  assert.ok(root.querySelector(".bar-mini-tele"), "delegated bar renders micro telemetry capsule");
   renderOrbMode(root, { ...ctx, mode: "orb", expanded: false });
-  renderOrbMode(root, { ...ctx, mode: "orb", expanded: true });
+  assert.ok(root.querySelector(".bar-shell"), "legacy orb shim delegates to bar mode");
 }));
 
 test("all webapp ES modules have valid named imports matching exports", () => {

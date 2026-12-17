@@ -96,6 +96,7 @@ export const api = {
         };
         es.addEventListener("hello", fire("hello"));
         es.addEventListener("settings", fire("settings"));
+        es.addEventListener("settings-draft", fire("settings-draft"));
         es.addEventListener("channel", fire("channel"));
         es.addEventListener("lifecycle", fire("lifecycle"));
         es.addEventListener("todos", fire("todos"));
@@ -132,6 +133,9 @@ export const api = {
   channel: () => getJSON("/api/channel").catch(() => null),
   settings: () => getJSON("/api/settings").catch(() => null),
   saveSettings: (patch) => postJSON("/api/settings", patch),
+  settingsDraft: () => getJSON("/api/settings/draft").catch(() => null),
+  applySettingsDraft: () => postJSON("/api/settings/draft", { action: "apply" }),
+  discardSettingsDraft: () => postJSON("/api/settings/draft", { action: "discard" }),
   display: () => getJSON("/api/display").catch(() => null),
   desktop: () => getJSON("/api/desktop").catch(() => null),
   controlDesktop: (action) => postJSON("/api/desktop", { action }),
@@ -174,6 +178,7 @@ export const api = {
   toggleArchiveNote: (id) => postJSON("/api/notes", { action: "archive", id }),
   deleteNote: (id) => postJSON("/api/notes", { action: "delete", id }),
   petChatHistory: () => getJSON("/api/pet/chat").catch(() => ({ ok: false, messages: [] })),
+  petPacks: () => getJSON("/api/pet/packs").catch(() => ({ ok: false, packs: [], rejected: [] })),
   petChatSend: (text) => postJSON("/api/pet/chat", { text }),
   petChatClear: () => postJSON("/api/pet/chat", { action: "clear" }),
   petSpeak: (text, opts = {}) => postJSON("/api/pet/speak", { text, ...opts }),

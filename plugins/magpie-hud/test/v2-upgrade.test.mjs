@@ -82,7 +82,7 @@ test("summarizeProviders falls back to CLI clients when provider list is empty",
 
 test("settings sanitize validates v2 HUD mode, polarity, currency, and privacy fields", () => {
   const s = sanitize({
-    hudMode: "orb",
+    hudMode: "notch",
     quotaPolarity: "used",
     currency: "CNY",
     cnyRate: 7.3,
@@ -90,13 +90,17 @@ test("settings sanitize validates v2 HUD mode, polarity, currency, and privacy f
     orbProviders: ["claude", "codex", "extra"],
     planBudgets: { claude: 20, invalid_neg: -5 },
   });
-  assert.equal(s.hudMode, "orb");
+  assert.equal(s.hudMode, "notch");
   assert.equal(s.quotaPolarity, "used");
   assert.equal(s.currency, "CNY");
   assert.equal(s.cnyRate, 7.3);
   assert.equal(s.privacyMode, true);
   assert.deepEqual(s.orbProviders, ["claude", "codex"]);
   assert.deepEqual(s.planBudgets, { claude: 20 });
+
+  // 旧版 orb / dock 自动平滑迁移至 bar（常规屏）
+  assert.equal(sanitize({ hudMode: "orb" }).hudMode, "bar");
+  assert.equal(sanitize({ hudMode: "dock" }).hudMode, "bar");
 
   const bad = sanitize({ hudMode: "flying", quotaPolarity: "bad", currency: "BTC", cnyRate: 999 });
   assert.equal(bad.hudMode, DEFAULTS.hudMode);
@@ -131,7 +135,10 @@ test("page service serves modular shared/app/hud assets and /api/recommendations
       "app/view-messages.mjs",
       "app/view-settings.mjs",
       "hud/hud.mjs",
+      "hud/interaction.mjs",
+      "hud/telemetry.mjs",
       "hud/mode-bar.mjs",
+      "hud/mode-notch.mjs",
       "hud/mode-orb.mjs",
       "hud/mode-dock.mjs",
     ]) {
@@ -161,14 +168,14 @@ test("new MCP tools get_usage_summary and update_hud_settings fulfill contract",
     assert.ok(sum.totals && typeof sum.totals === "object");
     assert.ok(sum.recommendations && Array.isArray(sum.recommendations.atRisk));
 
-    const updated = JSON.parse(await AGENTS_TOOLS.update_hud_settings.execute({ hudMode: "orb", currency: "CNY" }));
+    const updated = JSON.parse(await AGENTS_TOOLS.update_hud_settings.execute({ hudMode: "notch", currency: "CNY" }));
     assert.equal(updated.updated, true);
-    assert.equal(updated.settings.hudMode, "orb");
+    assert.equal(updated.settings.hudMode, "notch");
     assert.equal(updated.settings.currency, "CNY");
 
     const readBack = JSON.parse(await AGENTS_TOOLS.update_hud_settings.execute({}));
     assert.equal(readBack.updated, false);
-    assert.equal(readBack.settings.hudMode, "orb");
+    assert.equal(readBack.settings.hudMode, "notch");
     assert.equal(readBack.settings.currency, "CNY");
   } finally {
     if (savedHome == null) delete process.env.MAGPIE_AGENTS_HOME; else process.env.MAGPIE_AGENTS_HOME = savedHome;

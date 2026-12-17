@@ -28,7 +28,17 @@ import { burnRate } from "./usage/history.mjs";
 import { annotateProviders, arbitrateQuotas } from "./usage/arbitrate.mjs";
 import { recommendQuotas } from "./usage/recommendations.mjs";
 import { controlDesktop, desktopStatus, ensureAndLaunchDesktop, retryDesktop } from "./desktop.mjs";
-import { readSettings, resetSettings, writeSettings } from "./settings.mjs";
+import {
+  applySettingsDraft,
+  diagnoseSettingsPatch,
+  discardSettingsDraft,
+  getSettingsDraft,
+  proposeSettingsDraft,
+  readSettings,
+  resetSettings,
+  subscribeSettingsDraft,
+  writeSettings,
+} from "./settings.mjs";
 import { hostTheme } from "./theme.mjs";
 import { readNestHealth } from "./nest-health.mjs";
 import { getCachedResetRadar, getIntelSnapshot, getIntelStory } from "./intel/index.mjs";
@@ -57,8 +67,13 @@ import {
   setHostAutoUpdate,
 } from "./lifecycle.mjs";
 import { addTodo, clearDoneTodos, deleteTodo, listTodos, toggleTodo } from "./todos.mjs";
-import { launchOrFocusAgent, sendNativeNotification } from "./launcher.mjs";
+import { addNote, deleteNote, listNotes, toggleArchiveNote, togglePinNote, unlinkNotesByTodo, updateNote } from "./notes.mjs";
+import { launchOrFocusAgent, sendNativeNotification, speakNativeText, stopNativeSpeech } from "./launcher.mjs";
+import { clearPetChatHistory, getPetChatHistory, handlePetChat } from "./pet-chat.mjs";
+import { listPetPacks } from "./pet-packs.mjs";
+import { voiceService } from "./voice/index.mjs";
 import { getNetworkSnapshot, probeNetworkEnvironment, resetNetworkState } from "./network.mjs";
+import { budgetGovernor } from "./budget-governor.mjs";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
@@ -96,6 +111,7 @@ const FILES = {
   "shared/sound.mjs": "text/javascript; charset=utf-8",
   "shared/notify-center.mjs": "text/javascript; charset=utf-8",
   "shared/receipt3d.mjs": "text/javascript; charset=utf-8",
+  "shared/receipt-webgl.mjs": "text/javascript; charset=utf-8",
   "app/main.mjs": "text/javascript; charset=utf-8",
   "app/view-overview.mjs": "text/javascript; charset=utf-8",
   "app/view-sessions.mjs": "text/javascript; charset=utf-8",
@@ -107,6 +123,8 @@ const FILES = {
   "hud/hud.mjs": "text/javascript; charset=utf-8",
   "hud/adaptive.mjs": "text/javascript; charset=utf-8",
   "hud/engine-bar.mjs": "text/javascript; charset=utf-8",
+  "hud/interaction.mjs": "text/javascript; charset=utf-8",
+  "hud/telemetry.mjs": "text/javascript; charset=utf-8",
   "hud/mode-bar.mjs": "text/javascript; charset=utf-8",
   "hud/mode-notch.mjs": "text/javascript; charset=utf-8",
   "hud/mode-orb.mjs": "text/javascript; charset=utf-8",
@@ -115,6 +133,9 @@ const FILES = {
   "pet.css": "text/css; charset=utf-8",
   "pet/pet.mjs": "text/javascript; charset=utf-8",
   "pet/skins.mjs": "text/javascript; charset=utf-8",
+  "pet/voice.mjs": "text/javascript; charset=utf-8",
+  "pet/physics.mjs": "text/javascript; charset=utf-8",
+  "pet/mic-worklet.js": "text/javascript; charset=utf-8",
 };
 
 // package.json 的 magpie.page.service：默认端口 + 可搬动的 option 名。
@@ -192,6 +213,7 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
   // （症状就是这么来的：85 秒的扫描 + HUD 8 秒超时 = 屏幕上「0 个会话」）。
   let sessionsInflight = null;
   const refreshSessions = () => {
+    if (!engine || typeof engine.listSessions !== "function") return Promise.resolve(null);
     if (sessionsInflight) return sessionsInflight; // single-flight：并发请求只触发一次扫描
     sessionsInflight = (async () => {
       try {
@@ -315,6 +337,9 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
       try { client.write(msg); } catch { sseClients.delete(client); }
     }
   };
+  const unsubSettingsDraft = subscribeSettingsDraft((ev) => {
+    broadcastEvent("settings-draft", ev);
+  });
   let lastAskSig = "";
   const channelWatcher = setInterval(() => {
     if (!sseClients.size) return;
@@ -429,6 +454,7 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
     const postPaths = new Set([
       "/api/send",
       "/api/settings",
+      "/api/settings/draft",
       "/api/display",
       "/api/asks/answer",
       "/api/prompt",
@@ -438,6 +464,12 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
       "/api/notify/test",
       "/api/desktop",
       "/api/todos",
+      "/api/notes",
+      "/api/pet/chat",
+      "/api/pet/speak",
+      "/api/voice/transcribe",
+      "/api/voice/stream",
+      "/api/voice/stop",
       "/api/doctor/heal",
       "/api/network/probe",
       "/api/lifecycle/update",
@@ -578,6 +610,10 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
                 return pages;
               })(),
               page: body.page && typeof body.page === "object" ? body.page : display?.page ?? null,
+              hotkeyCapability:
+                body.hotkeyCapability && typeof body.hotkeyCapability === "object"
+                  ? body.hotkeyCapability
+                  : display?.hotkeyCapability ?? null,
               at: Date.now(),
             };
             send(200, "application/json; charset=utf-8", JSON.stringify(display));
@@ -650,6 +686,77 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
       send(200, "application/json; charset=utf-8", JSON.stringify(desktopStatus()));
       return;
     }
+    // HUD 设置草案预览：GET 读取当前内存草案，POST 支持 propose / apply / discard
+    if (path === "/api/settings/draft") {
+      if (req.method === "POST") {
+        (async () => {
+          const body = await readBody(req, 16 * 1024);
+          if (body.error) {
+            send(body.code, "application/json; charset=utf-8", JSON.stringify({ error: body.error }));
+            return;
+          }
+          try {
+            const payload = body.value && typeof body.value === "object" ? body.value : {};
+            const action = String(payload.action || "").trim().toLowerCase();
+            if (action === "apply") {
+              const out = applySettingsDraft();
+              if (out.applied) {
+                if (out.settings?.pet?.voiceMode === "off") {
+                  void voiceService.stopAll({ killDaemon: true });
+                  stopNativeSpeech();
+                }
+                broadcastEvent("settings", {
+                  hudMode: out.settings.hudMode,
+                  hudShowOnlyActive: out.settings.hudShowOnlyActive,
+                  settings: out.settings,
+                });
+              }
+              send(200, "application/json; charset=utf-8", JSON.stringify(out));
+              return;
+            }
+            if (action === "discard") {
+              const out = discardSettingsDraft(payload.reason || "user-discarded");
+              send(200, "application/json; charset=utf-8", JSON.stringify(out));
+              return;
+            }
+            if (action === "propose" || payload.patch) {
+              const rawPatch = payload.patch && typeof payload.patch === "object" ? payload.patch : {};
+              const diag = diagnoseSettingsPatch(rawPatch);
+              if (diag.changedKeys.length === 0) {
+                send(200, "application/json; charset=utf-8", JSON.stringify({
+                  ok: false,
+                  draft: null,
+                  misreadings: diag.misreadings,
+                  settings: readSettings(),
+                }));
+                return;
+              }
+              const staged = proposeSettingsDraft(diag.validPatch, {
+                ttlMs: payload.ttlMs,
+                source: payload.source || "api",
+                misreadings: diag.misreadings,
+              });
+              send(200, "application/json; charset=utf-8", JSON.stringify({
+                ok: true,
+                draft: staged,
+                misreadings: diag.misreadings,
+                settings: readSettings(),
+              }));
+              return;
+            }
+            send(400, "application/json; charset=utf-8", JSON.stringify({ error: "action 仅支持 propose / apply / discard。" }));
+          } catch (error) {
+            send(500, "application/json; charset=utf-8", JSON.stringify({ error: String(error?.message ?? error) }));
+          }
+        })();
+        return;
+      }
+      send(200, "application/json; charset=utf-8", JSON.stringify({
+        draft: getSettingsDraft(),
+        settings: { ...readSettings(), hostTheme: hostTheme() },
+      }));
+      return;
+    }
     // HUD 设置：GET 读，POST 合并写。桌面桥与页面共用这一份。
     if (path === "/api/settings") {
       if (req.method === "POST") {
@@ -661,6 +768,11 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
           }
           try {
             const saved = writeSettings(body.value);
+            discardSettingsDraft("overwritten");
+            if (saved?.pet?.voiceMode === "off") {
+              void voiceService.stopAll({ killDaemon: true });
+              stopNativeSpeech();
+            }
             broadcastEvent("settings", { hudMode: saved.hudMode, hudShowOnlyActive: saved.hudShowOnlyActive, settings: saved });
             send(200, "application/json; charset=utf-8", JSON.stringify(saved));
           } catch (error) {
@@ -884,6 +996,7 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
             channels: channelsOverview(process.env, root),
           };
           const settingsPayload = { ...readSettings(), hostTheme: hostTheme() };
+          const settingsDraft = getSettingsDraft();
           const intelResets = getCachedResetRadar(settingsPayload);
           const todosPayload = listTodos();
           const networkPayload = getNetworkSnapshot({ settings: settingsPayload });
@@ -895,6 +1008,7 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
             tokens: tokensPayload,
             channel: channelPayload,
             settings: settingsPayload,
+            settingsDraft,
             recommendations: recommendationsPayload,
             agents: { at: now, agents: agentsList },
             intelResets,
@@ -910,6 +1024,7 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
               t: [tokensPayload?.totals?.total, tokensPayload?.totals?.in, tokensPayload?.totals?.out, tokensPayload?.cost?.usd],
               c: [channelPayload.asks.length, channelPayload.sessions.length, channelPayload.channel?.online],
               cfg: settingsPayload,
+              dr: settingsDraft?.id ?? null,
               td: [todosPayload.openCount, todosPayload.total, todosPayload.items[0]?.id, todosPayload.items[0]?.done],
               ir: intelResets?.pendingCount ?? 0,
             }))
@@ -1028,6 +1143,11 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
           send(500, "application/json; charset=utf-8", JSON.stringify({ error: String(error?.message ?? error) }));
         }
       })();
+      return;
+    }
+    // 全局滑动窗口预算桶状态查询（intel-refresh / pet-proactive / pet-llm-chat）
+    if (path === "/api/budget") {
+      send(200, "application/json; charset=utf-8", JSON.stringify({ ok: true, ...budgetGovernor.snapshot() }));
       return;
     }
     // 多源情报雷达：官网重置公告交叉对比 / AI 热点与日报 / 免费 Token 羊毛 / 源健康度
@@ -1317,6 +1437,134 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
       })();
       return;
     }
+    // 互动桌宠文字聊天、指令执行与历史记忆
+    if (path === "/api/pet/chat") {
+      if (req.method === "GET" || req.method === "HEAD") {
+        send(200, "application/json; charset=utf-8", JSON.stringify({ ok: true, at: Date.now(), messages: getPetChatHistory() }));
+        return;
+      }
+      (async () => {
+        const body = await readBody(req, 32 * 1024);
+        if (body.error) {
+          send(body.code, "application/json; charset=utf-8", JSON.stringify({ error: body.error }));
+          return;
+        }
+        try {
+          if (body.value?.action === "clear") {
+            const cleared = clearPetChatHistory();
+            send(200, "application/json; charset=utf-8", JSON.stringify(cleared));
+            return;
+          }
+          const out = await handlePetChat({
+            text: body.value?.text,
+            engine,
+            settings: readSettings(),
+          });
+          if (Array.isArray(out.mutated)) {
+            if (out.mutated.includes("todos")) broadcastEvent("todos", { action: "chat-add" });
+            if (out.mutated.includes("notes")) broadcastEvent("notes", { action: "chat-add" });
+            if (out.mutated.includes("channel")) broadcastEvent("channel", { action: "chat-answer" });
+          }
+          send(out.ok ? 200 : 400, "application/json; charset=utf-8", JSON.stringify(out));
+        } catch (error) {
+          send(500, "application/json; charset=utf-8", JSON.stringify({ error: String(error?.message ?? error) }));
+        }
+      })();
+      return;
+    }
+    // 声明式安全宠物皮肤包列表（白名单 SVG 净化，零脚本执行）
+    if (path === "/api/pet/packs") {
+      try {
+        const res = listPetPacks();
+        send(200, "application/json; charset=utf-8", JSON.stringify({ ok: true, at: Date.now(), ...res }));
+      } catch (error) {
+        send(500, "application/json; charset=utf-8", JSON.stringify({ ok: false, error: String(error?.message ?? error) }));
+      }
+      return;
+    }
+    // 互动桌宠原生本机语音朗读兜底（Windows SAPI / macOS say）
+    if (path === "/api/pet/speak") {
+      (async () => {
+        const body = await readBody(req, 16 * 1024);
+        if (body.error) {
+          send(body.code, "application/json; charset=utf-8", JSON.stringify({ error: body.error }));
+          return;
+        }
+        try {
+          if (body.value?.action === "stop") {
+            send(200, "application/json; charset=utf-8", JSON.stringify(stopNativeSpeech()));
+            return;
+          }
+          const out = speakNativeText({
+            text: body.value?.text,
+            rate: body.value?.rate,
+            volume: body.value?.volume,
+          });
+          send(200, "application/json; charset=utf-8", JSON.stringify(out));
+        } catch (error) {
+          send(500, "application/json; charset=utf-8", JSON.stringify({ error: String(error?.message ?? error) }));
+        }
+      })();
+      return;
+    }
+    // 语音引擎状态查询（Windows 流式 SAPI + OpenAI 兼容转写 API + 关闭状态）
+    if (path === "/api/voice/status") {
+      try {
+        send(200, "application/json; charset=utf-8", JSON.stringify(voiceService.status()));
+      } catch (error) {
+        send(500, "application/json; charset=utf-8", JSON.stringify({ error: String(error?.message ?? error) }));
+      }
+      return;
+    }
+    // 一次性音声转写（PTT 按住说话 / 整段 WAV/PCM16，最大 8MB）
+    if (path === "/api/voice/transcribe") {
+      (async () => {
+        const body = await readBody(req, 8 * 1024 * 1024);
+        if (body.error) {
+          send(body.code, "application/json; charset=utf-8", JSON.stringify({ error: body.error }));
+          return;
+        }
+        try {
+          const out = await voiceService.handleTranscribe(body.value ?? {});
+          send(out.reason === "voice-disabled" ? 409 : 200, "application/json; charset=utf-8", JSON.stringify(out));
+        } catch (error) {
+          send(500, "application/json; charset=utf-8", JSON.stringify({ ok: false, error: String(error?.message ?? error) }));
+        }
+      })();
+      return;
+    }
+    // 流式双门限 VAD 长语音（begin / chunk / flush / stop）
+    if (path === "/api/voice/stream") {
+      (async () => {
+        const body = await readBody(req, 1024 * 1024);
+        if (body.error) {
+          send(body.code, "application/json; charset=utf-8", JSON.stringify({ error: body.error }));
+          return;
+        }
+        try {
+          const out = await voiceService.handleStream(body.value ?? {});
+          send(out.reason === "voice-disabled" ? 409 : 200, "application/json; charset=utf-8", JSON.stringify(out));
+        } catch (error) {
+          send(500, "application/json; charset=utf-8", JSON.stringify({ ok: false, error: String(error?.message ?? error) }));
+        }
+      })();
+      return;
+    }
+    // 一键停止全部语音流、终止 SAPI 守护进程与原生朗读
+    if (path === "/api/voice/stop") {
+      (async () => {
+        const body = await readBody(req, 8 * 1024);
+        const killDaemon = body.value?.hard !== false;
+        try {
+          stopNativeSpeech();
+          const out = await voiceService.stopAll({ killDaemon });
+          send(200, "application/json; charset=utf-8", JSON.stringify(out));
+        } catch (error) {
+          send(500, "application/json; charset=utf-8", JSON.stringify({ ok: false, error: String(error?.message ?? error) }));
+        }
+      })();
+      return;
+    }
     // 桌面桌宠与指挥台共享待办清单
     if (path === "/api/todos") {
       if (req.method === "GET" || req.method === "HEAD") {
@@ -1334,10 +1582,72 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
           const action = String(v.action || "add");
           let out;
           if (action === "toggle") out = toggleTodo(v.id);
-          else if (action === "delete") out = deleteTodo(v.id);
+          else if (action === "delete") {
+            out = deleteTodo(v.id);
+            if (out.ok) {
+              const ul = unlinkNotesByTodo(v.id);
+              if (ul.unlinked > 0) broadcastEvent("notes", { action: "unlink-todo", todoId: v.id });
+            }
+          }
           else if (action === "clear-done") out = clearDoneTodos();
           else out = addTodo({ text: v.text, priority: v.priority, dueAt: v.dueAt });
           if (out.ok) broadcastEvent("todos", { action, openCount: out.openCount, total: out.total });
+          send(out.ok ? 200 : 400, "application/json; charset=utf-8", JSON.stringify(out));
+        } catch (error) {
+          send(500, "application/json; charset=utf-8", JSON.stringify({ error: String(error?.message ?? error) }));
+        }
+      })();
+      return;
+    }
+    // 互动桌宠随手 Markdown 便签（支持查询/新增/自动保存更新/置顶/归档/删除）
+    if (path === "/api/notes") {
+      if (req.method === "GET" || req.method === "HEAD") {
+        const archived = query.get("archived") === "1";
+        const q = query.get("q") || "";
+        const category = query.get("category") || "";
+        const todoId = query.get("todoId") || "";
+        send(200, "application/json; charset=utf-8", JSON.stringify({
+          ok: true,
+          at: Date.now(),
+          ...listNotes({ query: q, category, archived, todoId }),
+        }));
+        return;
+      }
+      (async () => {
+        const body = await readBody(req, 64 * 1024);
+        if (body.error) {
+          send(body.code, "application/json; charset=utf-8", JSON.stringify({ error: body.error }));
+          return;
+        }
+        try {
+          const v = body.value ?? {};
+          const action = String(v.action || "add");
+          let out;
+          if (action === "update") {
+            out = updateNote(v.id, {
+              title: v.title,
+              body: v.body,
+              category: v.category,
+              todoId: v.todoId,
+              pinned: v.pinned,
+              archived: v.archived,
+            });
+          } else if (action === "pin") {
+            out = togglePinNote(v.id);
+          } else if (action === "archive") {
+            out = toggleArchiveNote(v.id);
+          } else if (action === "delete") {
+            out = deleteNote(v.id);
+          } else {
+            out = addNote({
+              title: v.title,
+              body: v.body,
+              category: v.category,
+              todoId: v.todoId ?? null,
+              pinned: Boolean(v.pinned),
+            });
+          }
+          if (out.ok) broadcastEvent("notes", { action, activeCount: out.activeCount, total: out.total });
           send(out.ok ? 200 : 400, "application/json; charset=utf-8", JSON.stringify(out));
         } catch (error) {
           send(500, "application/json; charset=utf-8", JSON.stringify({ error: String(error?.message ?? error) }));
@@ -1534,12 +1844,21 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
     stop: () => new Promise((resolve) => {
       clearInterval(channelWatcher);
       clearInterval(ssePingTimer);
+      unsubSettingsDraft();
       stopLifecycleTimers();
+      void voiceService.stopAll({ killDaemon: true });
       for (const c of sseClients) {
         try { c.end(); } catch { /* ignore */ }
       }
       sseClients.clear();
+      if (!server.listening) {
+        resolve();
+        return;
+      }
       server.close(() => resolve());
+      // 立即关闭空闲/挂起 Keep-Alive 连接（防止 Node/undici 复用池拖住 server.close 导致停服卡顿）
+      server.closeIdleConnections?.();
+      server.closeAllConnections?.();
     }),
     get port() {
       return server.listening ? server.address().port : port;

@@ -328,16 +328,16 @@ test("lifecycle & channel HTTP endpoints work end-to-end", withIsoEnv(async (hom
     assert.equal(lc.package.name, "magpie-hud");
     assert.ok(lc.update && lc.install && lc.hooks && lc.data);
 
-    // Export / Import / Reset settings roundtrip
+    // Export / Import / Reset settings roundtrip (v8 dual-mode: bar / notch)
     await fetch(`http://127.0.0.1:${port}/api/settings`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ hudMode: "orb", updates: { mode: "auto", useMirror: "cn" } }),
+      body: JSON.stringify({ hudMode: "notch", updates: { mode: "auto", useMirror: "cn" } }),
     });
     const expRes = await fetch(`http://127.0.0.1:${port}/api/lifecycle/export-settings`);
     const exp = await expRes.json();
     assert.equal(exp.schema, "magpie-hud-settings/v1");
-    assert.equal(exp.settings.hudMode, "orb");
+    assert.equal(exp.settings.hudMode, "notch");
     assert.equal(exp.settings.updates.useMirror, "cn");
 
     const rstRes = await fetch(`http://127.0.0.1:${port}/api/lifecycle/reset-settings`, { method: "POST" });
@@ -352,7 +352,7 @@ test("lifecycle & channel HTTP endpoints work end-to-end", withIsoEnv(async (hom
     });
     const imp = await impRes.json();
     assert.equal(imp.ok, true);
-    assert.equal(imp.settings.hudMode, "orb");
+    assert.equal(imp.settings.hudMode, "notch");
 
     // Dry-run uninstall endpoint
     const dryRes = await fetch(`http://127.0.0.1:${port}/api/lifecycle/uninstall`, {

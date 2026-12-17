@@ -1,17 +1,15 @@
-﻿// 桌面 HUD 主控制器 v3.0：
-//   - 统一消费 /api/settings、/api/channel、/api/state、/api/quotas、/api/tokens、/api/recommendations、/api/agents
-//   - 支持四大形态：bar（标准屏灵动药丸）/ notch（刘海双翼融合）/ orb（圆形多 Engine 星环）/ dock（侧边竖条）
-//   - 支持实时通知 + Web Audio 音效调度、单 Engine 筛选、以及一键打开/前置目标 Agent 应用
+// 桌面 HUD 主控制器 v8.0：
+//   - 严格双形态收敛：bar（常规屏悬浮药丸）/ notch（刘海屏双翼融合）
+//   - 彻底去 Logo + 右侧极简微环遥测胶囊 + 六维手势（单击/双击/长按/右键/滚轮/快捷键）
+//   - 实时通知、单 Engine 聚焦快捷指令、临时长按隐私脱敏与无闪烁 ETag 同步
 import { api, pageUrl } from "../shared/api.mjs";
 import { effectiveTheme, summarizeProviders } from "../shared/format.mjs";
 import { clientMeta } from "../shared/icons.mjs";
 import { dispatchAlert } from "../shared/notify-center.mjs";
 import { computeAdaptiveBudget, measureBarNaturalWidth, stopCarousel } from "./adaptive.mjs";
 import { resolveHudEngines } from "./engine-bar.mjs";
-import { renderBarMode } from "./mode-bar.mjs";
+import { getDrawerTab, renderBarMode, setDrawerTab } from "./mode-bar.mjs";
 import { renderNotchMode } from "./mode-notch.mjs";
-import { renderOrbMode } from "./mode-orb.mjs";
-import { renderDockMode } from "./mode-dock.mjs";
 
 const root = document.getElementById("hud-root");
 const params = new URLSearchParams(location.search);
@@ -28,6 +26,9 @@ const bridge = (() => {
 
 let expanded = params.get("expand") === "1";
 let selectedEngine = null;
+let focusQuickPrompt = false;
+let contextMenu = null; // { kind: "surface"|"agent"|"telemetry", target? }
+let tempPrivacy = false;
 let modeOverride = params.get("mode");
 let readySignaled = false;
 let sseConnected = false;
@@ -36,6 +37,46 @@ let lastRenderedMode = null;
 let lastRenderSig = "";
 let deferredRender = false;
 let triggerMorph = false;
+let hudNotice = null;
+let hudNoticeTimer = null;
+let opacitySaveTimer = null;
+let settingsDraft = null;
+let settingsDraftTimer = null;
+
+function setSettingsDraftState(draft) {
+  clearTimeout(settingsDraftTimer);
+  settingsDraftTimer = null;
+  if (!draft || typeof draft !== "object" || (draft.expiresAt && Date.now() >= draft.expiresAt)) {
+    settingsDraft = null;
+    return;
+  }
+  settingsDraft = draft;
+  const remain = Math.max(200, (draft.expiresAt ?? Date.now() + 60_000) - Date.now());
+  settingsDraftTimer = setTimeout(() => {
+    settingsDraft = null;
+    settingsDraftTimer = null;
+    lastResize = null;
+    render(true);
+  }, remain);
+}
+
+function effectiveSettings() {
+  if (settingsDraft?.preview) {
+    return { ...(store.settings ?? {}), ...settingsDraft.preview };
+  }
+  return store.settings;
+}
+
+function showHudNotice(text, kind = "ok", ms = 2400) {
+  hudNotice = { text, kind };
+  clearTimeout(hudNoticeTimer);
+  hudNoticeTimer = setTimeout(() => {
+    hudNotice = null;
+    render(true);
+  }, ms);
+  render(true);
+}
+
 let store = {
   state: null,
   quotas: null,
@@ -51,24 +92,18 @@ let store = {
 // 提醒基线状态（防止首次启动轰炸历史事件）
 let seenAskIds = new Set();
 let askBaselineDone = false;
-let prevRunningSessions = new Map(); // id -> { title, client, startedAt }
+let prevRunningSessions = new Map();
 let runBaselineDone = false;
 let seenForecastIds = new Set();
 let forecastBaselineDone = false;
 
+/**
+ * 严格双形态解析：仅返回 "bar"（常规屏）或 "notch"（刘海屏）。
+ */
 function resolveMode(settings) {
-  if (modeOverride && ["bar", "notch", "orb", "dock"].includes(modeOverride)) return modeOverride;
-  if (settings?.hudMode === "notch") return "notch";
-  if (settings?.hudMode === "orb") return "orb";
-  if (settings?.hudMode === "dock") return "dock";
-  if (settings?.notch && settings?.hudMode === "bar") return "notch";
-  if (
-    settings?.autoShape !== false &&
-    settings?.edgeAutoOrient !== false &&
-    (settings?.position === "left" || settings?.position === "right")
-  ) {
-    return "dock";
-  }
+  if (modeOverride === "notch") return "notch";
+  if (modeOverride === "bar" || modeOverride === "standard") return "bar";
+  if (settings?.hudMode === "notch" || settings?.notch === true) return "notch";
   return "bar";
 }
 
@@ -79,13 +114,10 @@ function applyVisualSettings(settings, mode, budget) {
   rootEl.style.setProperty("--hud-alpha", String(s.opacity ?? 0.94));
   if (budget) {
     rootEl.style.setProperty("--drawer-max-h", `${budget.drawerMaxH}px`);
-    rootEl.style.setProperty("--dock-scroll-max", `${budget.dockScrollMaxH}px`);
-    rootEl.style.setProperty("--dock-shell-w", `${Math.max(58, (budget.dockWidth || 84) - 12)}px`);
-    rootEl.style.setProperty("--orb-disc-size", `${budget.orbDiscSize}px`);
   }
-  rootEl.classList.toggle("notch", mode === "notch" || (!!s.notch && mode === "bar"));
-  rootEl.classList.toggle("privacy", !!s.privacyMode);
-  rootEl.classList.toggle("edge-autohide", !!s.edgeAutoHide && mode !== "notch" && !expanded);
+  rootEl.classList.toggle("notch", mode === "notch");
+  rootEl.classList.toggle("privacy", Boolean(s.privacyMode) || tempPrivacy);
+  rootEl.classList.toggle("edge-autohide", !!s.edgeAutoHide && mode !== "notch" && !expanded && !contextMenu);
 }
 
 function screenDims() {
@@ -116,21 +148,20 @@ function syncSize(wantW, budget, mode, isFollowup = false) {
     syncFollowupTimer = null;
   }
   requestAnimationFrame(() => {
-    // 测量真实内容元素（而非 html），绝不给 html 设固定 px 高度以免底部露出白块
     const target = root.firstElementChild || root;
     const rect = target.getBoundingClientRect();
     const isNotch = document.documentElement.classList.contains("notch");
     const pad = isNotch ? 8 : 12;
     const measuredH = Math.max(rect.height || 0, target.scrollHeight || 0);
-    const rawH = Math.max(48, Math.ceil(measuredH + pad));
-    const maxH = mode === "dock" && !expanded && budget ? budget.dockMaxH : (budget?.winMaxH ?? 860);
+    const rawH = Math.max(46, Math.ceil(measuredH + pad));
+    const maxH = budget?.winMaxH ?? 860;
     const h = Math.min(maxH, rawH);
 
     let resolvedW = Number.isFinite(wantW) ? wantW : null;
-    if (mode === "bar" && !expanded) {
+    if (mode === "bar" && !expanded && !contextMenu) {
       const head = target.querySelector(".bar-head");
       const maxBarW = Math.min(budget?.barMaxW ?? 640, 640);
-      const measured = measureBarNaturalWidth(head, { rootPadX: 12, minW: 260, maxW: maxBarW });
+      const measured = measureBarNaturalWidth(head, { rootPadX: 12, minW: 210, maxW: maxBarW });
       if (Number.isFinite(measured)) {
         resolvedW = measured;
       } else if (Number.isFinite(resolvedW)) {
@@ -170,7 +201,6 @@ function syncSize(wantW, budget, mode, isFollowup = false) {
 }
 
 function processRealtimeAlerts(nextChannel, nextState, settings, nextIntelResets = null) {
-  // 0. 多源官方重置预告通知（捕捉到新待生效预告时即时去重提醒）
   const activeForecasts = [];
   for (const p of nextIntelResets?.providers ?? []) {
     for (const f of p?.pending ?? []) {
@@ -203,7 +233,6 @@ function processRealtimeAlerts(nextChannel, nextState, settings, nextIntelResets
     }
   }
 
-  // 1. 新审批/提问卡片即时系统通知 + 声音提醒 + 自动展开（如开启）
   const activeAsks = (nextChannel?.asks ?? []).filter((a) => !a.answered);
   if (!askBaselineDone) {
     for (const a of activeAsks) seenAskIds.add(a.id);
@@ -219,6 +248,7 @@ function processRealtimeAlerts(nextChannel, nextState, settings, nextIntelResets
         event: isQ ? "question" : "approval",
         title,
         body,
+        agentId: a.client || a.agent || "",
         dedupId: `ask:${a.id}`,
         settings,
         bridge,
@@ -226,7 +256,6 @@ function processRealtimeAlerts(nextChannel, nextState, settings, nextIntelResets
     }
   }
 
-  // 2. 长任务完成检测（从 running -> idle 且持续 >15s）
   const curSessions = Array.isArray(nextState?.sessions) ? nextState.sessions : [];
   const curRunning = new Map();
   const now = Date.now();
@@ -251,6 +280,7 @@ function processRealtimeAlerts(nextChannel, nextState, settings, nextIntelResets
           event: "complete",
           title: `${meta.name} 任务已完成`,
           body: info.title,
+          agentId: info.client || "",
           dedupId: `done:${sid}:${Math.floor(now / 60_000)}`,
           settings,
           bridge,
@@ -264,15 +294,17 @@ function processRealtimeAlerts(nextChannel, nextState, settings, nextIntelResets
 function computeRenderSignature(mode, sessions, engines, providers) {
   const asks = (store.channel?.asks ?? []).filter((a) => !a.answered);
   const topQ = providers[0] ?? null;
-  const s = store.settings ?? {};
+  const s = effectiveSettings() ?? {};
   return JSON.stringify([
     mode,
     expanded,
     selectedEngine,
+    contextMenu ? `${contextMenu.kind}:${contextMenu.target?.id || ""}` : "",
+    tempPrivacy,
     store.offline,
     asks.map((a) => `${a.id}:${a.answered}`),
     sessions.slice(0, 8).map((x) => `${x.id}:${x.state}:${x.pending}:${x.title}`),
-    engines.shown.map((e) => `${e.id}:${e.status}:${e.waitingCount}`),
+    engines.shown.map((e) => `${e.id}:${e.status}:${e.waitingCount}:${e.pinned}`),
     store.tokens?.totals?.total ?? 0,
     store.tokens?.cost?.usd ?? 0,
     topQ ? `${topQ.provider}:${topQ.usedPct}:${topQ.resetsAt}` : "",
@@ -284,7 +316,10 @@ function computeRenderSignature(mode, sessions, engines, providers) {
     s.quotaPolarity,
     s.currency,
     s.privacyMode,
+    s.hudTelemetryStyle,
     s.notchWidth,
+    settingsDraft?.id ?? "",
+    hudNotice?.text ?? "",
   ]);
 }
 
@@ -301,19 +336,20 @@ function render(forceDom = false) {
   }
   deferredRender = false;
 
-  const mode = resolveMode(store.settings);
+  const activeSettings = effectiveSettings();
+  const mode = resolveMode(activeSettings);
   const { availW, availH } = screenDims();
   const budget = computeAdaptiveBudget(availW, availH);
   root.dataset.mode = mode;
   root.dataset.state = store.offline && !store.state ? "offline" : "ready";
-  applyVisualSettings(store.settings, mode, budget);
+  applyVisualSettings(activeSettings, mode, budget);
 
-  const sessions = filterSessions(store.state?.sessions, store.settings);
+  const sessions = filterSessions(store.state?.sessions, activeSettings);
   const engines = resolveHudEngines({
     agents: store.agents,
     state: store.state,
     channel: store.channel,
-    settings: store.settings,
+    settings: activeSettings,
   });
 
   const usedProviders = new Set([
@@ -322,7 +358,7 @@ function render(forceDom = false) {
   ]);
   const providers = summarizeProviders(store.quotas, {
     usedProviders,
-    showAll: !!store.settings?.showAllProviders,
+    showAll: !!activeSettings?.showAllProviders,
   });
 
   const asksCount = (store.channel?.asks ?? []).filter((a) => !a.answered).length;
@@ -344,11 +380,12 @@ function render(forceDom = false) {
   }
   lastRenderSig = sig;
 
-  // 保存抽屉滚动位置，杜绝定时刷新跳回顶部
   const prevScrollTop = root.querySelector(".hud-drawer")?.scrollTop ?? 0;
 
   const ctx = {
     ...store,
+    settings: activeSettings,
+    settingsDraft,
     mode,
     budget,
     sessions,
@@ -356,63 +393,174 @@ function render(forceDom = false) {
     providers,
     expanded,
     selectedEngine,
+    focusQuickPrompt,
+    contextMenu,
+    hudNotice,
     bridge,
     onRefresh: () => render(true),
     onForcePoll: () => pollAll(true),
-    onForceRefreshQuotas: async () => {
-      const q = await api.quotas(true).catch(() => null);
-      if (q) store.quotas = q;
-      await pollAll(true);
+    onApplySettingsDraft: async () => {
+      const res = await api.applySettingsDraft();
+      setSettingsDraftState(null);
+      if (res?.applied && res.settings) {
+        store.settings = { ...(store.settings ?? {}), ...res.settings };
+        lastResize = null;
+        showHudNotice("✓ 已采纳建议配置", "ok");
+      } else {
+        render(true);
+      }
     },
-    onForceRefreshState: async () => {
-      const st = await api.state(true).catch(() => null);
-      if (st) store.state = st;
-      await pollAll(true);
+    onDiscardSettingsDraft: async () => {
+      await api.discardSettingsDraft();
+      setSettingsDraftState(null);
+      lastResize = null;
+      showHudNotice("已还原原配置", "ok");
     },
-    onTogglePetFlight: async (next) => {
-      const saved = await api.saveSettings({ pet: { freeFlight: Boolean(next) } });
+    onPatchSettings: async (patch) => {
+      store.settings = { ...(store.settings ?? {}), ...patch };
+      lastResize = null;
+      render(true);
+      const saved = await api.saveSettings(patch);
       if (saved && !saved.error) {
         store.settings = { ...store.settings, ...saved };
         render(true);
       }
     },
-    onToggleExpand: (force) => {
-      expanded = typeof force === "boolean" ? force : !expanded;
-      if (!expanded) selectedEngine = null;
+    onForceRefreshQuotas: async () => {
+      const q = await api.quotas(true).catch(() => null);
+      if (q) store.quotas = q;
+      await pollAll(true);
+      showHudNotice("✓ 额度快照已强制刷新", "ok");
+    },
+    onForceRefreshState: async () => {
+      const st = await api.state(true).catch(() => null);
+      if (st) store.state = st;
+      await pollAll(true);
+      showHudNotice("✓ 会话列表已重新扫描", "ok");
+    },
+    onTogglePetFlight: async (next) => {
+      const saved = await api.saveSettings({ pet: { freeFlight: Boolean(next) } });
+      if (saved && !saved.error) {
+        store.settings = { ...store.settings, ...saved };
+        showHudNotice(next ? "✓ 小鹊自由飞翔已开启" : "✓ 小鹊已切换安静停栖", "ok");
+      }
+    },
+    onTogglePinEngine: async (engId) => {
+      const cur = Array.isArray(store.settings?.hudPinnedAgents) ? store.settings.hudPinnedAgents : [];
+      const exists = cur.includes(engId);
+      const next = exists ? cur.filter((id) => id !== engId) : [...cur, engId];
+      store.settings = { ...(store.settings ?? {}), hudPinnedAgents: next };
+      render(true);
+      const saved = await api.saveSettings({ hudPinnedAgents: next });
+      if (saved && !saved.error) store.settings = { ...store.settings, ...saved };
+      showHudNotice(exists ? `已取消钉选 ${clientMeta(engId).short}` : `✓ 已钉选 ${clientMeta(engId).short} 常驻 HUD`, "ok");
+    },
+    onToggleMuteAgentComplete: async (engId) => {
+      const key = String(engId || "").toLowerCase();
+      if (!key) return;
+      const curBy = store.settings?.notifications?.byAgent ?? {};
+      const wasMuted = curBy[key]?.taskComplete === false;
+      const nextTaskComplete = wasMuted ? true : false;
+      const patch = { notifications: { byAgent: { [key]: { taskComplete: nextTaskComplete } } } };
+      store.settings = {
+        ...(store.settings ?? {}),
+        notifications: {
+          ...(store.settings?.notifications ?? {}),
+          byAgent: {
+            ...curBy,
+            [key]: { ...(curBy[key] ?? {}), taskComplete: nextTaskComplete },
+          },
+        },
+      };
+      render(true);
+      const saved = await api.saveSettings(patch);
+      if (saved && !saved.error) store.settings = { ...store.settings, ...saved };
+      showHudNotice(
+        wasMuted
+          ? `✓ 已恢复 ${clientMeta(engId).short} 完成提示`
+          : `🔇 已静音 ${clientMeta(engId).short} 完成提示（保留审批/失败）`,
+        "ok",
+      );
+    },
+    onTempPrivacy: (on) => {
+      tempPrivacy = Boolean(on);
+      document.documentElement.classList.toggle("privacy", Boolean(store.settings?.privacyMode) || tempPrivacy);
+    },
+    onOpenContextMenu: (spec) => {
+      if (contextMenu && contextMenu.kind === spec?.kind && contextMenu.target?.id === spec?.target?.id) {
+        contextMenu = null;
+      } else {
+        contextMenu = spec;
+      }
+      lastResize = null;
       render(true);
     },
-    onSelectEngine: (engId) => {
+    onCloseContextMenu: () => {
+      if (!contextMenu) return;
+      contextMenu = null;
+      lastResize = null;
+      render(true);
+    },
+    onToggleExpand: (force) => {
+      contextMenu = null;
+      expanded = typeof force === "boolean" ? force : !expanded;
+      if (!expanded) {
+        selectedEngine = null;
+        focusQuickPrompt = false;
+      }
+      render(true);
+    },
+    onSelectEngine: (engId, { focusInput = false } = {}) => {
+      contextMenu = null;
       if (engId === null) {
         selectedEngine = null;
+        focusQuickPrompt = false;
         render(true);
         return;
       }
-      if (selectedEngine === engId && expanded) {
+      if (selectedEngine === engId && expanded && !focusInput) {
         selectedEngine = null;
         expanded = false;
+        focusQuickPrompt = false;
       } else {
         selectedEngine = engId;
         expanded = true;
+        focusQuickPrompt = Boolean(focusInput);
       }
       render(true);
     },
+    onHoldEngine: (eng) => {
+      contextMenu = null;
+      selectedEngine = eng.id;
+      expanded = true;
+      focusQuickPrompt = true;
+      render(true);
+      showHudNotice(`⚡ 已就绪：直接向 ${eng.short} 输入或语音下发指令`, "ok", 2200);
+    },
     onLaunchEngine: async (eng) => {
-      await api.launchAgent({
+      const res = await api.launchAgent({
         client: eng.id,
         sessionId: eng.latestSession?.id || "",
         project: eng.latestSession?.project || "",
         mode: "focus",
       });
+      if (res?.ok) showHudNotice(`✓ ${res.message || `已切到 ${eng.name}`}`, "ok");
+      else showHudNotice(`⚠ ${res?.error || `未能打开 ${eng.name}`}`, "warn");
     },
     onLaunchSession: async (s) => {
-      await api.launchAgent({
+      const res = await api.launchAgent({
         client: s.client === "deepseek" ? "dsh" : s.client,
         sessionId: s.id,
         project: s.project || "",
         mode: "focus",
       });
+      if (res?.ok) showHudNotice(`✓ ${res.message || "已跳转到目标会话"}`, "ok");
+      else showHudNotice(`⚠ ${res?.error || "未能跳转到该会话"}`, "warn");
     },
-    onDrag: () => bridge.post({ cmd: "drag" }),
+    onDrag: () => {
+      contextMenu = null;
+      bridge.post({ cmd: "drag" });
+    },
     onOpacityInput: (val) => {
       const v = Math.min(1, Math.max(0.25, Number(val) || 0.94));
       store.settings = { ...(store.settings ?? {}), opacity: v };
@@ -425,22 +573,46 @@ function render(forceDom = false) {
       const saved = await api.saveSettings({ opacity: v });
       if (saved && !saved.error) store.settings = { ...store.settings, ...saved };
     },
-    onSwitchMode: async (next) => {
+    onOpacityStep: (delta) => {
+      const cur = Number(store.settings?.opacity ?? 0.94);
+      const next = Math.min(1, Math.max(0.25, Math.round((cur + delta) * 100) / 100));
+      store.settings = { ...(store.settings ?? {}), opacity: next };
+      document.documentElement.style.setProperty("--hud-alpha", String(next));
+      clearTimeout(opacitySaveTimer);
+      opacitySaveTimer = setTimeout(() => {
+        api.saveSettings({ opacity: next }).catch(() => {});
+      }, 280);
+    },
+    onSwitchMode: async (nextRaw) => {
+      const next = nextRaw === "notch" ? "notch" : "bar";
       modeOverride = null;
       lastResize = null;
+      contextMenu = null;
       const patch = next === "notch"
         ? { hudMode: "notch", notch: true, position: "top-center" }
-        : { hudMode: next, ...(next === "bar" ? { notch: false } : {}) };
+        : { hudMode: "bar", notch: false };
       store.settings = { ...(store.settings ?? {}), ...patch };
       expanded = false;
       selectedEngine = null;
-      render();
+      focusQuickPrompt = false;
+      triggerMorph = true;
+      render(true);
       const saved = await api.saveSettings(patch);
       if (saved && !saved.error) store.settings = { ...store.settings, ...saved };
       render();
     },
+    onHideWindow: () => {
+      contextMenu = null;
+      expanded = false;
+      bridge.post({ cmd: "hide" });
+    },
     onOpenPanel: () => {
       const url = pageUrl("");
+      if (bridge.ok) bridge.post({ cmd: "open", url });
+      else window.open(url, "_blank", "noopener");
+    },
+    onOpenSettings: () => {
+      const url = pageUrl("?tab=settings");
       if (bridge.ok) bridge.post({ cmd: "open", url });
       else window.open(url, "_blank", "noopener");
     },
@@ -458,34 +630,33 @@ function render(forceDom = false) {
     },
   };
 
-  let hint;
-  if (mode !== "bar") stopCarousel("bar-quota");
-  if (mode !== "notch") stopCarousel("notch-quota");
-  if (mode !== "dock") stopCarousel("dock-quota");
+  stopCarousel("bar-quota");
+  stopCarousel("notch-quota");
+  stopCarousel("dock-quota");
 
-  const draw = (targetMode, curCtx) => {
-    if (targetMode === "notch") return renderNotchMode(root, curCtx);
-    if (targetMode === "orb") return renderOrbMode(root, curCtx);
-    if (targetMode === "dock") return renderDockMode(root, curCtx);
-    return renderBarMode(root, curCtx);
-  };
+  const draw = (targetMode, curCtx) => (
+    targetMode === "notch" ? renderNotchMode(root, curCtx) : renderBarMode(root, curCtx)
+  );
 
   const morphNow = (lastRenderedMode && lastRenderedMode !== mode) || triggerMorph;
+  let hint;
   try {
     hint = draw(mode, ctx);
   } catch (err) {
     console.error("[magpie-hud] render failed:", err);
     bridge.post({ cmd: "log", text: "HUD 渲染异常：" + String(err?.stack || err?.message || err) });
-    if (expanded) {
+    if (expanded || contextMenu) {
       expanded = false;
+      contextMenu = null;
       selectedEngine = null;
       try {
-        hint = draw(mode, { ...ctx, expanded: false, selectedEngine: null });
+        hint = draw(mode, { ...ctx, expanded: false, contextMenu: null, selectedEngine: null });
       } catch (fallbackErr) {
         console.error("[magpie-hud] fallback render failed:", fallbackErr);
       }
     }
   }
+  focusQuickPrompt = false;
   if (morphNow) {
     root.firstElementChild?.classList?.add("is-morphing");
   }
@@ -502,6 +673,87 @@ function render(forceDom = false) {
     requestAnimationFrame(() => requestAnimationFrame(() => bridge.post({ cmd: "ready" })));
   }
 }
+
+// ── 键盘快捷键（分级 Escape + 数字 1-6 聚焦 + Tab 切页 + R 强刷 + M 切双形态 + P 隐私） ──
+window.addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape") {
+    ev.preventDefault();
+    if (contextMenu) {
+      contextMenu = null;
+      lastResize = null;
+      render(true);
+      return;
+    }
+    if (isUserTypingInHud()) {
+      document.activeElement?.blur?.();
+      return;
+    }
+    if (expanded) {
+      expanded = false;
+      selectedEngine = null;
+      render(true);
+      return;
+    }
+    bridge.post({ cmd: "hide" });
+    return;
+  }
+
+  if (isUserTypingInHud() || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  const k = ev.key.toLowerCase();
+
+  if (k === "m") {
+    ev.preventDefault();
+    const curMode = resolveMode(store.settings);
+    const next = curMode === "notch" ? "bar" : "notch";
+    const patch = next === "notch"
+      ? { hudMode: "notch", notch: true, position: "top-center" }
+      : { hudMode: "bar", notch: false };
+    store.settings = { ...(store.settings ?? {}), ...patch };
+    expanded = false;
+    contextMenu = null;
+    triggerMorph = true;
+    render(true);
+    api.saveSettings(patch).catch(() => {});
+  } else if (k === "p") {
+    ev.preventDefault();
+    const next = !store.settings?.privacyMode;
+    store.settings = { ...(store.settings ?? {}), privacyMode: next };
+    render(true);
+    api.saveSettings({ privacyMode: next }).catch(() => {});
+  } else if (k === "r") {
+    ev.preventDefault();
+    pollAll(true);
+    showHudNotice("✓ 已刷新会话与额度", "ok");
+  } else if (ev.key === "Tab" && expanded) {
+    ev.preventDefault();
+    setDrawerTab(getDrawerTab() === "work" ? "quota" : "work");
+    render(true);
+  } else if (/^[1-6]$/.test(k)) {
+    const engines = resolveHudEngines({
+      agents: store.agents,
+      state: store.state,
+      channel: store.channel,
+      settings: store.settings,
+    });
+    const picked = engines.shown[Number(k) - 1];
+    if (picked) {
+      ev.preventDefault();
+      selectedEngine = picked.id;
+      expanded = true;
+      contextMenu = null;
+      render(true);
+    }
+  }
+});
+
+// 窗口失焦时收起右键菜单
+window.addEventListener("blur", () => {
+  if (contextMenu) {
+    contextMenu = null;
+    lastResize = null;
+    render(true);
+  }
+});
 
 root.addEventListener("focusout", () => {
   if (!deferredRender) return;
@@ -554,6 +806,7 @@ async function pollAll(force = false) {
         intelResets: snap.intelResets ?? store.intelResets,
         offline: false,
       };
+      setSettingsDraftState(snap.settingsDraft ?? null);
       processRealtimeAlerts(snap.channel, snap.state, snap.settings, snap.intelResets);
       const asks = (snap.channel?.asks ?? []).filter((a) => !a.answered).length;
       if (asks > 0 && !askBaselineDone) expanded = true;
@@ -578,7 +831,7 @@ async function pollAll(force = false) {
   return inflight;
 }
 
-// 原生壳松手瞬间零延迟直推新形态，免去 SSE / 全量快照往返等待
+// 原生壳松手瞬间零延迟直推新形态
 window.__magpieApplySnap = (patch) => {
   if (!patch || typeof patch !== "object") return;
   const nextSettings = { ...(store.settings ?? {}), ...patch };
@@ -586,11 +839,39 @@ window.__magpieApplySnap = (patch) => {
   if (lastRenderedMode && nextMode !== lastRenderedMode) {
     expanded = false;
     selectedEngine = null;
+    contextMenu = null;
   }
   store.settings = nextSettings;
   lastResize = null;
   triggerMorph = true;
   render();
+};
+
+// 原生壳全局快捷键直推（任意前台应用按下 Alt+Space / Esc×2 急停即时生效）
+window.__magpieHotkey = (ev) => {
+  if (!ev || typeof ev !== "object") return;
+  if (ev.action === "toggle_hud") {
+    contextMenu = null;
+    expanded = !expanded;
+    if (!expanded) {
+      selectedEngine = null;
+      focusQuickPrompt = false;
+    }
+    render(true);
+  } else if (ev.action === "emergency_stop") {
+    contextMenu = null;
+    expanded = false;
+    selectedEngine = null;
+    focusQuickPrompt = false;
+    document.activeElement?.blur?.();
+    render(true);
+  }
+};
+
+// 系统休眠恢复看门狗广播：刷新快照，避免休眠后误报陈旧或卡顿
+window.__magpieSystemResume = () => {
+  lastResize = null;
+  pollAll(true);
 };
 
 pollAll(true);
@@ -603,8 +884,15 @@ api.subscribeEvents((type, data) => {
   } else if (type === "channel") {
     sseConnected = true;
     pollChannel();
+  } else if (type === "settings-draft") {
+    sseConnected = true;
+    setSettingsDraftState(data?.draft ?? null);
+    lastResize = null;
+    triggerMorph = true;
+    render(true);
   } else if (type === "settings") {
     sseConnected = true;
+    setSettingsDraftState(null);
     lastResize = null;
     const incoming = data?.settings;
     if (incoming && store.settings) {

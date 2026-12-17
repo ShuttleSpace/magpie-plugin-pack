@@ -180,7 +180,45 @@ html.privacy .privacy-blur:hover { filter: blur(0); }
   gap: 7px;
 }
 .mh-ask.question { border-left-color: var(--primary); }
+.mh-ask.risk-critical {
+  border-color: rgba(244, 63, 94, 0.52);
+  border-left-color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 7%, var(--card));
+}
+.mh-ask.risk-confirm {
+  border-color: rgba(245, 158, 11, 0.42);
+  border-left-color: var(--warn);
+}
 .mh-ask.sent { opacity: 0.65; }
+.mh-risk-banner {
+  border-radius: var(--r-sm);
+  padding: 6px 8px;
+  display: grid;
+  gap: 4px;
+  font-size: 11px;
+  line-height: 1.4;
+}
+.mh-risk-banner.critical {
+  background: var(--bad-soft);
+  border: 1px solid rgba(244, 63, 94, 0.42);
+  color: var(--bad);
+}
+.mh-risk-banner.confirm {
+  background: var(--warn-soft);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: var(--warn);
+}
+.mh-risk-title { font-weight: 650; font-size: 11px; }
+.mh-risk-reasons { margin: 0; padding-left: 16px; display: grid; gap: 2px; color: var(--fg); }
+.mh-risk-deobf {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--fg-2);
+  background: rgba(0, 0, 0, 0.16);
+  padding: 3px 6px;
+  border-radius: 4px;
+  word-break: break-all;
+}
 .mh-ask-head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; font-size: 11px; }
 .mh-ask-tool { font-family: var(--mono); font-size: 11px; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 140px; min-width: 0; }
 .mh-ask-when { margin-left: auto; color: var(--muted); font-size: 10.5px; font-variant-numeric: tabular-nums; white-space: nowrap; flex: none; }
@@ -222,6 +260,18 @@ html.privacy .privacy-blur:hover { filter: blur(0); }
 .mh-btn.primary:hover:not(:disabled) { filter: brightness(1.08); }
 .mh-btn.danger { background: transparent; border-color: rgba(248, 113, 113, 0.4); color: var(--bad); }
 .mh-btn.danger:hover:not(:disabled) { background: var(--bad-soft); border-color: var(--bad); }
+.mh-btn.danger-confirm {
+  background: var(--bad-soft);
+  border-color: rgba(244, 63, 94, 0.48);
+  color: var(--bad);
+  font-weight: 600;
+}
+.mh-btn.danger-confirm:hover:not(:disabled),
+.mh-btn.danger-confirm.is-armed {
+  background: var(--bad);
+  border-color: var(--bad);
+  color: #ffffff;
+}
 .mh-btn.ghost { background: transparent; border-color: transparent; color: var(--muted); }
 .mh-btn.ghost:hover:not(:disabled) { background: var(--card-2); color: var(--fg); border-color: transparent; }
 .mh-btn:disabled { opacity: 0.45; cursor: default; }

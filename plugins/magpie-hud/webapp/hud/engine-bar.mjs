@@ -1,7 +1,7 @@
-// 多 Engine 状态聚合与圆形徽标组件：供灵动药丸、刘海双翼、圆形星环、侧边竖条与互动桌宠共用。
+// 多 Engine 状态聚合与圆形徽标组件：供常规屏悬浮条、刘海屏双翼与互动桌宠共用。
 import { attachTooltip, el, equalizer } from "../shared/components.mjs";
-import { ago } from "../shared/format.mjs";
 import { brandSvg, clientMeta } from "../shared/icons.mjs";
+import { bindGestures } from "./interaction.mjs";
 
 const STATUS_RANK = { waiting: 0, working: 1, done: 2, online: 3, idle: 4, offline: 5 };
 // 真工作优先：默认仅让「待审批 / 真实活跃工作中 / 3分钟内刚完成」自动上屏；
@@ -275,10 +275,10 @@ export function statusLabel(status) {
 }
 
 /**
- * 渲染单个多 Engine 芯片（支持圆形纯徽标 & 紧凑胶囊带标签两种样式，避免在 52px 矮窗里依赖会被裁切的 tooltip）。
+ * 渲染单个多 Engine 芯片（支持单击聚焦 / 双击前置启动 / 长按快捷直发 / 右键专属菜单）。
  */
-export function buildEngineChip(engine, { selected = false, size = 30, showLabel = false, onSelect, onLaunch } = {}) {
-  const btn = el("button", `eng-chip st-${engine.status}${selected ? " selected" : ""}${showLabel ? " labeled" : ""}`);
+export function buildEngineChip(engine, { selected = false, size = 30, showLabel = false, onSelect, onLaunch, onHold, onContextMenu } = {}) {
+  const btn = el("button", `eng-chip st-${engine.status}${selected ? " selected" : ""}${showLabel ? " labeled" : ""}${engine.pinned ? " pinned" : ""}`);
   btn.type = "button";
   btn.style.setProperty("--eng-color", engine.color);
   btn.style.setProperty("--eng-size", `${size}px`);
@@ -310,24 +310,24 @@ export function buildEngineChip(engine, { selected = false, size = 30, showLabel
     btn.append(el("span", "eng-dot idle"));
   }
 
-  btn.addEventListener("click", (ev) => {
-    ev.stopPropagation();
-    onSelect?.(engine);
-  });
-  btn.addEventListener("dblclick", (ev) => {
-    ev.stopPropagation();
-    onLaunch?.(engine);
+  bindGestures(btn, {
+    stopPropagation: true,
+    holdMs: 320,
+    onClick: () => onSelect?.(engine),
+    onDblClick: () => onLaunch?.(engine),
+    onHoldStart: () => onHold?.(engine),
+    onContextMenu: () => onContextMenu?.(engine),
   });
 
   const proof = engine.proof;
   const tip = [
-    `${engine.name} · ${proof?.stage || statusLabel(engine.status)}`,
+    `${engine.name} · ${proof?.stage || statusLabel(engine.status)}${engine.pinned ? " · 已钉选" : ""}`,
     proof?.summary ? `任务: ${proof.summary}` : null,
     engine.waitingCount > 0 ? `${engine.waitingCount} 项审批/提问等你处理` : null,
     engine.runningSessions > 0 ? `${engine.runningSessions} 个会话进行中` : null,
     proof ? `证据来源: ${proof.sourceLabel} · ${proof.ageText}` : null,
     engine.magpieModel ? `模型: ${engine.magpieModel}` : null,
-    "单击查看工作证明 · 双击打开/前置应用",
+    "单击聚焦 · 双击切窗口 · 长按快捷指令 · 右键菜单",
   ].filter(Boolean).join("\n");
   btn.title = tip;
   attachTooltip(btn, tip);

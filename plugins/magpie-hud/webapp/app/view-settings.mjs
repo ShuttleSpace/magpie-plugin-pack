@@ -15,17 +15,16 @@ import { dispatchAlert } from "../shared/notify-center.mjs";
 import { resolveHudEngines, statusLabel } from "../hud/engine-bar.mjs";
 import { buildPetSvg, PET_SKIN_META } from "../pet/skins.mjs";
 
-const TOC_ITEMS = [
-  ["sec-hud", "HUD 浮窗"],
-  ["sec-engines", "Engine 编排"],
-  ["sec-pet", "小鹊桌宠"],
-  ["sec-notify", "通知音效"],
-  ["sec-channels", "通道钩子"],
-  ["sec-appearance", "外观隐私"],
-  ["sec-intel", "情报雷达"],
-  ["sec-lifecycle", "版本与卸载"],
+const SETTINGS_TABS = [
+  { id: "hud", label: "HUD 浮窗", desc: "形态、遥测密度与双屏停靠", secs: ["sec-hud"] },
+  { id: "agents", label: "Agent 与监控", desc: "引擎编排、通道与审批钩子", secs: ["sec-engines", "sec-channels"] },
+  { id: "pet", label: "小鹊桌宠与语音", desc: "皮肤、自由飞、TTS 与聊天模型", secs: ["sec-pet"] },
+  { id: "prefs", label: "通知与外观", desc: "提醒音效、主题货币与隐私", secs: ["sec-notify", "sec-appearance"] },
+  { id: "system", label: "情报、网络与自愈", desc: "情报雷达、诊断自愈与卸载", secs: ["sec-intel", "sec-lifecycle"] },
+  { id: "all", label: "全部展示", desc: "单页浏览全部设置分区", secs: null },
 ];
 
+let activeSettingsTab = "hud";
 let lifecycleRequested = false;
 let doctorRequested = false;
 
@@ -264,16 +263,12 @@ const POSITIONS = [
   ["bottom-center", "底部居中"],
   ["bottom-left", "左下"],
   ["bottom-right", "右下"],
-  ["left", "贴左(竖)"],
-  ["right", "贴右(竖)"],
-  ["custom", "自定义"],
+  ["custom", "自由悬浮"],
 ];
 
 const HUD_MODES = [
-  ["bar", "灵动药丸"],
-  ["notch", "刘海双翼"],
-  ["orb", "圆形星环"],
-  ["dock", "侧边竖条"],
+  ["bar", "常规屏"],
+  ["notch", "刘海屏"],
 ];
 
 const SOUND_OPTS = [
@@ -286,6 +281,14 @@ const SOUND_OPTS = [
 
 let engineFilterTab = "installed"; // installed | running | all
 let petPreviewMood = "idle";
+
+function previewPoseForMood(mood) {
+  if (mood === "working") return "fly";
+  if (mood === "happy") return "celebrate";
+  if (mood === "waiting") return "hop";
+  if (mood === "sleep") return "sleep";
+  return "perch";
+}
 
 function makeToggle(checked, onChange) {
   const btn = el("button", "toggle" + (checked ? " on" : ""));
@@ -309,13 +312,7 @@ function makeRow(title, desc, ...controls) {
 
 function makeLivePreview(s, engines) {
   const stage = el("div", "hud-preview v3");
-  const mode = s.hudMode === "notch" || (s.notch && s.hudMode === "bar")
-    ? "notch"
-    : s.hudMode === "orb"
-      ? "orb"
-      : s.hudMode === "dock" || (s.autoShape !== false && (s.position === "left" || s.position === "right"))
-        ? "dock"
-        : "bar";
+  const mode = s.hudMode === "notch" || s.notch === true ? "notch" : "bar";
 
   const shown = (engines?.shown ?? []).slice(0, 6);
   const pill = el("div", `hp-pill mode-${mode}`);
@@ -330,43 +327,19 @@ function makeLivePreview(s, engines) {
     }
     const notch = el("div", "hp-notch-cut");
     const rw = el("div", "hp-wing right");
-    rw.append(el("span", "hp-bar-mini"), el("span", "hp-bar-mini ok"));
+    rw.append(el("span", "hp-bar-mini ok"));
     pill.append(lw, notch, rw);
-  } else if (mode === "orb") {
-    const ring = el("div", "hp-orb-ring");
-    const core = el("div", "hp-orb-core");
-    ring.append(core);
-    const n = Math.max(3, shown.length);
-    for (let i = 0; i < n; i++) {
-      const ang = (-Math.PI / 2) + (i * 2 * Math.PI) / n;
-      const d = el("span", "hp-eng orbit");
-      d.style.background = shown[i]?.color || "var(--primary)";
-      d.style.left = `${(50 + Math.cos(ang) * 42).toFixed(1)}%`;
-      d.style.top = `${(50 + Math.sin(ang) * 42).toFixed(1)}%`;
-      ring.append(d);
-    }
-    pill.append(ring);
-  } else if (mode === "dock") {
-    for (const e of shown.slice(0, 4)) {
-      const dot = el("span", "hp-eng");
-      dot.style.background = e.color;
-      pill.append(dot);
-    }
   } else {
     for (const e of shown.slice(0, 5)) {
       const dot = el("span", "hp-eng");
       dot.style.background = e.color;
       pill.append(dot);
     }
-    pill.append(el("span", "hp-bar-mini"));
+    pill.append(el("span", "hp-bar-mini ok"));
   }
 
   const pos = mode === "notch" ? "top-center" : (s.position || "top-center");
-  if (mode === "orb") {
-    pill.style.left = "50%";
-    pill.style.top = "50%";
-    pill.style.transform = "translate(-50%, -50%)";
-  } else if (pos === "top-left") { pill.style.left = "12px"; pill.style.top = mode === "notch" ? "0" : "10px"; }
+  if (pos === "top-left") { pill.style.left = "12px"; pill.style.top = mode === "notch" ? "0" : "10px"; }
   else if (pos === "top-right") { pill.style.right = "12px"; pill.style.top = mode === "notch" ? "0" : "10px"; }
   else if (pos === "bottom-left") { pill.style.left = "12px"; pill.style.bottom = "12px"; }
   else if (pos === "bottom-right") { pill.style.right = "12px"; pill.style.bottom = "12px"; }
@@ -390,11 +363,11 @@ function makeLivePreview(s, engines) {
   // 右下角实时叠加小鹊桌宠微缩预览
   if (s.pet?.enabled !== false) {
     const petBadge = el("div", "hp-pet");
-    petBadge.append(buildPetSvg(s.pet?.skin || "cyber", petPreviewMood, 34));
+    petBadge.append(buildPetSvg(s.pet?.skin || "real", petPreviewMood, 34, previewPoseForMood(petPreviewMood)));
     stage.append(petBadge);
   }
 
-  stage.append(el("span", "hp-caption", `${mode === "notch" ? "刘海屏双翼模式" : mode === "orb" ? "圆形星环模式" : mode === "dock" ? "侧边停靠模式" : "标准屏灵动药丸"} · ${shown.length} 个 Engine 上屏${s.pet?.enabled !== false ? " + 小鹊桌宠" : ""}`));
+  stage.append(el("span", "hp-caption", `${mode === "notch" ? "刘海屏双翼模式" : "常规屏悬浮胶囊"} · ${shown.length} 个 Engine 上屏${s.pet?.enabled !== false ? " + 小鹊桌宠" : ""}`));
   return stage;
 }
 
@@ -429,20 +402,10 @@ export function renderSettingsView(body, actEl, ctx) {
   const ignoredVer = s.updates?.ignoredVersion || "";
   const hasVisibleUpdate = Boolean(upd?.available && upd?.latestVersion && upd.latestVersion !== ignoredVer);
 
+  const shell = el("div", "settings-shell");
+  const nav = el("aside", "settings-nav");
+  nav.setAttribute("aria-label", "设置分栏导航");
   const stack = el("div", "settings-stack");
-
-  // 顶部快捷锚点跳转栏
-  const toc = el("nav", "settings-toc");
-  toc.setAttribute("aria-label", "设置分区快速跳转");
-  for (const [tid, tlbl] of TOC_ITEMS) {
-    const chip = el("button", "toc-chip" + (tid === "sec-lifecycle" && hasVisibleUpdate ? " has-dot" : ""), tlbl);
-    chip.type = "button";
-    chip.addEventListener("click", () => {
-      document.getElementById(tid)?.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
-    toc.append(chip);
-  }
-  stack.append(toc);
 
   // ═══════════════════════════════════════════════════════════
   // 组 1：桌面 HUD 形态与双屏适配（刘海屏 + 标准屏）
@@ -519,21 +482,33 @@ export function renderSettingsView(body, actEl, ctx) {
   prevRow.append(makeLivePreview(s, engines));
   g1.append(prevRow);
 
-  // HUD 形态
+  // HUD 形态（严格双形态：常规屏 / 刘海屏）
   const modeSeg = el("div", "seg");
+  const curMode = s.hudMode === "notch" || s.notch === true ? "notch" : "bar";
   for (const [val, lbl] of HUD_MODES) {
-    const isOn = (s.hudMode ?? "bar") === val || (val === "notch" && s.notch && s.hudMode === "bar");
+    const isOn = curMode === val;
     const b = el("button", isOn ? "on" : "", lbl);
     b.type = "button";
     b.addEventListener("click", () => {
       const patch = val === "notch"
         ? { hudMode: "notch", notch: true, position: "top-center" }
-        : { hudMode: val, ...(val === "bar" ? { notch: false } : {}) };
+        : { hudMode: "bar", notch: false };
       actions.updateSettings(patch, true);
     });
     modeSeg.append(b);
   }
-  g1.append(makeRow("HUD 展示形态", "标准屏推荐「灵动药丸」或「圆形星环」，刘海屏推荐「刘海双翼」", modeSeg));
+  g1.append(makeRow("HUD 展示形态", "仅保留「常规屏」悬浮胶囊与「刘海屏」双翼融合两种形态；双击 HUD 空白区或按 M 可随时秒切", modeSeg));
+
+  // 右侧微环遥测显示密度（零臃肿占位，滚轮原地切换指标）
+  const teleSeg = el("div", "seg");
+  const curTele = s.hudTelemetryStyle === "minimal" ? "minimal" : "compact";
+  for (const [tv, tl] of [["minimal", "极简微环"], ["compact", "紧凑微环 (推荐)"]]) {
+    const b = el("button", curTele === tv ? "on" : "", tl);
+    b.type = "button";
+    b.addEventListener("click", () => actions.updateSettings({ hudTelemetryStyle: tv }, true));
+    teleSeg.append(b);
+  }
+  g1.append(makeRow("HUD 右侧微环遥测", "收起态仅保留 ≤90px 微环单胶囊；滚轮切换 额度/Token/花费/重置，长按临时隐私脱敏", teleSeg));
 
   // 停靠位置
   const posSeg = el("div", "seg");
@@ -541,38 +516,29 @@ export function renderSettingsView(body, actEl, ctx) {
     const b = el("button", s.position === val ? "on" : "", lbl);
     b.type = "button";
     b.addEventListener("click", () => {
-      const autoOrient = s.edgeAutoOrient !== false;
-      let patch = { position: val };
-      if (val === "left" || val === "right") {
-        patch = { position: val, y: 0, ...(autoOrient ? { hudMode: "dock", notch: false } : {}) };
-      } else if (val.startsWith("top") || val.startsWith("bottom")) {
-        patch = { position: val, ...(autoOrient && s.hudMode === "dock" ? { hudMode: "bar", notch: false } : {}) };
-      }
+      const patch = val === "top-center"
+        ? { position: val }
+        : { position: val, ...(curMode === "notch" ? { hudMode: "bar", notch: false } : {}) };
       actions.updateSettings(patch, true);
     });
     posSeg.append(b);
   }
-  g1.append(makeRow("屏幕停靠位置", "支持顶部/底部横条与左右竖条一键停靠；直接拖拽靠近屏幕边也会自动磁吸", posSeg));
+  g1.append(makeRow("常规屏停靠位置", "支持顶部/底部横条与自由悬浮；拖拽靠近边缘松手自动对齐不飞出屏幕", posSeg));
 
-  // 四边磁吸与横竖自适应配置
+  // 四边磁吸配置
   g1.append(makeRow(
-    "拖拽四边自动吸附",
-    "拖动 HUD 靠近或超出屏幕四边时，松手自动贴边吸附不飞出屏幕",
+    "拖拽贴边自动吸附",
+    "拖动常规屏 HUD 靠近屏幕四边时，松手自动贴边对齐并始终保持横向优雅形态",
     makeToggle(s.edgeSnap !== false, (v) => actions.updateSettings({ edgeSnap: v }, true)),
-  ));
-  g1.append(makeRow(
-    "吸附边缘自动横竖切换",
-    "拖到左/右边缘自动转为贴边竖条，拖到上/下边缘或拖回中央恢复横条",
-    makeToggle(s.edgeAutoOrient !== false, (v) => actions.updateSettings({ edgeAutoOrient: v }, true)),
   ));
 
   const edgeState = s.edgeSnapEdges ?? { left: true, right: true, top: true, bottom: true };
   const edgeStrip = el("div", "edge-chip-row");
   for (const [ek, elbl] of [
-    ["left", "左边缘（竖）"],
-    ["right", "右边缘（竖）"],
-    ["top", "上边缘（横）"],
-    ["bottom", "下边缘（横）"],
+    ["left", "左边缘"],
+    ["right", "右边缘"],
+    ["top", "上边缘"],
+    ["bottom", "下边缘"],
   ]) {
     const on = edgeState[ek] !== false;
     const chip = el("button", `edge-chip${on ? " on" : ""}`, elbl);
@@ -856,11 +822,12 @@ export function renderSettingsView(body, actEl, ctx) {
   moodBar.append(moodSeg);
 
   const skinGrid = el("div", "pet-skin-grid");
+  const previewPose = previewPoseForMood(petPreviewMood);
   for (const sk of PET_SKIN_META) {
     const active = (petCfg.skin || "real") === sk.id;
     const card = el("button", "pet-skin-card" + (active ? " on" : ""));
     card.type = "button";
-    card.append(buildPetSvg(sk.id, petPreviewMood, 58, petPreviewMood === "working" ? "fly" : "perch"), el("b", "", sk.name), el("span", "", sk.desc));
+    card.append(buildPetSvg(sk.id, petPreviewMood, 58, previewPose), el("b", "", sk.name), el("span", "", sk.desc));
     card.addEventListener("click", () => {
       playSound("pet", s.sound);
       actions.updateSettings({ pet: { skin: sk.id } }, true);
@@ -876,13 +843,90 @@ export function renderSettingsView(body, actEl, ctx) {
   g3.append(skinRow);
 
   const sizeSeg = el("div", "seg");
-  for (const [sv, sl] of [["sm", "精致小巧"], ["md", "标准 (推荐)"], ["lg", "大号醒目"]]) {
-    const b = el("button", (petCfg.size || "md") === sv ? "on" : "", sl);
+  const curScale = Number(petCfg.scale ?? (petCfg.size === "sm" ? 76 : petCfg.size === "lg" ? 112 : 94));
+  for (const [sv, spx, sl] of [["sm", 76, "精致 76"], ["md", 94, "标准 94"], ["lg", 112, "大号 112"]]) {
+    const b = el("button", Math.abs(curScale - spx) <= 4 ? "on" : "", sl);
     b.type = "button";
-    b.addEventListener("click", () => actions.updateSettings({ pet: { size: sv } }, true));
+    b.addEventListener("click", () => actions.updateSettings({ pet: { size: sv, scale: spx } }, true));
     sizeSeg.append(b);
   }
-  g3.append(makeRow("桌宠尺寸", "矢量渲染，任意尺寸均锐利无锯齿", sizeSeg));
+  const scaleRange = document.createElement("input");
+  scaleRange.type = "range";
+  scaleRange.min = "64";
+  scaleRange.max = "140";
+  scaleRange.step = "2";
+  scaleRange.value = String(curScale);
+  const scaleVal = el("span", "tabular", `${curScale}px`);
+  scaleRange.addEventListener("input", () => { scaleVal.textContent = `${scaleRange.value}px`; });
+  scaleRange.addEventListener("change", () => actions.updateSettings({ pet: { scale: Number(scaleRange.value) } }, true));
+  g3.append(makeRow("桌宠尺寸（支持滚轮无级缩放）", "64px–140px 无级缩放，鼠标悬停小鹊滚动滚轮也可随时调整", sizeSeg, scaleRange, scaleVal));
+
+  g3.append(makeRow(
+    "物理抛掷弹跳与速度挤压",
+    "启用后支持重力抛掷、四边/HUD 顶边物理反弹与按撞击速度换算的 Q 弹挤压回弹",
+    makeToggle(petCfg.physicsThrow !== false, (v) => actions.updateSettings({ pet: { physicsThrow: v } }, true)),
+  ));
+
+  const dblSeg = el("div", "seg");
+  const curDbl = petCfg.dblClickAction || "pet";
+  for (const [dv, dl] of [["pet", "摸头互动"], ["chat", "打开聊天"], ["continuous", "开关长语音"]]) {
+    const b = el("button", curDbl === dv ? "on" : "", dl);
+    b.type = "button";
+    b.addEventListener("click", () => actions.updateSettings({ pet: { dblClickAction: dv } }, true));
+    dblSeg.append(b);
+  }
+  g3.append(makeRow("双击小鹊本体动作", "单击开管家卡，长按直接按住说话，双击动作可按习惯自定义", dblSeg));
+
+  const focusSeg = el("div", "seg");
+  const curFocus = Number(petCfg.focusMinutes ?? 25);
+  for (const [fm, fl] of [[15, "15 分钟"], [25, "25 分钟 (标准)"], [45, "45 分钟"], [60, "60 分钟"]]) {
+    const b = el("button", curFocus === fm ? "on" : "", fl);
+    b.type = "button";
+    b.addEventListener("click", () => actions.updateSettings({ pet: { focusMinutes: fm } }, true));
+    focusSeg.append(b);
+  }
+  g3.append(makeRow("番茄专注默认时长（快捷键 P）", "专注期间自动静音非紧急闲聊，底部胶囊倒计时，完成后衔枝报喜 +5 亲密度", focusSeg));
+
+  g3.append(makeRow(
+    "气泡等待语音播报完毕",
+    "开启 TTS 朗读时，气泡会自动等待小鹊说完再淡出，绝不出现「字没了还在说话」",
+    makeToggle(petCfg.bubbleWaitVoice !== false, (v) => actions.updateSettings({ pet: { bubbleWaitVoice: v } }, true)),
+  ));
+  g3.append(makeRow(
+    "打盹说梦话与 8 态工具级播报",
+    "睡觉时偶尔轻声冒一句梦话（不发声）；工作时精确播报改文件/跑长命令/翻代码等状态",
+    makeToggle(petCfg.dreamChatter !== false, (v) => actions.updateSettings({ pet: { dreamChatter: v } }, true)),
+    makeToggle(petCfg.workChatter !== false, (v) => actions.updateSettings({ pet: { workChatter: v } }, true)),
+  ));
+
+  const menuChipDefs = [
+    ["chat", "聊天"],
+    ["todos", "待办"],
+    ["notes", "便签"],
+    ["focus", "专注"],
+    ["feed", "投喂"],
+    ["fly", "自由飞"],
+    ["summon", "唤到光标"],
+    ["voice", "语音模式"],
+    ["skin", "换肤"],
+    ["sleep", "睡觉"],
+    ["clickThrough", "穿透"],
+  ];
+  const curMenuSet = new Set(Array.isArray(petCfg.menuItems) ? petCfg.menuItems : menuChipDefs.map((x) => x[0]));
+  const menuStrip = el("div", "edge-chip-row");
+  for (const [mid, mlbl] of menuChipDefs) {
+    const on = curMenuSet.has(mid);
+    const chip = el("button", `edge-chip${on ? " on" : ""}`, mlbl);
+    chip.type = "button";
+    chip.addEventListener("click", () => {
+      const next = new Set(curMenuSet);
+      if (on) next.delete(mid);
+      else next.add(mid);
+      actions.updateSettings({ pet: { menuItems: [...next] } }, true);
+    });
+    menuStrip.append(chip);
+  }
+  g3.append(makeRow("自定义右键菜单项", "按需勾选小鹊右键菜单中展示的功能入口，保持清爽趁手", menuStrip));
   g3.append(makeRow(
     "自由飞翔与桌面巡航",
     "开启后小鹊会自主起飞、展翅滑翔、沿屏幕边缘蹦跳，按 C 随时唤回光标旁",
@@ -905,6 +949,251 @@ export function renderSettingsView(body, actEl, ctx) {
     "桌宠鼠标穿透（快捷键 X）",
     "穿透底层窗口不挡操作；按住 Alt+Shift 可随时临时暂停穿透点选小鹊",
     makeToggle(!!petCfg.clickThrough, (v) => actions.updateSettings({ pet: { clickThrough: v } }, true)),
+  ));
+  const testSpeakBtn = el("button", "mh-btn ghost xs", "试听小鹊说话");
+  testSpeakBtn.type = "button";
+  testSpeakBtn.addEventListener("click", async () => {
+    testSpeakBtn.disabled = true;
+    await api.petSpeak("啾啾！我是桌面林间喜鹊小鹊，语音播报已就绪！", {
+      rate: petCfg.voiceRate ?? 1.08,
+      volume: petCfg.voiceVolume ?? 0.9,
+    });
+    setTimeout(() => { testSpeakBtn.disabled = false; }, 1200);
+  });
+  g3.append(makeRow(
+    "小鹊开口说话（语音播报 TTS）",
+    "支持双引擎（浏览器语音 + Windows SAPI 原生朗读），对话回复与点播均可开口发声",
+    makeToggle(petCfg.voiceEnabled !== false, (v) => actions.updateSettings({ pet: { voiceEnabled: v } }, true)),
+    testSpeakBtn,
+  ));
+  g3.append(makeRow(
+    "审批 / 任务完成自动语音播报",
+    "开启后收到 Agent 审批、任务完成或对话回复时小鹊会自动朗读播报",
+    makeToggle(!!petCfg.voiceAutoSpeak, (v) => actions.updateSettings({ pet: { voiceAutoSpeak: v } }, true)),
+  ));
+  const vrRange = document.createElement("input");
+  vrRange.type = "range";
+  vrRange.min = "70";
+  vrRange.max = "160";
+  vrRange.step = "5";
+  vrRange.value = String(Math.round((petCfg.voiceRate ?? 1.08) * 100));
+  const vrVal = el("span", "tabular", (Number(vrRange.value) / 100).toFixed(2) + "×");
+  vrRange.addEventListener("input", () => { vrVal.textContent = (Number(vrRange.value) / 100).toFixed(2) + "×"; });
+  vrRange.addEventListener("change", () => actions.updateSettings({ pet: { voiceRate: Number(vrRange.value) / 100 } }, true));
+  g3.append(makeRow("小鹊语速", "调节语音播报节奏（推荐 1.00×–1.15×）", vrRange, vrVal));
+
+  // ── 语音输入模式、双引擎识别、VAD 与全局系统快捷键（v8 Phase 2） ──
+  const curVoiceMode = petCfg.voiceMode || "ptt";
+  const voiceModeSeg = el("div", "seg");
+  for (const [vmId, vmLbl] of [
+    ["off", "彻底关闭"],
+    ["ptt", "按住说"],
+    ["continuous", "长语音"],
+    ["hybrid", "智能混合"],
+  ]) {
+    const b = el("button", curVoiceMode === vmId ? "on" : "", vmLbl);
+    b.type = "button";
+    b.addEventListener("click", async () => {
+      actions.updateSettings({ pet: { voiceMode: vmId } }, true);
+      if (vmId === "off") {
+        await api.voiceStop({ hard: true });
+        actions.toast?.({ title: "语音模式已彻底关闭", detail: "麦克风与离线识别进程均已释放", kind: "info" });
+      }
+    });
+    voiceModeSeg.append(b);
+  }
+  const voiceCheckBtn = el("button", "mh-btn ghost xs", "检测语音引擎");
+  voiceCheckBtn.type = "button";
+  voiceCheckBtn.addEventListener("click", async () => {
+    voiceCheckBtn.disabled = true;
+    const st = await api.voiceStatus();
+    voiceCheckBtn.disabled = false;
+    if (!st) {
+      actions.toast?.({ title: "语音状态读取失败", kind: "bad" });
+      return;
+    }
+    if (!st.enabled) {
+      actions.toast?.({ title: "语音模式当前为「彻底关闭」", detail: "切换到按住说/长语音/智能混合即可启用", kind: "info" });
+      return;
+    }
+    actions.toast?.({
+      title: `当前识别引擎：${st.effectiveEngine === "api" ? "OpenAI 兼容 API" : "Windows 离线 SAPI"}`,
+      detail: st.effectiveEngine === "api"
+        ? (st.api?.url || "未配置 API 地址")
+        : (st.sapi?.supported ? `Windows 原生离线识别可用（状态：${st.sapi.phase}）` : (st.sapi?.detail || "不可用")),
+      kind: st.available ? "ok" : "warn",
+    });
+  });
+  g3.append(makeRow(
+    "语音输入模式（STT）",
+    "「彻底关闭」可完全停麦并终止识别进程；「智能混合」同一热键短按切长语音、长按即时说话",
+    voiceModeSeg,
+    voiceCheckBtn,
+  ));
+
+  g3.append(makeRow(
+    "长语音开口打断播报（Barge-in）",
+    "长语音持续聆听期间，你一开口说话自动打断小鹊当前朗读，交流更自然",
+    makeToggle(petCfg.voiceBargeIn !== false, (v) => actions.updateSettings({ pet: { voiceBargeIn: v } }, true)),
+  ));
+
+  const sttEngSeg = el("div", "seg");
+  const curSttEng = petCfg.sttEngine || "auto";
+  for (const [eid, elbl] of [["auto", "自动优先"], ["sapi", "Windows 离线"], ["api", "转写 API"]]) {
+    const b = el("button", curSttEng === eid ? "on" : "", elbl);
+    b.type = "button";
+    b.addEventListener("click", () => actions.updateSettings({ pet: { sttEngine: eid } }, true));
+    sttEngSeg.append(b);
+  }
+  const sttLangSeg = el("div", "seg");
+  const curSttLang = petCfg.sttLanguage || "zh";
+  for (const [lid, llbl] of [["zh", "中文"], ["en", "英文"], ["auto", "自动"]]) {
+    const b = el("button", curSttLang === lid ? "on" : "", llbl);
+    b.type = "button";
+    b.addEventListener("click", () => actions.updateSettings({ pet: { sttLanguage: lid } }, true));
+    sttLangSeg.append(b);
+  }
+  g3.append(makeRow(
+    "语音识别引擎与语言",
+    "自动模式：配置了转写 API 则优先高精度 API，否则默认使用 Windows 原生零下载离线 SAPI",
+    sttEngSeg,
+    sttLangSeg,
+  ));
+
+  const sttUrlInp = document.createElement("input");
+  sttUrlInp.type = "text";
+  sttUrlInp.className = "s-text-input";
+  sttUrlInp.placeholder = "可选：https://api.openai.com/v1 或本地 Whisper / Groq 端点";
+  sttUrlInp.value = petCfg.sttApiBaseUrl || "";
+  sttUrlInp.addEventListener("change", () => actions.updateSettings({ pet: { sttApiBaseUrl: sttUrlInp.value.trim() } }, true));
+
+  const sttModelInp = document.createElement("input");
+  sttModelInp.type = "text";
+  sttModelInp.className = "s-text-input sm";
+  sttModelInp.placeholder = "模型（whisper-1）";
+  sttModelInp.value = petCfg.sttApiModel || "whisper-1";
+  sttModelInp.addEventListener("change", () => actions.updateSettings({ pet: { sttApiModel: sttModelInp.value.trim() || "whisper-1" } }, true));
+
+  const sttKeyInp = document.createElement("input");
+  sttKeyInp.type = "password";
+  sttKeyInp.className = "s-text-input sm";
+  sttKeyInp.placeholder = "API Key（可选）";
+  sttKeyInp.value = petCfg.sttApiKey || "";
+  sttKeyInp.addEventListener("change", () => actions.updateSettings({ pet: { sttApiKey: sttKeyInp.value.trim() } }, true));
+  g3.append(makeRow(
+    "OpenAI 兼容转写 API（可选）",
+    "填后即可接入本地 Whisper / FunASR / Groq / OpenAI 等高精度语音转写，失败自动回落离线 SAPI",
+    sttUrlInp,
+    sttModelInp,
+    sttKeyInp,
+  ));
+
+  const vadDbRange = document.createElement("input");
+  vadDbRange.type = "range";
+  vadDbRange.min = "-58";
+  vadDbRange.max = "-20";
+  vadDbRange.step = "2";
+  vadDbRange.value = String(petCfg.vadThresholdDb ?? -40);
+  const vadDbVal = el("span", "tabular", `${vadDbRange.value} dB`);
+  vadDbRange.addEventListener("input", () => { vadDbVal.textContent = `${vadDbRange.value} dB`; });
+  vadDbRange.addEventListener("change", () => actions.updateSettings({ pet: { vadThresholdDb: Number(vadDbRange.value) } }, true));
+
+  const vadSilRange = document.createElement("input");
+  vadSilRange.type = "range";
+  vadSilRange.min = "700";
+  vadSilRange.max = "3200";
+  vadSilRange.step = "100";
+  vadSilRange.value = String(petCfg.vadSilenceMs ?? 1400);
+  const vadSilVal = el("span", "tabular", `${(Number(vadSilRange.value) / 1000).toFixed(1)}s`);
+  vadSilRange.addEventListener("input", () => { vadSilVal.textContent = `${(Number(vadSilRange.value) / 1000).toFixed(1)}s`; });
+  vadSilRange.addEventListener("change", () => actions.updateSettings({ pet: { vadSilenceMs: Number(vadSilRange.value) } }, true));
+  g3.append(makeRow(
+    "长语音双门限 VAD 灵敏度与停顿窗",
+    "环境吵可调高门限（如 -32 dB）；思考停顿较长可拉长结句静音窗（默认 1.4s 不断句）",
+    vadDbRange,
+    vadDbVal,
+    vadSilRange,
+    vadSilVal,
+  ));
+
+  const hkCfg = s.hotkeys ?? { enabled: true, voice: "RightAlt", toggleHud: "Alt+Space", summonPet: "Alt+Shift+P" };
+  const hkCap = store.displays?.hotkeyCapability ?? null;
+  const hkUnsupported = hkCap && hkCap.supported === false;
+  const hkDesc = hkUnsupported
+    ? `当前环境不支持全局热键：${hkCap.reason || "受限桌面环境，已自动降级为仅聚焦可用"}`
+    : `开启后无需聚焦窗口即可触发语音、显隐 HUD 或唤宠；任意时刻 400ms 内连按两次 Esc 可急停静音闭麦并归位${hkCap?.reason ? `（${hkCap.reason}）` : ""}`;
+  const hkToggle = makeToggle(!hkUnsupported && hkCfg.enabled !== false, (v) => actions.updateSettings({ hotkeys: { enabled: v } }, true));
+  if (hkUnsupported) {
+    hkToggle.disabled = true;
+    hkToggle.style.opacity = "0.5";
+  }
+  g3.append(makeRow(
+    hkUnsupported ? "启用全局系统快捷键（当前平台受限）" : "启用全局系统快捷键",
+    hkDesc,
+    hkToggle,
+  ));
+
+  const hkVoiceInp = document.createElement("input");
+  hkVoiceInp.type = "text";
+  hkVoiceInp.className = "s-text-input sm";
+  hkVoiceInp.placeholder = "RightAlt / LeftAlt*2 / F8";
+  hkVoiceInp.value = hkCfg.voice ?? "RightAlt";
+  if (hkUnsupported) hkVoiceInp.disabled = true;
+  hkVoiceInp.addEventListener("change", () => actions.updateSettings({ hotkeys: { voice: hkVoiceInp.value.trim() } }, true));
+  const hkVoicePresets = el("div", "seg");
+  for (const [hkVal, hkLbl] of [["RightAlt", "右 Alt"], ["LeftAlt*2", "双击左 Alt"], ["F8", "F8"], ["Mouse4", "侧键 M4"]]) {
+    const pb = el("button", (hkCfg.voice || "") === hkVal ? "on" : "", hkLbl);
+    pb.type = "button";
+    if (hkUnsupported) pb.disabled = true;
+    pb.addEventListener("click", () => actions.updateSettings({ hotkeys: { voice: hkVal } }, true));
+    hkVoicePresets.append(pb);
+  }
+  g3.append(makeRow(
+    "全局语音快捷键",
+    "支持单键、组合键（Ctrl+Shift+Space）、连击（LeftAlt*2）与鼠标侧键（Mouse4/Mouse5）",
+    hkVoiceInp,
+    hkVoicePresets,
+  ));
+
+  const hkHudInp = document.createElement("input");
+  hkHudInp.type = "text";
+  hkHudInp.className = "s-text-input sm";
+  hkHudInp.placeholder = "HUD 显隐：Alt+Space";
+  hkHudInp.value = hkCfg.toggleHud ?? "Alt+Space";
+  if (hkUnsupported) hkHudInp.disabled = true;
+  hkHudInp.addEventListener("change", () => actions.updateSettings({ hotkeys: { toggleHud: hkHudInp.value.trim() } }, true));
+
+  const hkPetInp = document.createElement("input");
+  hkPetInp.type = "text";
+  hkPetInp.className = "s-text-input sm";
+  hkPetInp.placeholder = "唤宠：Alt+Shift+P";
+  hkPetInp.value = hkCfg.summonPet ?? "Alt+Shift+P";
+  if (hkUnsupported) hkPetInp.disabled = true;
+  hkPetInp.addEventListener("change", () => actions.updateSettings({ hotkeys: { summonPet: hkPetInp.value.trim() } }, true));
+  g3.append(makeRow(
+    "全局 HUD / 唤宠快捷键",
+    "左侧控制 HUD 展开或从隐藏唤出，右侧召唤小鹊直接飞到鼠标光标旁（留空可禁用单项）",
+    hkHudInp,
+    hkPetInp,
+  ));
+
+  const epInput = document.createElement("input");
+  epInput.type = "text";
+  epInput.className = "s-text-input";
+  epInput.placeholder = "留空自动探测本机 Ollama，或填 http://127.0.0.1:11434/v1/chat/completions";
+  epInput.value = petCfg.chatEndpoint || "";
+  epInput.addEventListener("change", () => actions.updateSettings({ pet: { chatEndpoint: epInput.value.trim() } }, true));
+  const mdlInput = document.createElement("input");
+  mdlInput.type = "text";
+  mdlInput.className = "s-text-input sm";
+  mdlInput.placeholder = "模型名（可选）";
+  mdlInput.value = petCfg.chatModel || "";
+  mdlInput.addEventListener("change", () => actions.updateSettings({ pet: { chatModel: mdlInput.value.trim() } }, true));
+  g3.append(makeRow(
+    "小鹊自由对话模型（可选）",
+    "内建指令大脑零配置即可查状态/查额度/记待办/审批/跳会话；接入本地 Ollama 或 OpenAI 兼容端点解锁自由闲聊",
+    epInput,
+    mdlInput,
   ));
   g3.append(makeRow("有审批/提问时自动弹气泡", "无需切换窗口，直接在小鹊头顶一键允许/拒绝或回复", makeToggle(petCfg.autoBubble !== false, (v) => actions.updateSettings({ pet: { autoBubble: v } }, true))));
   g3.append(makeRow("单击展开圆形 Engine 快捷环", "以小鹊为中心呈圆形展开已选 Engine，点击即控", makeToggle(petCfg.showRing !== false, (v) => actions.updateSettings({ pet: { showRing: v } }, true))));
@@ -1668,5 +1957,32 @@ export function renderSettingsView(body, actEl, ctx) {
 
   stack.append(g8);
 
-  body.replaceChildren(stack);
+  const navBtns = new Map();
+  const applySettingsTab = (tabId) => {
+    activeSettingsTab = tabId;
+    const tabObj = SETTINGS_TABS.find((t) => t.id === tabId) || SETTINGS_TABS[0];
+    for (const [id, btn] of navBtns.entries()) {
+      btn.classList.toggle("on", id === tabObj.id);
+    }
+    for (const sec of stack.children) {
+      if (!sec.id) continue;
+      sec.hidden = tabObj.secs !== null && !tabObj.secs.includes(sec.id);
+    }
+  };
+
+  for (const tab of SETTINGS_TABS) {
+    const btn = el("button", `s-nav-item${tab.id === activeSettingsTab ? " on" : ""}${tab.id === "system" && hasVisibleUpdate ? " has-dot" : ""}`);
+    btn.type = "button";
+    btn.append(el("b", "", tab.label), el("span", "", tab.desc));
+    btn.addEventListener("click", () => {
+      applySettingsTab(tab.id);
+      stack.scrollTo?.({ top: 0, behavior: "smooth" });
+    });
+    navBtns.set(tab.id, btn);
+    nav.append(btn);
+  }
+  applySettingsTab(activeSettingsTab);
+  shell.append(nav, stack);
+
+  body.replaceChildren(shell);
 }

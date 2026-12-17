@@ -12,6 +12,7 @@
 //
 // 落盘在 <home>/.magpie-agents/hud-settings.json，原子整写（照 journal）。
 import { existsSync, readFileSync, statSync } from "node:fs";
+import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { homedir } from "node:os";
 import { agentsRoot, atomicWriteJson } from "./delivery/claude.mjs";
@@ -27,13 +28,33 @@ export const POSITIONS = [
   "right",
   "custom",
 ];
-export const HUD_MODES = ["bar", "notch", "orb", "dock"];
+export const HUD_MODES = ["bar", "notch"];
+export const THEMES = ["auto", "dark", "light"];
+export const SETTINGS_DRAFT_TTL_MS = 60_000;
+export const HUD_TELEMETRY_STYLES = ["minimal", "compact"];
 export const POLARITIES = ["remaining", "used"];
 export const CURRENCIES = ["USD", "CNY"];
 export const SOUND_PRESETS = ["magpie", "chime", "wood", "cyber", "mute"];
 export const PET_SKINS = ["real", "cyber", "ink", "pixel", "spirit", "mecha"];
 export const PET_SIZES = ["sm", "md", "lg"];
 export const PET_FLIGHT_MODES = ["off", "calm", "lively"];
+export const PET_VOICE_MODES = ["off", "ptt", "continuous", "hybrid"];
+export const PET_STT_ENGINES = ["auto", "sapi", "api"];
+export const PET_STT_LANGUAGES = ["zh", "en", "auto", "ja", "ko"];
+export const PET_DBLCLICK_ACTIONS = ["pet", "chat", "continuous"];
+export const PET_MENU_ITEM_IDS = [
+  "chat",
+  "todos",
+  "notes",
+  "focus",
+  "feed",
+  "fly",
+  "summon",
+  "voice",
+  "skin",
+  "sleep",
+  "clickThrough",
+];
 export const USAGE_SCOPES = ["all", "gateway"];
 export const RECEIPT_THEMES = ["thermal", "cyber"];
 export const INTEL_PROVIDER_IDS = ["aihot", "si-reset", "vendor-status", "openrouter", "hn", "hf"];
@@ -41,10 +62,11 @@ export const UPDATE_MODES = ["notify", "auto"];
 export const UPDATE_MIRRORS = ["auto", "cn", "official"];
 export const UPDATE_INTERVALS = [0, 6, 12, 24];
 export const NETWORK_PROFILE_MODES = ["auto", "cn-direct", "global-direct", "proxy", "offline"];
+export const COMMAND_RISK_GUARD_MODES = ["enforce", "warn", "off"];
 
 export const DEFAULTS = {
   enabled: true,          // 是否拉起桌面桥
-  hudMode: "bar",         // bar（灵动药丸） | notch（刘海双翼） | orb（圆形星环） | dock（侧边竖条）
+  hudMode: "bar",         // bar（常规屏悬浮药丸） | notch（刘海屏双翼融合）
   position: "top-center",
   screen: "",             // "" = 主屏；否则是显示器 ID（桥上报的）
   x: 0,
@@ -68,7 +90,7 @@ export const DEFAULTS = {
   edgeAutoHide: false,    // 标准屏吸边半隐藏（鼠标移入自动滑出）
   edgeSnap: true,         // 拖拽靠近或超出屏幕边缘时自动吸附到对应边缘
   edgeSnapThreshold: 28,  // 吸附触发距离阈值（逻辑 px，8..96）
-  edgeAutoOrient: true,   // 吸附左右自动切竖条(dock)、吸附上下自动切横条(bar)、拖回中央恢复横条
+  edgeAutoOrient: false,  // v8 双形态收敛：常规屏保持横向悬浮胶囊，不再吸附左右强转竖条
   edgeSnapEdges: {
     left: true,
     right: true,
@@ -82,6 +104,7 @@ export const DEFAULTS = {
   hudPinnedAgents: [],    // 用户钉选常驻在 HUD 上的 Engine（即使空闲也保持显示）
   hudShowOnlyActive: true, // 默认仅展示运行中/活跃 Engine + 钉选常驻，零冗余图标
   hudShowBackgroundProcs: false, // 默认把仅后台进程挂机（无活跃会话）的客户端收纳进抽屉「已打开·空闲」
+  hudTelemetryStyle: "compact", // minimal（极简微环）| compact（紧凑微环单胶囊，推荐）
   hudMaxEngines: 6,       // HUD 最多展示的 Engine 数量（2..12）
   onlyActive: false,      // 只看活跃（在跑 / 等你 / 最近 2 小时有动静）
   showAllProviders: false, // 额度区是否显示「没在用」的 provider（默认只显示在用的）
@@ -95,6 +118,7 @@ export const DEFAULTS = {
     onResetForecast: true,
     dndStart: "",         // 如 "23:00"
     dndEnd: "",           // 如 "08:00"
+    byAgent: {},          // 按 Agent 粒度三档静默：{ [agentId]: { needsPermission?, taskComplete?, couldNotFinish? } }
   },
   intel: {
     enabled: true,        // 多源重置公告与 AI 情报雷达总开关
@@ -118,22 +142,54 @@ export const DEFAULTS = {
     enabled: true,        // 互动桌宠「小鹊」独立窗口（可与顶部 HUD 并存）
     skin: "real",         // real（林间喜鹊）| cyber（赛博灵鹊）| ink（水墨团鹊）| pixel（像素机甲鹊）| spirit（极简星灵）| mecha（星轨灵鹊）
     size: "md",           // sm | md | lg
+    scale: 94,            // 64..140px 无级滚轮/滑块缩放（默认 94）
     x: -1,                // -1 = 自动右下角
     y: -1,
     autoBubble: true,     // 审批/提问/完成时自动在桌宠头顶弹气泡
+    bubbleWaitVoice: true, // 气泡等待 TTS 播报完毕后再淡出（借鉴 dsh-pet）
     showRing: true,       // 点击/悬停可展开圆形 Engine 快捷环
     interactive: true,    // 允许摸头互动、投喂与自由拖拽
+    physicsThrow: true,   // 启用跟手弹簧、甩抛重力、多边/HUD 反弹与速度挤压（借鉴 dsh-pet）
+    dblClickAction: "pet", // pet（摸头互动）| chat（打开对话）| continuous（开/关长语音）
+    focusMinutes: 25,     // 番茄专注默认时长（5..90 分钟）
+    dreamChatter: true,   // 睡觉勿扰时偶尔轻声冒一句梦话（仅气泡不发声）
     sleep: false,         // 睡觉勿扰模式（点击或按 S 唤醒）
     workChatter: true,    // 跟随工作状态播报动态台词
+    menuItems: [...PET_MENU_ITEM_IDS], // 可定制右键菜单项列表
     freeFlight: true,     // 允许小鹊在桌面上展翅自由飞行、蹦跳散步与停栖
     flightMode: "calm",   // off（静止）| calm（舒缓巡游）| lively（活泼高频）
     perchOnHud: true,     // 允许飞到顶部/底部 HUD 边缘停栖互动
     clickThrough: false,  // 鼠标穿透（需要操作底层窗口时开启）
     affinity: 0,          // 亲密度经验值（摸头 / 投喂 / 协作累积）
+    voiceEnabled: true,   // 允许小鹊开口说话（浏览器/WebView2 + Windows 原生语音双引擎）
+    voiceMode: "ptt",     // off（彻底关闭）| ptt（按住说话）| continuous（长语音免提）| hybrid（短按切长语音/长按说话）
+    voiceAutoSpeak: false, // 收到审批/任务完成/对话回复时自动朗读
+    voiceRate: 1.08,      // 语速（0.6 – 1.8）
+    voiceVolume: 0.9,     // 语音音量（0 – 1）
+    voiceBargeIn: true,   // 长语音开口说话时自动打断小鹊当前播报
+    sttEngine: "auto",    // auto（优先转写 API，未配时默认 Windows 离线 SAPI）| sapi | api
+    sttLanguage: "zh",    // zh | en | auto | ja | ko
+    sttApiBaseUrl: "",    // 可选：OpenAI 兼容语音转写接口（支持本地 Whisper / Groq / OpenAI / 硅基流动）
+    sttApiKey: "",        // 可选：语音转写接口 Bearer Key
+    sttApiModel: "whisper-1", // 语音转写模型名
+    vadThresholdDb: -40,  // 双门限 VAD 开口能量门限（dBFS，-60..-15）
+    vadSilenceMs: 1400,   // 长语音收尾静音门限（ms，600..4000）
+    micDeviceId: "",      // 指定麦克风设备 ID（空 = 系统默认）
+    chatEndpoint: "",     // 可选：本地 LLM 聊天接口（OpenAI 兼容或 Ollama，留空自动探测本机）
+    chatModel: "",        // 可选：指定小鹊聊天模型名
+  },
+  hotkeys: {
+    enabled: true,        // 全局系统快捷键总开关（任意应用前台均可触发）
+    voice: "RightAlt",    // 语音快捷键（支持 RightAlt / LeftAlt*2 / Ctrl+Shift+Space / F8 / Mouse4）
+    toggleHud: "Alt+Space", // 显隐 / 展开顶部 HUD
+    summonPet: "Alt+Shift+P", // 召唤小鹊飞到光标旁
   },
   network: {
     profile: "auto",      // auto | cn-direct | global-direct | proxy | offline
     offlineMode: false,   // 强制纯本地离线模式（零外网请求）
+  },
+  safety: {
+    commandRiskGuard: "enforce", // enforce（高危标红+禁始终允许+二次确认） | warn（仅标红警示） | off（关闭）
   },
   updates: {
     autoCheck: true,          // 自动检查新版本
@@ -177,10 +233,49 @@ function cleanTime(v) {
   return typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v.trim()) ? v.trim() : "";
 }
 
+function cleanNotificationsByAgent(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out = {};
+  let count = 0;
+  for (const [k, v] of Object.entries(raw)) {
+    if (count >= 64) break;
+    if (typeof k !== "string" || !/^[a-z][a-z0-9_-]{0,31}$/i.test(k)) continue;
+    if (!v || typeof v !== "object" || Array.isArray(v)) continue;
+    const entry = {};
+    if (typeof v.needsPermission === "boolean") entry.needsPermission = v.needsPermission;
+    if (typeof v.taskComplete === "boolean") entry.taskComplete = v.taskComplete;
+    if (typeof v.couldNotFinish === "boolean") entry.couldNotFinish = v.couldNotFinish;
+    if (Object.keys(entry).length > 0) {
+      out[k.toLowerCase()] = entry;
+      count++;
+    }
+  }
+  return out;
+}
+
 function cleanVersionTag(v) {
   if (typeof v !== "string") return "";
   const trimmed = v.trim().slice(0, 32);
   return /^v?\d+\.\d+\.\d+(?:[-.][a-zA-Z0-9.]+)?$/.test(trimmed) ? trimmed.replace(/^v/, "") : "";
+}
+
+function cleanHotkey(v, fallback) {
+  if (typeof v !== "string") return fallback;
+  const trimmed = v.trim().slice(0, 48);
+  if (!trimmed) return "";
+  return /^[A-Za-z0-9+*\s_-]+$/.test(trimmed) ? trimmed : fallback;
+}
+
+function normalizeHudMode(raw) {
+  if (raw === "notch") return "notch";
+  if (raw === "bar" || raw === "standard" || raw === "orb" || raw === "dock") return "bar";
+  return DEFAULTS.hudMode;
+}
+
+function normalizeTelemetryStyle(raw) {
+  if (raw === "minimal") return "minimal";
+  if (raw === "compact" || raw === "full") return "compact";
+  return DEFAULTS.hudTelemetryStyle;
 }
 
 // 把任意输入收敛成合法设置：坏值一律回默认，不让一个手改的 JSON 把 HUD 搞崩。
@@ -192,7 +287,7 @@ export function sanitize(raw) {
   const pet = r.pet && typeof r.pet === "object" ? r.pet : {};
   return {
     enabled: typeof r.enabled === "boolean" ? r.enabled : DEFAULTS.enabled,
-    hudMode: HUD_MODES.includes(r.hudMode) ? r.hudMode : DEFAULTS.hudMode,
+    hudMode: normalizeHudMode(r.hudMode),
     position: POSITIONS.includes(r.position) ? r.position : DEFAULTS.position,
     screen: typeof r.screen === "string" ? r.screen.slice(0, 128) : DEFAULTS.screen,
     x: int(r.x, DEFAULTS.x, -10000, 10000),
@@ -239,6 +334,7 @@ export function sanitize(raw) {
     hudPinnedAgents: [...new Set(cleanIds(r.hudPinnedAgents, 12).map((v) => v.toLowerCase()))],
     hudShowOnlyActive: typeof r.hudShowOnlyActive === "boolean" ? r.hudShowOnlyActive : DEFAULTS.hudShowOnlyActive,
     hudShowBackgroundProcs: typeof r.hudShowBackgroundProcs === "boolean" ? r.hudShowBackgroundProcs : DEFAULTS.hudShowBackgroundProcs,
+    hudTelemetryStyle: normalizeTelemetryStyle(r.hudTelemetryStyle),
     hudMaxEngines: int(r.hudMaxEngines, DEFAULTS.hudMaxEngines, 2, 12),
     agents: cleanIds(r.agents, 24),
     notifications: {
@@ -250,6 +346,7 @@ export function sanitize(raw) {
       onResetForecast: typeof notif.onResetForecast === "boolean" ? notif.onResetForecast : DEFAULTS.notifications.onResetForecast,
       dndStart: cleanTime(notif.dndStart),
       dndEnd: cleanTime(notif.dndEnd),
+      byAgent: cleanNotificationsByAgent(notif.byAgent),
     },
     intel: (() => {
       const intelRaw = r.intel && typeof r.intel === "object" ? r.intel : {};
@@ -272,26 +369,72 @@ export function sanitize(raw) {
     },
     pet: {
       enabled: typeof pet.enabled === "boolean" ? pet.enabled : DEFAULTS.pet.enabled,
-      skin: PET_SKINS.includes(pet.skin) ? pet.skin : DEFAULTS.pet.skin,
+      skin: PET_SKINS.includes(pet.skin)
+        ? pet.skin
+        : (typeof pet.skin === "string" && /^pack:[a-z0-9][a-z0-9_-]{0,31}$/i.test(pet.skin.trim())
+            ? pet.skin.trim().toLowerCase()
+            : DEFAULTS.pet.skin),
       size: PET_SIZES.includes(pet.size) ? pet.size : DEFAULTS.pet.size,
+      scale: int(Number(pet.scale), DEFAULTS.pet.scale, 64, 140),
       x: int(pet.x, DEFAULTS.pet.x, -10000, 10000),
       y: int(pet.y, DEFAULTS.pet.y, -10000, 10000),
       autoBubble: typeof pet.autoBubble === "boolean" ? pet.autoBubble : DEFAULTS.pet.autoBubble,
+      bubbleWaitVoice: typeof pet.bubbleWaitVoice === "boolean" ? pet.bubbleWaitVoice : DEFAULTS.pet.bubbleWaitVoice,
       showRing: typeof pet.showRing === "boolean" ? pet.showRing : DEFAULTS.pet.showRing,
       interactive: typeof pet.interactive === "boolean" ? pet.interactive : DEFAULTS.pet.interactive,
+      physicsThrow: typeof pet.physicsThrow === "boolean" ? pet.physicsThrow : DEFAULTS.pet.physicsThrow,
+      dblClickAction: PET_DBLCLICK_ACTIONS.includes(pet.dblClickAction) ? pet.dblClickAction : DEFAULTS.pet.dblClickAction,
+      focusMinutes: int(Number(pet.focusMinutes), DEFAULTS.pet.focusMinutes, 5, 90),
+      dreamChatter: typeof pet.dreamChatter === "boolean" ? pet.dreamChatter : DEFAULTS.pet.dreamChatter,
       sleep: typeof pet.sleep === "boolean" ? pet.sleep : DEFAULTS.pet.sleep,
       workChatter: typeof pet.workChatter === "boolean" ? pet.workChatter : DEFAULTS.pet.workChatter,
+      menuItems: Array.isArray(pet.menuItems)
+        ? [...new Set(pet.menuItems.filter((id) => PET_MENU_ITEM_IDS.includes(id)))]
+        : [...PET_MENU_ITEM_IDS],
       freeFlight: typeof pet.freeFlight === "boolean" ? pet.freeFlight : DEFAULTS.pet.freeFlight,
       flightMode: PET_FLIGHT_MODES.includes(pet.flightMode) ? pet.flightMode : DEFAULTS.pet.flightMode,
       perchOnHud: typeof pet.perchOnHud === "boolean" ? pet.perchOnHud : DEFAULTS.pet.perchOnHud,
       clickThrough: typeof pet.clickThrough === "boolean" ? pet.clickThrough : DEFAULTS.pet.clickThrough,
       affinity: int(pet.affinity, DEFAULTS.pet.affinity, 0, 100000),
+      voiceEnabled: typeof pet.voiceEnabled === "boolean" ? pet.voiceEnabled : DEFAULTS.pet.voiceEnabled,
+      voiceMode: PET_VOICE_MODES.includes(pet.voiceMode) ? pet.voiceMode : DEFAULTS.pet.voiceMode,
+      voiceAutoSpeak: typeof pet.voiceAutoSpeak === "boolean" ? pet.voiceAutoSpeak : DEFAULTS.pet.voiceAutoSpeak,
+      voiceRate: Number.isFinite(Number(pet.voiceRate)) ? clamp(Number(pet.voiceRate), 0.6, 1.8) : DEFAULTS.pet.voiceRate,
+      voiceVolume: Number.isFinite(Number(pet.voiceVolume)) ? clamp(Number(pet.voiceVolume), 0, 1) : DEFAULTS.pet.voiceVolume,
+      voiceBargeIn: typeof pet.voiceBargeIn === "boolean" ? pet.voiceBargeIn : DEFAULTS.pet.voiceBargeIn,
+      sttEngine: PET_STT_ENGINES.includes(pet.sttEngine) ? pet.sttEngine : DEFAULTS.pet.sttEngine,
+      sttLanguage: PET_STT_LANGUAGES.includes(pet.sttLanguage) ? pet.sttLanguage : DEFAULTS.pet.sttLanguage,
+      sttApiBaseUrl: typeof pet.sttApiBaseUrl === "string" ? pet.sttApiBaseUrl.trim().slice(0, 240) : DEFAULTS.pet.sttApiBaseUrl,
+      sttApiKey: typeof pet.sttApiKey === "string" ? pet.sttApiKey.trim().slice(0, 240) : DEFAULTS.pet.sttApiKey,
+      sttApiModel: typeof pet.sttApiModel === "string" && pet.sttApiModel.trim() ? pet.sttApiModel.trim().slice(0, 120) : DEFAULTS.pet.sttApiModel,
+      vadThresholdDb: int(Number(pet.vadThresholdDb), DEFAULTS.pet.vadThresholdDb, -60, -15),
+      vadSilenceMs: int(Number(pet.vadSilenceMs), DEFAULTS.pet.vadSilenceMs, 600, 4000),
+      micDeviceId: typeof pet.micDeviceId === "string" ? pet.micDeviceId.trim().slice(0, 160) : DEFAULTS.pet.micDeviceId,
+      chatEndpoint: typeof pet.chatEndpoint === "string" ? pet.chatEndpoint.trim().slice(0, 240) : DEFAULTS.pet.chatEndpoint,
+      chatModel: typeof pet.chatModel === "string" ? pet.chatModel.trim().slice(0, 120) : DEFAULTS.pet.chatModel,
     },
+    hotkeys: (() => {
+      const hk = r.hotkeys && typeof r.hotkeys === "object" ? r.hotkeys : {};
+      return {
+        enabled: typeof hk.enabled === "boolean" ? hk.enabled : DEFAULTS.hotkeys.enabled,
+        voice: cleanHotkey(hk.voice, DEFAULTS.hotkeys.voice),
+        toggleHud: cleanHotkey(hk.toggleHud, DEFAULTS.hotkeys.toggleHud),
+        summonPet: cleanHotkey(hk.summonPet, DEFAULTS.hotkeys.summonPet),
+      };
+    })(),
     network: (() => {
       const net = r.network && typeof r.network === "object" ? r.network : {};
       return {
         profile: NETWORK_PROFILE_MODES.includes(net.profile) ? net.profile : DEFAULTS.network.profile,
         offlineMode: typeof net.offlineMode === "boolean" ? net.offlineMode : DEFAULTS.network.offlineMode,
+      };
+    })(),
+    safety: (() => {
+      const sf = r.safety && typeof r.safety === "object" ? r.safety : {};
+      return {
+        commandRiskGuard: COMMAND_RISK_GUARD_MODES.includes(sf.commandRiskGuard)
+          ? sf.commandRiskGuard
+          : DEFAULTS.safety.commandRiskGuard,
       };
     })(),
     updates: (() => {
@@ -329,16 +472,34 @@ export function readSettings() {
   return sanitize(DEFAULTS);
 }
 
-// 合并式写入：只覆盖传进来的字段，嵌套对象（sections / notifications / sound / pet）做浅合并。
-export function writeSettings(patch) {
-  const cur = readSettings();
-  const p = patch && typeof patch === "object" ? patch : {};
+// 合并式补丁构造（供 writeSettings 落盘与 proposeSettingsDraft 内存预览共用，保证同构）。
+export function mergeSettingsPatch(cur, patch) {
+  const p = patch && typeof patch === "object" && !Array.isArray(patch) ? patch : {};
   const merged = {
     ...cur,
     ...p,
     sections: p.sections && typeof p.sections === "object" ? { ...cur.sections, ...p.sections } : cur.sections,
     edgeSnapEdges: p.edgeSnapEdges && typeof p.edgeSnapEdges === "object" ? { ...cur.edgeSnapEdges, ...p.edgeSnapEdges } : cur.edgeSnapEdges,
-    notifications: p.notifications && typeof p.notifications === "object" ? { ...cur.notifications, ...p.notifications } : cur.notifications,
+    notifications: p.notifications && typeof p.notifications === "object"
+      ? {
+          ...cur.notifications,
+          ...p.notifications,
+          byAgent: p.notifications.byAgent && typeof p.notifications.byAgent === "object"
+            ? (() => {
+                const nextBy = { ...(cur.notifications?.byAgent ?? {}) };
+                for (const [aid, rule] of Object.entries(p.notifications.byAgent)) {
+                  if (rule === null) {
+                    delete nextBy[aid.toLowerCase()];
+                  } else if (rule && typeof rule === "object" && !Array.isArray(rule)) {
+                    const key = aid.toLowerCase();
+                    nextBy[key] = { ...(nextBy[key] ?? {}), ...rule };
+                  }
+                }
+                return nextBy;
+              })()
+            : cur.notifications?.byAgent,
+        }
+      : cur.notifications,
     intel: p.intel && typeof p.intel === "object"
       ? {
           ...cur.intel,
@@ -350,10 +511,232 @@ export function writeSettings(patch) {
       : cur.intel,
     sound: p.sound && typeof p.sound === "object" ? { ...cur.sound, ...p.sound } : cur.sound,
     pet: p.pet && typeof p.pet === "object" ? { ...cur.pet, ...p.pet } : cur.pet,
+    hotkeys: p.hotkeys && typeof p.hotkeys === "object" ? { ...cur.hotkeys, ...p.hotkeys } : cur.hotkeys,
     network: p.network && typeof p.network === "object" ? { ...cur.network, ...p.network } : cur.network,
+    safety: p.safety && typeof p.safety === "object" ? { ...cur.safety, ...p.safety } : cur.safety,
     updates: p.updates && typeof p.updates === "object" ? { ...cur.updates, ...p.updates } : cur.updates,
   };
-  const next = sanitize(merged);
+  return sanitize(merged);
+}
+
+const LEGACY_BAR_MODES = new Set(["standard", "orb", "dock"]);
+
+/**
+ * 诊断外部（尤其是 MCP Agent）提交的设置补丁，返回合法可应用字段与人类可读的字段误读说明
+ * （借鉴 agent-hud-open Presentation/app_rules.rs 的 misreadings 原则）。
+ */
+export function diagnoseSettingsPatch(raw, { allowedKeys = null } = {}) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return {
+      validPatch: {},
+      misreadings: ["settings patch must be a plain object."],
+      changedKeys: [],
+    };
+  }
+  const allowSet = Array.isArray(allowedKeys) ? new Set(allowedKeys) : null;
+  const validPatch = {};
+  const misreadings = [];
+
+  const quotedList = (list) => list.map((x) => `"${x}"`).join(", ");
+
+  for (const [key, value] of Object.entries(raw)) {
+    if (value === undefined) continue;
+    if (allowSet && !allowSet.has(key)) {
+      misreadings.push(`Unknown or unsupported setting field "${key}".`);
+      continue;
+    }
+    switch (key) {
+      case "enabled":
+      case "notch":
+      case "alwaysOnTop":
+      case "privacyMode":
+      case "onlyActive":
+      case "showAllProviders":
+      case "edgeAutoHide":
+      case "edgeSnap":
+      case "autoShape":
+      case "hudShowOnlyActive":
+      case "hudShowBackgroundProcs":
+      case "autoConnectChannels":
+        if (typeof value === "boolean") {
+          validPatch[key] = value;
+        } else {
+          misreadings.push(`${key} must be true or false (received ${typeof value}).`);
+        }
+        break;
+      case "hudMode":
+        if (typeof value === "string" && HUD_MODES.includes(value)) {
+          validPatch.hudMode = value;
+        } else if (typeof value === "string" && LEGACY_BAR_MODES.has(value)) {
+          validPatch.hudMode = "bar";
+          misreadings.push(`hudMode "${value}" is deprecated and was mapped to "bar" (valid values: ${quotedList(HUD_MODES)}).`);
+        } else {
+          misreadings.push(`hudMode must be one of ${quotedList(HUD_MODES)}.`);
+        }
+        break;
+      case "position":
+        if (typeof value === "string" && POSITIONS.includes(value)) {
+          validPatch.position = value;
+        } else {
+          misreadings.push(`position must be one of ${quotedList(POSITIONS)}.`);
+        }
+        break;
+      case "theme":
+        if (typeof value === "string" && THEMES.includes(value)) {
+          validPatch.theme = value;
+        } else {
+          misreadings.push(`theme must be one of ${quotedList(THEMES)}.`);
+        }
+        break;
+      case "opacity":
+        if (typeof value === "number" && Number.isFinite(value)) {
+          if (value < 0.25 || value > 1) {
+            const clamped = clamp(value, 0.25, 1);
+            validPatch.opacity = clamped;
+            misreadings.push(`opacity must be between 0.25 and 1 (clamped ${value} to ${clamped}).`);
+          } else {
+            validPatch.opacity = value;
+          }
+        } else {
+          misreadings.push("opacity must be a finite number between 0.25 and 1.");
+        }
+        break;
+      case "quotaPolarity":
+        if (typeof value === "string" && POLARITIES.includes(value)) {
+          validPatch.quotaPolarity = value;
+        } else {
+          misreadings.push(`quotaPolarity must be one of ${quotedList(POLARITIES)}.`);
+        }
+        break;
+      case "currency":
+        if (typeof value === "string" && CURRENCIES.includes(value)) {
+          validPatch.currency = value;
+        } else {
+          misreadings.push(`currency must be one of ${quotedList(CURRENCIES)}.`);
+        }
+        break;
+      case "usageScope":
+        if (typeof value === "string" && USAGE_SCOPES.includes(value)) {
+          validPatch.usageScope = value;
+        } else {
+          misreadings.push(`usageScope must be one of ${quotedList(USAGE_SCOPES)}.`);
+        }
+        break;
+      case "hudTelemetryStyle":
+        if (typeof value === "string" && HUD_TELEMETRY_STYLES.includes(value)) {
+          validPatch.hudTelemetryStyle = value;
+        } else {
+          misreadings.push(`hudTelemetryStyle must be one of ${quotedList(HUD_TELEMETRY_STYLES)}.`);
+        }
+        break;
+      case "notchWidth":
+        if (typeof value === "number" && Number.isFinite(value)) {
+          const clamped = int(value, DEFAULTS.notchWidth, 120, 360);
+          validPatch.notchWidth = clamped;
+          if (clamped !== Math.round(value)) {
+            misreadings.push(`notchWidth must be between 120 and 360 (clamped ${value} to ${clamped}).`);
+          }
+        } else {
+          misreadings.push("notchWidth must be a finite number between 120 and 360.");
+        }
+        break;
+      default:
+        validPatch[key] = value;
+        break;
+    }
+  }
+
+  return {
+    validPatch,
+    misreadings,
+    changedKeys: Object.keys(validPatch),
+  };
+}
+
+// 进程内唯一设置草案存储（内存态，绝不污染磁盘 hud-settings.json）
+const DRAFT_STORE_KEY = Symbol.for("magpie-hud.settings-draft-store");
+const draftStore = globalThis[DRAFT_STORE_KEY] ??= {
+  draft: null,
+  listeners: new Set(),
+};
+
+function emitDraftEvent(event) {
+  for (const fn of draftStore.listeners) {
+    try { fn(event); } catch { /* ignore listener errors */ }
+  }
+}
+
+export function subscribeSettingsDraft(listener) {
+  if (typeof listener !== "function") return () => {};
+  draftStore.listeners.add(listener);
+  return () => {
+    draftStore.listeners.delete(listener);
+  };
+}
+
+export function getSettingsDraft(now = Date.now()) {
+  const cur = draftStore.draft;
+  if (!cur) return null;
+  if (now >= cur.expiresAt) {
+    draftStore.draft = null;
+    emitDraftEvent({ action: "expired", draftId: cur.id, draft: null });
+    return null;
+  }
+  return {
+    ...cur,
+    remainingMs: Math.max(0, cur.expiresAt - now),
+  };
+}
+
+export function proposeSettingsDraft(patch, { ttlMs = SETTINGS_DRAFT_TTL_MS, source = "mcp", misreadings = [], now = Date.now() } = {}) {
+  const p = patch && typeof patch === "object" && !Array.isArray(patch) ? patch : {};
+  const keys = Object.keys(p);
+  if (keys.length === 0) {
+    return null;
+  }
+  const safeTtl = clamp(Number.isFinite(Number(ttlMs)) ? Math.round(Number(ttlMs)) : SETTINGS_DRAFT_TTL_MS, 5_000, 300_000);
+  const base = readSettings();
+  const preview = mergeSettingsPatch(base, p);
+  const draft = {
+    id: `draft_${randomUUID().slice(0, 8)}`,
+    source: String(source || "mcp"),
+    patch: { ...p },
+    changedKeys: keys,
+    preview,
+    misreadings: Array.isArray(misreadings) ? [...misreadings] : [],
+    createdAt: now,
+    expiresAt: now + safeTtl,
+    ttlMs: safeTtl,
+  };
+  draftStore.draft = draft;
+  emitDraftEvent({ action: "proposed", draftId: draft.id, draft: { ...draft, remainingMs: safeTtl } });
+  return { ...draft, remainingMs: safeTtl };
+}
+
+export function applySettingsDraft({ now = Date.now() } = {}) {
+  const active = getSettingsDraft(now);
+  if (!active) {
+    return { ok: false, applied: false, reason: "no-active-draft", settings: readSettings() };
+  }
+  const saved = writeSettings(active.patch);
+  draftStore.draft = null;
+  emitDraftEvent({ action: "applied", draftId: active.id, draft: null, settings: saved });
+  return { ok: true, applied: true, draftId: active.id, settings: saved };
+}
+
+export function discardSettingsDraft(reason = "discarded") {
+  const prev = draftStore.draft;
+  draftStore.draft = null;
+  if (prev) {
+    emitDraftEvent({ action: "discarded", reason, draftId: prev.id, draft: null });
+  }
+  return { ok: true, discarded: Boolean(prev), draftId: prev?.id ?? null, settings: readSettings() };
+}
+
+// 合并式写入：只覆盖传进来的字段，嵌套对象（sections / notifications / sound / pet）做浅合并。
+export function writeSettings(patch) {
+  const cur = readSettings();
+  const next = mergeSettingsPatch(cur, patch);
   const path = settingsPath();
   atomicWriteJson(path, next);
   try {

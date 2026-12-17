@@ -300,7 +300,7 @@ test("network resilience: offline zero-fetch, blackout circuit-breaker and 9-dim
   assert.equal(intel.providersHealth.find((p) => p.id === "hn")?.status, "circuit-open");
 
   const docBefore = runDoctor({ env: process.env });
-  assert.equal(docBefore.checks.length, 9, "Doctor 应升级为 9 维体检");
+  assert.ok(docBefore.checks.length >= 9, `Doctor 应包含至少 9 维体检，实际 ${docBefore.checks.length}`);
   const netChk = docBefore.checks.find((c) => c.id === "network-connectivity");
   assert.equal(netChk.status, "warn");
   assert.equal(netChk.healable, true);

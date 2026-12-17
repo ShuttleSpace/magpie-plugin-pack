@@ -20,6 +20,7 @@ import { fetchVendorStatus } from "./providers/vendor-status.mjs";
 import { fetchOpenRouterDeals } from "./providers/openrouter.mjs";
 import { fetchHfPapers, fetchHnAi } from "./providers/community-feeds.mjs";
 import { fuseBriefing, fuseDeals, fuseResets } from "./fusion.mjs";
+import { budgetGovernor } from "../budget-governor.mjs";
 
 export const INTEL_PROVIDERS = [
   { id: "aihot", name: "AIHOT 情报与重置", role: "主数据源（重置预告 / 热点榜 / AI 日报 / 羊毛搜索）", ttlMs: 10 * 60_000, url: "https://aihot.news" },
@@ -321,35 +322,69 @@ async function loadDeals(settings, { force = false, fetchImpl } = {}) {
 /**
  * 拉取多源情报聚合快照（支持分 section 按需抓取与强制巡检）。
  */
-export async function getIntelSnapshot({ settings = readSettings(), section = "all", force = false, fetchImpl } = {}) {
+export async function getIntelSnapshot({ settings = readSettings(), section = "all", force = false, fetchImpl, governor = budgetGovernor } = {}) {
   const sec = ["all", "resets", "briefing", "deals"].includes(section) ? section : "all";
   const needResets = sec === "all" || sec === "resets";
   const needBriefing = sec === "all" || sec === "briefing";
   const needDeals = sec === "all" || sec === "deals";
 
-  const [resets, briefing, deals] = await Promise.all([
-    needResets ? loadResets(settings, { force, fetchImpl }) : Promise.resolve(sectionCache.resets?.value ?? null),
-    needBriefing ? loadBriefing(settings, { force, fetchImpl }) : Promise.resolve(sectionCache.briefing?.value ?? null),
-    needDeals ? loadDeals(settings, { force, fetchImpl }) : Promise.resolve(sectionCache.deals?.value ?? null),
-  ]);
+  const nowTs = Date.now();
+  const anyStale =
+    (needResets && (!sectionCache.resets || nowTs - sectionCache.resets.at >= RESETS_TTL_MS)) ||
+    (needBriefing && (!sectionCache.briefing || nowTs - sectionCache.briefing.at >= BRIEFING_TTL_MS)) ||
+    (needDeals && (!sectionCache.deals || nowTs - sectionCache.deals.at >= DEALS_TTL_MS));
 
-  return {
-    at: Date.now(),
-    enabled: isIntelEnabled(settings),
-    offline: isOfflineEnv(settings),
-    network: getNetworkSnapshot({ settings }),
-    resets,
-    briefing,
-    deals,
-    providersHealth: getProvidersHealthSnapshot(settings),
-  };
+  let lease = null;
+  if (!force && anyStale && isIntelEnabled(settings) && !isOfflineEnv(settings) && governor?.tryAcquire) {
+    lease = governor.tryAcquire("intel-refresh");
+    if (!lease.allowed) {
+      return {
+        at: nowTs,
+        enabled: true,
+        offline: false,
+        deferred: true,
+        budgetDeferred: {
+          deferred: true,
+          bucket: lease.bucket,
+          reason: lease.reason,
+          nextAvailableAt: lease.nextAvailableAt,
+        },
+        network: getNetworkSnapshot({ settings }),
+        resets: sectionCache.resets?.value ?? null,
+        briefing: sectionCache.briefing?.value ?? null,
+        deals: sectionCache.deals?.value ?? null,
+        providersHealth: getProvidersHealthSnapshot(settings),
+      };
+    }
+  }
+
+  try {
+    const [resets, briefing, deals] = await Promise.all([
+      needResets ? loadResets(settings, { force, fetchImpl }) : Promise.resolve(sectionCache.resets?.value ?? null),
+      needBriefing ? loadBriefing(settings, { force, fetchImpl }) : Promise.resolve(sectionCache.briefing?.value ?? null),
+      needDeals ? loadDeals(settings, { force, fetchImpl }) : Promise.resolve(sectionCache.deals?.value ?? null),
+    ]);
+
+    return {
+      at: Date.now(),
+      enabled: isIntelEnabled(settings),
+      offline: isOfflineEnv(settings),
+      network: getNetworkSnapshot({ settings }),
+      resets,
+      briefing,
+      deals,
+      providersHealth: getProvidersHealthSnapshot(settings),
+    };
+  } finally {
+    lease?.release?.();
+  }
 }
 
 /**
  * 供 `/api/hud-snapshot` 使用的零阻塞同步读取：立刻返回内存缓存中的重置公告（<1ms），
- * 若已启用且缓存过期则后台异步续期，绝不在 HUD 关键路径上阻塞外网请求。
+ * 若已启用且缓存过期则后台异步续期（受 `intel-refresh` 滑动窗口预算器治理），绝不在 HUD 关键路径上阻塞外网请求。
  */
-export function getCachedResetRadar(settings = readSettings(), { fetchImpl } = {}) {
+export function getCachedResetRadar(settings = readSettings(), { fetchImpl, governor = budgetGovernor } = {}) {
   const enabled = isIntelEnabled(settings);
   if (!enabled) {
     return {
@@ -363,12 +398,26 @@ export function getCachedResetRadar(settings = readSettings(), { fetchImpl } = {
   }
   const cached = sectionCache.resets;
   const stale = !cached || Date.now() - cached.at >= RESETS_TTL_MS;
+  let budgetDeferred = null;
   if (stale && !isOfflineEnv(settings) && !inflightSections.resets) {
-    loadResets(settings, { force: false, fetchImpl }).catch(() => {});
+    const lease = governor?.tryAcquire ? governor.tryAcquire("intel-refresh") : { allowed: true, release() {} };
+    if (lease.allowed) {
+      loadResets(settings, { force: false, fetchImpl })
+        .catch(() => {})
+        .finally(() => lease.release());
+    } else {
+      budgetDeferred = {
+        deferred: true,
+        bucket: lease.bucket,
+        reason: lease.reason,
+        nextAvailableAt: lease.nextAvailableAt,
+      };
+    }
   }
   if (cached?.value) {
     return {
       ...cached.value,
+      ...(budgetDeferred ? { deferred: true, budgetDeferred } : {}),
       providersHealth: getProvidersHealthSnapshot(settings),
     };
   }
@@ -378,6 +427,7 @@ export function getCachedResetRadar(settings = readSettings(), { fetchImpl } = {
     pendingCount: 0,
     agreedCount: 0,
     providers: [],
+    ...(budgetDeferred ? { deferred: true, budgetDeferred } : {}),
     providersHealth: getProvidersHealthSnapshot(settings),
   };
 }

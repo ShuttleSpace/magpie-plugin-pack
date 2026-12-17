@@ -616,16 +616,11 @@ h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: -0.015em; }
   background: rgba(9, 11, 16, 0.96);
   padding: 4px 10px;
 }
-.hp-pill.mode-dock { flex-direction: column; padding: 7px 5px; border-radius: 12px; }
-.hp-pill.mode-orb { width: 58px; height: 58px; padding: 0; justify-content: center; background: transparent; border: 0; box-shadow: none; }
 .hp-wing { display: flex; align-items: center; gap: 4px; }
 .hp-notch-cut { width: 42px; height: 12px; border-radius: 0 0 6px 6px; background: #000; }
 .hp-eng { width: 10px; height: 10px; border-radius: 50%; display: inline-block; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.18); }
-.hp-eng.orbit { position: absolute; width: 9px; height: 9px; transform: translate(-50%, -50%); }
 .hp-bar-mini { width: 22px; height: 5px; border-radius: 999px; background: var(--line-strong); display: inline-block; }
 .hp-bar-mini.ok { background: var(--ok); width: 14px; }
-.hp-orb-ring { position: relative; width: 56px; height: 56px; border-radius: 50%; border: 1px dashed var(--hud-border); display: grid; place-items: center; }
-.hp-orb-core { width: 24px; height: 24px; border-radius: 50%; background: rgba(var(--hud-rgb), 0.95); border: 1.5px solid var(--primary); }
 .hp-pet { position: absolute; right: 12px; bottom: 18px; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.35)); }
 .hp-caption { position: absolute; left: 10px; bottom: 6px; font-size: 10.5px; color: var(--muted); }
 .hp-edge-ind {
@@ -769,6 +764,53 @@ h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: -0.015em; }
 }
 .pet-skin-card b { font-size: 12.5px; font-weight: 650; }
 .pet-skin-card span { font-size: 10.5px; color: var(--muted); line-height: 1.35; }
+
+/* 设置页桌宠皮肤工坊与实时预览动效同步 */
+.pet-skin-card .pet-svg .pet-body-group,
+.hp-pet .pet-svg .pet-body-group { transform-origin: 64px 70px; }
+.pet-skin-card .pet-svg.mood-idle .pet-body-group,
+.hp-pet .pet-svg.mood-idle .pet-body-group { animation: app-pet-bob 3.2s ease-in-out infinite; }
+.pet-skin-card .pet-svg.mood-sleep .pet-body-group,
+.hp-pet .pet-svg.mood-sleep .pet-body-group { animation: app-pet-sleep 4s ease-in-out infinite; }
+.pet-skin-card .pet-svg.mood-working .pet-body-group,
+.hp-pet .pet-svg.mood-working .pet-body-group { animation: app-pet-fly 0.36s ease-in-out infinite; }
+.pet-skin-card .pet-svg.mood-waiting .pet-body-group,
+.hp-pet .pet-svg.mood-waiting .pet-body-group { animation: app-pet-jump 0.65s cubic-bezier(0.28, 0.84, 0.42, 1) infinite; }
+.pet-skin-card .pet-svg.mood-happy .pet-body-group,
+.hp-pet .pet-svg.mood-happy .pet-body-group { animation: app-pet-happy 0.58s ease-in-out infinite; }
+.pet-skin-card .pet-svg.pose-fly .pet-wing-front,
+.pet-skin-card .pet-svg.pose-celebrate .pet-wing-front,
+.hp-pet .pet-svg.pose-fly .pet-wing-front,
+.hp-pet .pet-svg.pose-celebrate .pet-wing-front { transform-origin: 58px 62px; animation: app-pet-wing-f 0.28s ease-in-out infinite; }
+.pet-skin-card .pet-svg.pose-fly .pet-wing-l,
+.pet-skin-card .pet-svg.pose-celebrate .pet-wing-l,
+.hp-pet .pet-svg.pose-fly .pet-wing-l,
+.hp-pet .pet-svg.pose-celebrate .pet-wing-l { transform-origin: 31px 70px; animation: app-pet-flap-l 0.32s ease-in-out infinite; }
+.pet-skin-card .pet-svg.pose-fly .pet-wing-r,
+.pet-skin-card .pet-svg.pose-celebrate .pet-wing-r,
+.hp-pet .pet-svg.pose-fly .pet-wing-r,
+.hp-pet .pet-svg.pose-celebrate .pet-wing-r { transform-origin: 97px 70px; animation: app-pet-flap-r 0.32s ease-in-out infinite; }
+.pet-skin-card .pet-svg .pet-orbit-ring,
+.hp-pet .pet-svg .pet-orbit-ring { transform-origin: 64px 64px; animation: app-pet-orbit 12s linear infinite; }
+.pet-skin-card .pet-svg.mood-working .pet-orbit-ring,
+.pet-skin-card .pet-svg.mood-happy .pet-orbit-ring { animation-duration: 5s; }
+.pet-skin-card .pet-svg .pet-core-gem,
+.pet-skin-card .pet-svg .pet-spirit-spark { transform-box: fill-box; transform-origin: center; animation: app-pet-spark 1.3s ease-in-out infinite; }
+.pet-skin-card .pet-svg .pet-ink-halo,
+.pet-skin-card .pet-svg .pet-cyber-pulse { transform-box: fill-box; transform-origin: center; animation: app-pet-ripple 2s ease-out infinite; }
+.pet-skin-card .pet-svg .pet-pixel-jet { transform-box: fill-box; transform-origin: top center; animation: app-pet-jet 0.2s steps(2, end) infinite; }
+@keyframes app-pet-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3.5px); } }
+@keyframes app-pet-sleep { 0%, 100% { transform: translateY(1px) scaleY(0.98); } 50% { transform: translateY(3px) scaleY(0.95); } }
+@keyframes app-pet-fly { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+@keyframes app-pet-jump { 0%, 100% { transform: translateY(0); } 45% { transform: translateY(-7px); } }
+@keyframes app-pet-happy { 0%, 100% { transform: translateY(0) rotate(0deg); } 30% { transform: translateY(-6px) rotate(-4deg); } 70% { transform: translateY(-4px) rotate(4deg); } }
+@keyframes app-pet-wing-f { 0%, 100% { transform: rotate(-14deg) scaleY(1); } 50% { transform: rotate(22deg) scaleY(0.78); } }
+@keyframes app-pet-flap-l { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(16deg); } }
+@keyframes app-pet-flap-r { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-16deg); } }
+@keyframes app-pet-orbit { to { transform: rotate(360deg); } }
+@keyframes app-pet-spark { 0%, 100% { transform: scale(0.84); opacity: 0.65; } 50% { transform: scale(1.16); opacity: 1; } }
+@keyframes app-pet-ripple { 0% { transform: scale(0.92); opacity: 0.5; } 100% { transform: scale(1.18); opacity: 0; } }
+@keyframes app-pet-jet { 0% { transform: scaleY(0.8); opacity: 0.85; } 100% { transform: scaleY(1.25); opacity: 1; } }
 
 .insp-actions { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
 .mh-btn.xs { height: 24px; padding: 0 8px; font-size: 11px; }
@@ -1618,3 +1660,91 @@ html.embedded body { max-height: var(--panel-max, 680px); overflow-y: auto; }
 .net-ep.bad { border-left-color: var(--bad); }
 .net-ep b { font-size: 11.5px; font-weight: 600; color: var(--fg); }
 .net-ep span { color: var(--muted); font-size: 10.5px; }
+
+.s-text-input {
+  width: 240px;
+  max-width: 100%;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line-strong);
+  background: var(--card-2);
+  color: var(--fg);
+  font: 11.5px/1 var(--font);
+}
+.s-text-input.sm { width: 120px; }
+.s-text-input:focus { outline: none; border-color: var(--primary); }
+.insp-asks { display: grid; gap: 8px; }
+.settings-toc {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  backdrop-filter: blur(10px);
+  padding: 6px 0;
+}
+
+/* ── 设置中心左侧分栏导航（桌面双栏 / 窄屏自动切换顶部胶囊栏） ── */
+.settings-shell {
+  display: grid;
+  grid-template-columns: 204px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.settings-nav {
+  position: sticky;
+  top: 12px;
+  display: grid;
+  gap: 5px;
+  padding: 8px;
+  border-radius: var(--r-md);
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+.s-nav-item {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--fg-2);
+  font: inherit;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+.s-nav-item b { font-size: 12.5px; font-weight: 600; color: var(--fg); }
+.s-nav-item span { font-size: 10.5px; color: var(--muted); line-height: 1.3; }
+.s-nav-item:hover { background: var(--card-2); }
+.s-nav-item.on {
+  background: var(--primary-soft);
+  border-color: color-mix(in srgb, var(--primary) 35%, transparent);
+}
+.s-nav-item.on b { color: var(--primary); }
+.s-nav-item.has-dot::after {
+  content: "";
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--warn);
+}
+.settings-stack > section[hidden] { display: none !important; }
+@media (max-width: 860px) {
+  .settings-shell { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .settings-nav {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 6px;
+  }
+  .s-nav-item { flex: none; padding: 6px 10px; }
+  .s-nav-item span { display: none; }
+}

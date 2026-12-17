@@ -23,6 +23,23 @@ export function isInDnd(notifSettings = {}, now = new Date()) {
   return s < e ? cur >= s && cur < e : cur >= s || cur < e;
 }
 
+/**
+ * 判断指定 Agent 在某一事件档位上是否被单独静默（借鉴 orca bot-notifications.ts 三档静默）：
+ *   - approval / question -> needsPermission
+ *   - complete            -> taskComplete
+ *   - failed / error / could_not_finish -> couldNotFinish
+ */
+export function isAgentEventMuted(notifSettings = {}, agentId = "", event = "") {
+  const aid = String(agentId || "").trim().toLowerCase();
+  if (!aid) return false;
+  const rule = notifSettings?.byAgent?.[aid];
+  if (!rule || typeof rule !== "object") return false;
+  if (event === "approval" || event === "question") return rule.needsPermission === false;
+  if (event === "complete") return rule.taskComplete === false;
+  if (event === "failed" || event === "error" || event === "could_not_finish") return rule.couldNotFinish === false;
+  return false;
+}
+
 function claimOnce(dedupId, ttlMs = 30_000) {
   if (!dedupId) return true;
   try {
@@ -51,6 +68,7 @@ export async function dispatchAlert({
   event = "approval",
   title = "鹊楼 Magpie HUD",
   body = "",
+  agentId = "",
   dedupId = "",
   dedupTtlMs = 30_000,
   settings = {},
@@ -62,6 +80,7 @@ export async function dispatchAlert({
 
   if (!force) {
     if (isInDnd(notif)) return { skipped: "dnd" };
+    if (agentId && isAgentEventMuted(notif, agentId, event)) return { skipped: "agent-muted", agentId, event };
     if (dedupId && !claimOnce(dedupId, dedupTtlMs)) return { skipped: "dedup" };
     if (event === "approval" && notif.onApproval === false) return { skipped: "disabled" };
     if (event === "question" && notif.onQuestion === false) return { skipped: "disabled" };

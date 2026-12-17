@@ -35,8 +35,13 @@ heavyEntries.length
 // 2) 真打一次包，看 tarball 体积与文件结构
 const tmp = mkdtempSync(join(tmpdir(), "magpie-hud-pack-"));
 try {
-  const packed = JSON.parse(execFileSync("npm", ["pack", "--json", "--pack-destination", tmp], {
-    cwd: HERE, encoding: "utf8", shell: process.platform === "win32",
+  // Windows 下通过 ComSpec 直接执行 npm，避免 execFileSync + shell:true 触发 Node 26 DEP0190 弃用警告
+  const npmBin = process.platform === "win32" ? (process.env.ComSpec || "cmd.exe") : "npm";
+  const npmArgs = process.platform === "win32"
+    ? ["/d", "/s", "/c", "npm", "pack", "--json", "--pack-destination", tmp]
+    : ["pack", "--json", "--pack-destination", tmp];
+  const packed = JSON.parse(execFileSync(npmBin, npmArgs, {
+    cwd: HERE, encoding: "utf8",
   }));
   const info = packed[0];
   const names = [...info.files.map((f) => f.path)];
@@ -51,8 +56,8 @@ try {
     ? bad(`tarball 不应包含预编译二进制：${prebuiltInTar.join(", ")}`)
     : ok("tarball 不含预编译桌面二进制（Rust 交由 GitHub Releases 分发）");
 
-  // 3) 解开、独立加载
-  execFileSync("tar", ["-xzf", info.filename, "-C", "."], { cwd: tmp, encoding: "utf8", shell: process.platform === "win32" });
+  // 3) 解开、独立加载（Windows 10/11 内置原生 tar.exe，无需 shell:true）
+  execFileSync("tar", ["-xzf", info.filename, "-C", "."], { cwd: tmp, encoding: "utf8" });
   const root = join(tmp, readdirSync(tmp).find((n) => n.startsWith("package")) ?? "package");
   if (!existsSync(join(root, "index.mjs"))) {
     bad("解开后没有 index.mjs");

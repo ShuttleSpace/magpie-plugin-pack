@@ -7,6 +7,8 @@ import { appendFileSync, mkdirSync, readdirSync, readFileSync, renameSync, statS
 import { homedir } from "node:os";
 import { dirname, join, isAbsolute } from "node:path";
 import { randomUUID } from "node:crypto";
+import { classifyCommandRisk } from "./safety/command-risk.mjs";
+import { readSettings } from "./settings.mjs";
 
 const APP_LIFETIME_MS = 10_000; // 与插件一致
 const ASK_STALE_MS = 10 * 60 * 1000;
@@ -101,32 +103,49 @@ export function liveSessions(root = channelRoot()) {
   return out.sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
 }
 
-export function pendingAsks(root = channelRoot()) {
+function resolveGuardMode(override) {
+  if (override === "enforce" || override === "warn" || override === "off") return override;
+  try {
+    return readSettings()?.safety?.commandRiskGuard ?? "enforce";
+  } catch {
+    return "enforce";
+  }
+}
+
+export function pendingAsks(root = channelRoot(), opts = {}) {
+  const guardMode = resolveGuardMode(opts?.guardMode);
   const out = [];
   for (const file of list(join(root, "asks"))) {
     if (!file.endsWith(".json") || file.includes(".tmp")) continue;
     const ask = readJson(join(root, "asks", file));
     if (!ask || typeof ask.id !== "string") continue;
     const ageMs = ageOf(ask.at);
+    const kind = ask.kind === "question" ? "question" : "approval";
+    const toolName = typeof ask.toolName === "string" ? ask.toolName : "";
+    const argsStr = typeof ask.arguments === "string" ? ask.arguments : "";
+    const risk = kind === "approval"
+      ? classifyCommandRisk(toolName, argsStr, { guardMode, reason: ask.reason })
+      : null;
     out.push({
       id: ask.id,
-      kind: ask.kind === "question" ? "question" : "approval",
+      kind,
       sessionId: String(ask.sessionId ?? ""),
       host: String(ask.host ?? ""),
       at: Number(ask.at) || null,
       ageMs,
       stale: ageMs != null && ageMs > ASK_STALE_MS,
-      toolName: typeof ask.toolName === "string" ? ask.toolName : "",
+      toolName,
       callId: typeof ask.callId === "string" ? ask.callId : "",
       reason: typeof ask.reason === "string" ? ask.reason : "",
       displayReason: {
         zh: String(ask.displayReason?.zh ?? ""),
         en: String(ask.displayReason?.en ?? ""),
       },
-      arguments: typeof ask.arguments === "string" ? ask.arguments : "",
+      arguments: argsStr,
       questions: Array.isArray(ask.questions) ? ask.questions : [],
       timed: ask.timed === true,
       answered: null,
+      ...(risk ? { risk } : {}),
     });
   }
   return out.sort((a, b) => (a.at ?? 0) - (b.at ?? 0));
@@ -141,6 +160,20 @@ export function answerAsk(id, value, root = channelRoot()) {
   if (ask.kind === "approval") {
     if (value !== "allowed-once" && value !== "allowed-always" && value !== "rejected") {
       return { ok: false, error: "审批只有同意或拒绝两种答案。" };
+    }
+    if (value === "allowed-always") {
+      const risk = classifyCommandRisk(ask.toolName || "", ask.arguments || "", {
+        guardMode: resolveGuardMode(),
+        reason: ask.reason,
+      });
+      if (risk.allowAlwaysBlocked) {
+        return {
+          ok: false,
+          code: "CRITICAL_ALWAYS_BLOCKED",
+          error: "高危命令禁止「始终允许」，请核对参数后改用「允许一次」或「拒绝」。",
+          risk,
+        };
+      }
     }
   } else {
     const answers = Array.isArray(value?.answers) ? value.answers : null;

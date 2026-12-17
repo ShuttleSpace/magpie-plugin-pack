@@ -1,4 +1,4 @@
-// 鹊楼的 5 个工具（magpie tool 钩子：{name: {description, args, execute}}）。
+// 鹊楼的 10 个 MCP 工具（magpie tool 钩子：{name: {description, args, execute}}）。
 //
 // args 用完整 JSON Schema（host.js 的 argsSchema 原样放行，工具自查）；
 // execute 返回字符串（原样）或对象（JSON 序列化）。
@@ -9,12 +9,38 @@ import { listQuotas } from "./usage/index.mjs";
 import { tokenUsage } from "./usage/tokens.mjs";
 import { providerQuotas } from "./usage/provider-quotas.mjs";
 import { recommendQuotas } from "./usage/recommendations.mjs";
-import { readSettings, writeSettings, HUD_MODES, POSITIONS, POLARITIES, CURRENCIES } from "./settings.mjs";
+import {
+  readSettings,
+  writeSettings,
+  diagnoseSettingsPatch,
+  proposeSettingsDraft,
+  getSettingsDraft,
+  HUD_MODES,
+  POSITIONS,
+  POLARITIES,
+  CURRENCIES,
+  THEMES,
+} from "./settings.mjs";
 import { createMessaging } from "./messaging.mjs";
 import { getIntelSnapshot } from "./intel/index.mjs";
 import { isBridgeTransportError } from "./deck-bridge.mjs";
 
 const NO_ARGS = { type: "object", properties: {}, additionalProperties: false };
+
+const UPDATE_HUD_SETTINGS_KEYS = [
+  "enabled",
+  "hudMode",
+  "position",
+  "theme",
+  "opacity",
+  "notch",
+  "alwaysOnTop",
+  "quotaPolarity",
+  "currency",
+  "privacyMode",
+  "onlyActive",
+  "showAllProviders",
+];
 
 export const AGENTS_TOOLS = {
   list_sessions: {
@@ -119,15 +145,15 @@ export const AGENTS_TOOLS = {
   },
   update_hud_settings: {
     description:
-      "Read or update Magpie HUD (鹊楼) desktop HUD & cockpit settings: switch HUD mode (bar, orb, dock), screen position, theme (auto, dark, light), opacity, quota polarity (remaining or used), currency (USD or CNY), privacy mode, or active-only filter. Call with empty object to read current settings.",
+      "Read or update Magpie HUD (鹊楼) desktop HUD & cockpit settings: switch HUD mode (bar for standard screen, notch for notch screen), screen position, theme (auto, dark, light), opacity (0.25 to 1), quota polarity (remaining or used), currency (USD or CNY), privacy mode, or active-only filter. Pass draft=true to preview proposed changes in memory for 60s without overwriting settings.json until the user accepts in the HUD. Call with empty object to read current settings.",
     args: {
       type: "object",
       properties: {
         enabled: { type: "boolean", description: "Enable or disable the desktop HUD window." },
-        hudMode: { type: "string", enum: HUD_MODES, description: "HUD layout mode: bar, orb, or dock." },
+        hudMode: { type: "string", enum: HUD_MODES, description: "HUD layout mode: bar (standard screen) or notch (notch screen)." },
         position: { type: "string", enum: POSITIONS, description: "Screen anchor position." },
-        theme: { type: "string", enum: ["auto", "dark", "light"], description: "Color theme." },
-        opacity: { type: "number", minimum: 0.4, maximum: 1, description: "HUD glass background opacity (0.4 to 1)." },
+        theme: { type: "string", enum: THEMES, description: "Color theme." },
+        opacity: { type: "number", minimum: 0.25, maximum: 1, description: "HUD glass background opacity (0.25 to 1)." },
         notch: { type: "boolean", description: "Flush top notch style in bar mode." },
         alwaysOnTop: { type: "boolean", description: "Keep desktop HUD above other windows." },
         quotaPolarity: { type: "string", enum: POLARITIES, description: "Show remaining (default) or used percentage." },
@@ -135,13 +161,84 @@ export const AGENTS_TOOLS = {
         privacyMode: { type: "boolean", description: "Blur sensitive costs, accounts, and paths." },
         onlyActive: { type: "boolean", description: "Show only active/waiting sessions." },
         showAllProviders: { type: "boolean", description: "Show all providers in quota view." },
+        draft: { type: "boolean", description: "When true, stage changes as an in-memory preview draft (60s TTL) instead of overwriting saved settings." },
       },
       additionalProperties: false,
     },
     execute: async (args = {}) => {
-      const hasPatch = args && typeof args === "object" && Object.keys(args).length > 0;
-      const next = hasPatch ? writeSettings(args) : readSettings();
-      return JSON.stringify({ updated: hasPatch, settings: next }, null, 2);
+      const raw = args && typeof args === "object" && !Array.isArray(args) ? args : {};
+      const isDraft = raw.draft === true;
+      const misreadings = [];
+      if (raw.draft !== undefined && typeof raw.draft !== "boolean") {
+        misreadings.push("draft must be true or false.");
+      }
+      const patchInput = {};
+      for (const [k, v] of Object.entries(raw)) {
+        if (k === "draft") continue;
+        patchInput[k] = v;
+      }
+      const hasInput = Object.keys(patchInput).length > 0;
+      if (!hasInput) {
+        return JSON.stringify(
+          {
+            updated: false,
+            draft: false,
+            settings: readSettings(),
+            activeDraft: getSettingsDraft(),
+            misreadings,
+          },
+          null,
+          2,
+        );
+      }
+
+      const diag = diagnoseSettingsPatch(patchInput, { allowedKeys: UPDATE_HUD_SETTINGS_KEYS });
+      const allMisreadings = [...misreadings, ...diag.misreadings];
+      if (diag.changedKeys.length === 0) {
+        return JSON.stringify(
+          {
+            updated: false,
+            draft: false,
+            settings: readSettings(),
+            activeDraft: getSettingsDraft(),
+            misreadings: allMisreadings,
+          },
+          null,
+          2,
+        );
+      }
+
+      if (isDraft) {
+        const staged = proposeSettingsDraft(diag.validPatch, { source: "mcp", misreadings: allMisreadings });
+        return JSON.stringify(
+          {
+            updated: false,
+            draft: true,
+            draftId: staged.id,
+            expiresAt: staged.expiresAt,
+            ttlMs: staged.ttlMs,
+            changedKeys: staged.changedKeys,
+            preview: staged.preview,
+            settings: readSettings(),
+            misreadings: allMisreadings,
+          },
+          null,
+          2,
+        );
+      }
+
+      const next = writeSettings(diag.validPatch);
+      return JSON.stringify(
+        {
+          updated: true,
+          draft: false,
+          changedKeys: diag.changedKeys,
+          settings: next,
+          misreadings: allMisreadings,
+        },
+        null,
+        2,
+      );
     },
   },
   get_reset_radar: {

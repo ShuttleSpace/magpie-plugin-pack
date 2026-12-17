@@ -11,11 +11,14 @@
 //      GUI 上 404，样式与模块全部 404，表现同样是「页面加载不出来」。
 import test from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
+import { promisify } from "node:util";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { pageBase, pageUrl } from "../webapp/shared/api.mjs";
+
+const execFileAsync = promisify(execFile);
 
 const PLUGIN_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const WEBAPP = join(PLUGIN_ROOT, "webapp");
@@ -29,17 +32,23 @@ function walk(dir, out = []) {
   return out;
 }
 
-test("every webapp script parses cleanly (no duplicate declarations)", () => {
+test("every webapp script parses cleanly (no duplicate declarations)", async () => {
   const scripts = walk(WEBAPP).filter((p) => p.endsWith(".mjs") || p.endsWith(".js"));
   assert.ok(scripts.length >= 20, "webapp 应包含全部前端模块");
   const broken = [];
-  for (const file of scripts) {
-    try {
-      execFileSync(process.execPath, ["--check", file], { encoding: "utf8", stdio: "pipe" });
-    } catch (error) {
-      broken.push(`${file}: ${String(error.stderr || error.message).trim()}`);
+  // 限流并发（6 路）执行 node --check，避免在全量测试高并发下串行 40 次进程创建拖慢总耗时
+  let idx = 0;
+  const worker = async () => {
+    while (idx < scripts.length) {
+      const file = scripts[idx++];
+      try {
+        await execFileAsync(process.execPath, ["--check", file], { encoding: "utf8", windowsHide: true });
+      } catch (error) {
+        broken.push(`${file}: ${String(error.stderr || error.message).trim()}`);
+      }
     }
-  }
+  };
+  await Promise.all(Array.from({ length: Math.min(6, scripts.length) }, () => worker()));
   assert.deepEqual(broken, [], "webapp 模块存在语法错误，浏览器会整包加载失败");
 });
 

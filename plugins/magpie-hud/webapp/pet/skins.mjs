@@ -13,6 +13,73 @@ export const PET_SKIN_META = [
   { id: "pixel", name: "像素机甲", desc: "精致复古像素小鹊，LED 护目镜与能量呆毛" },
 ];
 
+const CUSTOM_PACK_TAGS = new Set([
+  "defs", "lineargradient", "radialgradient", "stop", "g", "path", "circle", "ellipse", "rect", "polygon", "line",
+]);
+const customPacks = new Map(); // skinId ("pack:<id>") -> pack
+
+export function setCustomPetPacks(list = []) {
+  customPacks.clear();
+  for (const p of Array.isArray(list) ? list : []) {
+    if (!p || typeof p.skinId !== "string" || typeof p.svg !== "string") continue;
+    customPacks.set(p.skinId, p);
+  }
+}
+
+export function getAllPetSkins() {
+  const extras = [...customPacks.values()].map((p) => ({
+    id: p.skinId,
+    name: p.name || p.id,
+    desc: p.desc || "自定义皮肤包",
+    custom: true,
+  }));
+  return [...PET_SKIN_META, ...extras];
+}
+
+function cloneSafeSvgNode(node) {
+  if (!node || node.nodeType !== 1) return null;
+  const tag = String(node.tagName || "").toLowerCase();
+  if (!CUSTOM_PACK_TAGS.has(tag)) return null;
+  const attrs = {};
+  for (const attr of node.attributes || []) {
+    const name = String(attr.name || "");
+    const lower = name.toLowerCase();
+    if (lower.startsWith("on") || lower === "href" || lower === "xlink:href" || lower === "style") continue;
+    if (/(?:javascript|vbscript|data)\s*:/i.test(attr.value)) continue;
+    attrs[name] = attr.value;
+  }
+  const canonical = tag === "lineargradient" ? "linearGradient" : tag === "radialgradient" ? "radialGradient" : tag;
+  const out = svgEl(canonical, attrs);
+  for (const child of node.childNodes || []) {
+    const cloned = cloneSafeSvgNode(child);
+    if (cloned) out.append(cloned);
+  }
+  return out;
+}
+
+function renderCustomPack(svg, pack) {
+  if (!pack?.svg || typeof DOMParser === "undefined") return false;
+  try {
+    const doc = new DOMParser().parseFromString(pack.svg, "image/svg+xml");
+    const parsedSvg = doc?.documentElement;
+    if (!parsedSvg || parsedSvg.tagName.toLowerCase() !== "svg") return false;
+    const vb = parsedSvg.getAttribute("viewBox");
+    if (vb) svg.setAttribute("viewBox", vb);
+    const bodyG = svgEl("g", { class: "pet-body-group" });
+    for (const child of parsedSvg.childNodes || []) {
+      const tag = String(child?.tagName || "").toLowerCase();
+      const cloned = cloneSafeSvgNode(child);
+      if (!cloned) continue;
+      if (tag === "defs") svg.append(cloned);
+      else bodyG.append(cloned);
+    }
+    svg.append(bodyG);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function addExpressiveEyes(g, mood, { lx = 50, rx = 78, y = 60, iris = "#38bdf8", happyColor = "#34d399" } = {}) {
   if (mood === "happy") {
     g.append(
@@ -266,12 +333,20 @@ function renderRealMagpie(svg, mood, pose) {
       "stroke-width": "2",
       "stroke-linecap": "round",
     }),
-    // 喜鹊标志性修长尖喙（朝左前）
+    // 喜鹊标志性修长尖喙（上下喙独立分组，支持开口说话动画）
     svgEl("path", {
-      d: `M${hx - 13} ${hy - 2} L${hx - 27} ${hy + 2} L${hx - 13} ${hy + 6.5} Z`,
+      d: `M${hx - 13} ${hy - 2} L${hx - 27} ${hy + 2} L${hx - 13} ${hy + 2.5} Z`,
       fill: "url(#rm-beak)",
       stroke: "#020617",
-      "stroke-width": "1",
+      "stroke-width": "0.9",
+      class: "pet-beak-upper",
+    }),
+    svgEl("path", {
+      d: `M${hx - 13} ${hy + 2.4} L${hx - 25} ${hy + 2.5} L${hx - 13} ${hy + 6.5} Z`,
+      fill: "url(#rm-beak)",
+      stroke: "#020617",
+      "stroke-width": "0.9",
+      class: "pet-beak-lower",
     }),
     // 喙裂高光线
     svgEl("path", {
@@ -328,7 +403,8 @@ function renderRealMagpie(svg, mood, pose) {
   svg.append(bodyG);
 }
 
-function renderCyber(svg, mood) {
+function renderCyber(svg, mood, pose = "perch") {
+  const isAirborne = pose === "fly" || pose === "glide" || pose === "picked" || pose === "celebrate";
   const defs = svgEl("defs");
 
   const bodyGrad = svgEl("radialGradient", { id: "cy-body", cx: "38%", cy: "28%", r: "74%" });
@@ -353,7 +429,7 @@ function renderCyber(svg, mood) {
 
   const auraGrad = svgEl("radialGradient", { id: "cy-aura", cx: "50%", cy: "50%", r: "50%" });
   auraGrad.append(
-    svgEl("stop", { offset: "0%", "stop-color": mood === "waiting" ? "rgba(245,158,11,0.34)" : "rgba(56,189,248,0.28)" }),
+    svgEl("stop", { offset: "0%", "stop-color": mood === "waiting" ? "rgba(245,158,11,0.34)" : isAirborne ? "rgba(56,189,248,0.36)" : "rgba(56,189,248,0.28)" }),
     svgEl("stop", { offset: "100%", "stop-color": "rgba(56,189,248,0)" }),
   );
 
@@ -362,7 +438,14 @@ function renderCyber(svg, mood) {
 
   svg.append(
     svgEl("circle", { cx: 64, cy: 66, r: 46, fill: "url(#cy-aura)" }),
-    svgEl("ellipse", { cx: 64, cy: 115, rx: 28, ry: 5.5, fill: "rgba(15, 23, 42, 0.42)", class: "pet-shadow" }),
+    svgEl("ellipse", {
+      cx: 64,
+      cy: 115,
+      rx: isAirborne ? 18 : 28,
+      ry: isAirborne ? 3.5 : 5.5,
+      fill: isAirborne ? "rgba(15, 23, 42, 0.22)" : "rgba(15, 23, 42, 0.42)",
+      class: "pet-shadow",
+    }),
   );
 
   const bodyG = svgEl("g", { class: "pet-body-group" });
@@ -375,6 +458,11 @@ function renderCyber(svg, mood) {
     svgEl("circle", { cx: 70, cy: 13, r: 4.2, fill: mood === "waiting" ? "#fbbf24" : "#38bdf8", class: "pet-antenna-dot" }),
     svgEl("circle", { cx: 69, cy: 12, r: 1.4, fill: "#ffffff" }),
   );
+  if (isAirborne || mood === "working" || mood === "waiting") {
+    bodyG.append(
+      svgEl("circle", { cx: 70, cy: 13, r: 7.5, fill: "none", stroke: mood === "waiting" ? "#fbbf24" : "#38bdf8", "stroke-width": "1.3", class: "pet-cyber-pulse" }),
+    );
+  }
   const strokeCol = mood === "waiting" ? "#f59e0b" : mood === "working" ? "#34d399" : "#60a5fa";
   bodyG.append(svgEl("path", {
     d: "M28 66 C28 36 45 25 64 25 C83 25 100 36 100 66 C100 92 86 105 64 105 C42 105 28 92 28 66 Z",
@@ -396,25 +484,40 @@ function renderCyber(svg, mood) {
     opacity: "0.96",
   }));
   bodyG.append(
-    svgEl("path", { d: "M30 62 C15 67 16 86 31 89 C34 80 34 70 30 62 Z", fill: "#16223b", stroke: "#38bdf8", "stroke-width": "1.6", class: "pet-wing-l" }),
-    svgEl("path", { d: "M98 62 C113 67 112 86 97 89 C94 80 94 70 98 62 Z", fill: "#16223b", stroke: "#a855f7", "stroke-width": "1.6", class: "pet-wing-r" }),
+    svgEl("path", {
+      d: isAirborne ? "M31 60 C10 46 8 68 27 80 C32 74 34 66 31 60 Z" : "M30 62 C15 67 16 86 31 89 C34 80 34 70 30 62 Z",
+      fill: "#16223b",
+      stroke: "#38bdf8",
+      "stroke-width": "1.6",
+      class: "pet-wing-l",
+    }),
+    svgEl("path", {
+      d: isAirborne ? "M97 60 C118 46 120 68 101 80 C96 74 94 66 97 60 Z" : "M98 62 C113 67 112 86 97 89 C94 80 94 70 98 62 Z",
+      fill: "#16223b",
+      stroke: "#a855f7",
+      "stroke-width": "1.6",
+      class: "pet-wing-r",
+    }),
   );
-  bodyG.append(
+  const headG = svgEl("g", { class: "pet-head-group" });
+  headG.append(
     svgEl("ellipse", { cx: 39, cy: 67, rx: 5.5, ry: 3.2, fill: "#f472b6", opacity: mood === "happy" ? "0.65" : "0.34" }),
     svgEl("ellipse", { cx: 89, cy: 67, rx: 5.5, ry: 3.2, fill: "#f472b6", opacity: mood === "happy" ? "0.65" : "0.34" }),
   );
-  addExpressiveEyes(bodyG, mood, { lx: 50, rx: 78, y: 57, iris: "#38bdf8", happyColor: "#34d399" });
-  bodyG.append(
-    svgEl("path", { d: "M58 63 Q64 60 70 63 Q67 71 64 72 Q61 71 58 63 Z", fill: "#fbbf24", stroke: "#d97706", "stroke-width": "0.9" }),
+  addExpressiveEyes(headG, mood, { lx: 50, rx: 78, y: 57, iris: "#38bdf8", happyColor: "#34d399" });
+  headG.append(
+    svgEl("path", { d: "M58 63 Q64 60 70 63 L64 67 Z", fill: "#fbbf24", stroke: "#d97706", "stroke-width": "0.9" }),
+    svgEl("path", { d: "M59 64.5 L69 64.5 Q67 71 64 72 Q61 71 59 64.5 Z", fill: "#f59e0b", stroke: "#d97706", "stroke-width": "0.8", class: "pet-beak-lower" }),
     svgEl("path", { d: "M61 63.5 Q64 62 67 63.5", fill: "none", stroke: "#fef3c7", "stroke-width": "1.1", "stroke-linecap": "round" }),
   );
   if (mood === "working") {
-    bodyG.append(
+    headG.append(
       svgEl("rect", { x: 37, y: 48, width: 54, height: 17, rx: 8.5, fill: "rgba(56,189,248,0.22)", stroke: "#38bdf8", "stroke-width": "1.8", class: "pet-visor" }),
       svgEl("line", { x1: 44, y1: 56.5, x2: 56, y2: 56.5, stroke: "#bae6fd", "stroke-width": "2.2", "stroke-linecap": "round" }),
       svgEl("line", { x1: 72, y1: 56.5, x2: 84, y2: 56.5, stroke: "#bae6fd", "stroke-width": "2.2", "stroke-linecap": "round" }),
     );
   }
+  bodyG.append(headG);
   bodyG.append(
     svgEl("path", { d: "M53 104 L51 110 M56 104 L56 110", stroke: "#fbbf24", "stroke-width": "2.5", "stroke-linecap": "round" }),
     svgEl("path", { d: "M72 104 L72 110 M75 104 L77 110", stroke: "#fbbf24", "stroke-width": "2.5", "stroke-linecap": "round" }),
@@ -422,7 +525,8 @@ function renderCyber(svg, mood) {
   svg.append(bodyG);
 }
 
-function renderInk(svg, mood) {
+function renderInk(svg, mood, pose = "perch") {
+  const isAirborne = pose === "fly" || pose === "glide" || pose === "picked" || pose === "celebrate";
   const defs = svgEl("defs");
   const paper = svgEl("radialGradient", { id: "ink-paper", cx: "40%", cy: "30%", r: "70%" });
   paper.append(
@@ -437,57 +541,101 @@ function renderInk(svg, mood) {
   defs.append(paper, inkHead);
   svg.append(defs);
 
-  svg.append(svgEl("ellipse", { cx: 64, cy: 114, rx: 28, ry: 5.5, fill: "rgba(15, 23, 42, 0.3)", class: "pet-shadow" }));
+  if (isAirborne || mood === "working" || mood === "happy") {
+    svg.append(svgEl("circle", {
+      cx: 64,
+      cy: 68,
+      r: 44,
+      fill: "none",
+      stroke: mood === "happy" ? "rgba(239, 68, 68, 0.4)" : "rgba(30, 58, 95, 0.45)",
+      "stroke-width": "2.2",
+      "stroke-dasharray": "10 6",
+      class: "pet-ink-halo",
+    }));
+  }
+  svg.append(svgEl("ellipse", {
+    cx: 64,
+    cy: 114,
+    rx: isAirborne ? 18 : 28,
+    ry: isAirborne ? 3.4 : 5.5,
+    fill: isAirborne ? "rgba(15, 23, 42, 0.16)" : "rgba(15, 23, 42, 0.3)",
+    class: "pet-shadow",
+  }));
   const bodyG = svgEl("g", { class: "pet-body-group" });
   bodyG.append(svgEl("path", { d: "M84 76 Q116 60 112 82 Q100 92 83 88 Z", fill: "#1e3a5f", class: "pet-tail" }));
   bodyG.append(svgEl("circle", { cx: 64, cy: 68, r: 38, fill: "url(#ink-paper)", stroke: "#1e293b", "stroke-width": "2.4" }));
   bodyG.append(svgEl("path", { d: "M27 63 C27 36 47 28 64 28 C81 28 101 36 101 63 C87 51 78 48 64 48 C50 48 41 51 27 63 Z", fill: "url(#ink-head)" }));
   bodyG.append(
-    svgEl("ellipse", { cx: 29, cy: 73, rx: 8, ry: 14, fill: "#1e3a5f", transform: "rotate(14 29 73)", class: "pet-wing-l" }),
-    svgEl("ellipse", { cx: 99, cy: 73, rx: 8, ry: 14, fill: "#1e3a5f", transform: "rotate(-14 99 73)", class: "pet-wing-r" }),
+    svgEl("ellipse", { cx: 29, cy: isAirborne ? 67 : 73, rx: 8, ry: 14, fill: "#1e3a5f", transform: isAirborne ? "rotate(42 29 67)" : "rotate(14 29 73)", class: "pet-wing-l" }),
+    svgEl("ellipse", { cx: 99, cy: isAirborne ? 67 : 73, rx: 8, ry: 14, fill: "#1e3a5f", transform: isAirborne ? "rotate(-42 99 67)" : "rotate(-14 99 73)", class: "pet-wing-r" }),
   );
-  bodyG.append(
-    svgEl("circle", { cx: 40, cy: 70, r: 5.5, fill: "#ef4444", opacity: "0.38" }),
-    svgEl("circle", { cx: 88, cy: 70, r: 5.5, fill: "#ef4444", opacity: "0.38" }),
+  const headG = svgEl("g", { class: "pet-head-group" });
+  headG.append(
+    svgEl("circle", { cx: 40, cy: 70, r: 5.5, fill: "#ef4444", opacity: mood === "happy" ? "0.58" : "0.38" }),
+    svgEl("circle", { cx: 88, cy: 70, r: 5.5, fill: "#ef4444", opacity: mood === "happy" ? "0.58" : "0.38" }),
   );
-  addExpressiveEyes(bodyG, mood, { lx: 51, rx: 77, y: 63, iris: "#38bdf8", happyColor: "#0f172a" });
-  bodyG.append(svgEl("path", { d: "M59 68 Q64 65 69 68 L64 76 Z", fill: "#f59e0b" }));
+  addExpressiveEyes(headG, mood, { lx: 51, rx: 77, y: 63, iris: "#38bdf8", happyColor: "#0f172a" });
+  headG.append(
+    svgEl("path", { d: "M59 68 Q64 65 69 68 L64 71 Z", fill: "#f59e0b" }),
+    svgEl("path", { d: "M60 69 L68 69 L64 76 Z", fill: "#d97706", class: "pet-beak-lower" }),
+  );
   if (mood === "working") {
-    bodyG.append(svgEl("path", { d: "M35 45 Q64 38 93 45", fill: "none", stroke: "#dc2626", "stroke-width": "4", "stroke-linecap": "round" }));
+    headG.append(svgEl("path", { d: "M35 45 Q64 38 93 45", fill: "none", stroke: "#dc2626", "stroke-width": "4", "stroke-linecap": "round" }));
   }
+  bodyG.append(headG);
   svg.append(bodyG);
 }
 
-function renderPixel(svg, mood) {
-  svg.append(svgEl("rect", { x: 36, y: 112, width: 56, height: 5, fill: "rgba(99,132,255,0.28)", class: "pet-shadow" }));
+function renderPixel(svg, mood, pose = "perch") {
+  const isAirborne = pose === "fly" || pose === "glide" || pose === "picked" || pose === "celebrate";
+  svg.append(svgEl("rect", {
+    x: isAirborne ? 44 : 36,
+    y: 112,
+    width: isAirborne ? 40 : 56,
+    height: isAirborne ? 4 : 5,
+    fill: isAirborne ? "rgba(99,132,255,0.18)" : "rgba(99,132,255,0.28)",
+    class: "pet-shadow",
+  }));
   const bodyG = svgEl("g", { class: "pet-body-group", "shape-rendering": "crispEdges" });
-  const px = (x, y, w, h, fill) => svgEl("rect", { x, y, width: w, height: h, fill });
+  const px = (x, y, w, h, fill, cls = "") => svgEl("rect", cls ? { x, y, width: w, height: h, fill, class: cls } : { x, y, width: w, height: h, fill });
+  if (isAirborne) {
+    bodyG.append(
+      px(48, 106, 8, 8, "#38bdf8", "pet-pixel-jet"),
+      px(72, 106, 8, 8, "#8b5cf6", "pet-pixel-jet"),
+    );
+  }
   bodyG.append(
     px(42, 26, 44, 10, "#1e293b"),
     px(32, 36, 64, 48, "#1e293b"),
     px(38, 84, 52, 16, "#1e293b"),
     px(42, 64, 44, 32, "#f1f5f9"),
-    px(22, 52, 10, 26, "#38bdf8"),
-    px(96, 52, 10, 26, "#8b5cf6"),
-    px(100, 70, 16, 10, "#38bdf8"),
+    px(22, isAirborne ? 46 : 52, 10, 26, "#38bdf8", "pet-wing-l"),
+    px(96, isAirborne ? 46 : 52, 10, 26, "#8b5cf6", "pet-wing-r"),
+    px(100, 70, 16, 10, "#38bdf8", "pet-tail"),
     px(58, 16, 10, 10, mood === "waiting" ? "#f59e0b" : "#34d399"),
-    px(58, 58, 12, 8, "#fbbf24"),
     px(48, 100, 8, 8, "#f59e0b"),
     px(72, 100, 8, 8, "#f59e0b"),
   );
+  const headG = svgEl("g", { class: "pet-head-group" });
   const eyeCol = mood === "happy" ? "#34d399" : mood === "waiting" ? "#fbbf24" : "#38bdf8";
   if (mood === "sleep") {
-    bodyG.append(px(42, 50, 14, 4, eyeCol), px(72, 50, 14, 4, eyeCol));
+    headG.append(px(42, 50, 14, 4, eyeCol), px(72, 50, 14, 4, eyeCol));
   } else {
-    bodyG.append(px(44, 45, 11, 11, eyeCol), px(73, 45, 11, 11, eyeCol), px(46, 47, 4, 4, "#ffffff"), px(75, 47, 4, 4, "#ffffff"));
+    headG.append(px(44, 45, 11, 11, eyeCol), px(73, 45, 11, 11, eyeCol), px(46, 47, 4, 4, "#ffffff"), px(75, 47, 4, 4, "#ffffff"));
   }
+  headG.append(
+    px(58, 58, 12, 4, "#fbbf24"),
+    px(60, 62, 8, 4, "#f59e0b", "pet-beak-lower"),
+  );
   if (mood === "working") {
-    bodyG.append(px(36, 42, 56, 16, "rgba(56,189,248,0.28)"));
+    headG.append(px(36, 42, 56, 16, "rgba(56,189,248,0.28)"));
   }
+  bodyG.append(headG);
   svg.append(bodyG);
 }
 
-function renderSpirit(svg, mood) {
+function renderSpirit(svg, mood, pose = "perch") {
+  const isAirborne = pose === "fly" || pose === "glide" || pose === "picked" || pose === "celebrate";
   const defs = svgEl("defs");
   const rg = svgEl("radialGradient", { id: "sp-core", cx: "35%", cy: "30%", r: "70%" });
   rg.append(
@@ -498,17 +646,34 @@ function renderSpirit(svg, mood) {
   defs.append(rg);
   svg.append(defs);
 
-  svg.append(svgEl("ellipse", { cx: 64, cy: 113, rx: 24, ry: 4.5, fill: "rgba(99,102,241,0.3)", class: "pet-shadow" }));
+  svg.append(svgEl("ellipse", {
+    cx: 64,
+    cy: 113,
+    rx: isAirborne ? 16 : 24,
+    ry: isAirborne ? 3 : 4.5,
+    fill: isAirborne ? "rgba(99,102,241,0.18)" : "rgba(99,102,241,0.3)",
+    class: "pet-shadow",
+  }));
   const bodyG = svgEl("g", { class: "pet-body-group" });
   bodyG.append(
-    svgEl("ellipse", { cx: 64, cy: 66, rx: 50, ry: 18, fill: "none", stroke: "#818cf8", "stroke-width": "2.2", opacity: "0.65", transform: "rotate(-18 64 66)", class: "pet-orbit-ring" }),
-    svgEl("circle", { cx: 64, cy: 66, r: 32, fill: "url(#sp-core)", stroke: "rgba(255,255,255,0.45)", "stroke-width": "1.6" }),
+    svgEl("ellipse", { cx: 64, cy: 66, rx: 50, ry: 18, fill: "none", stroke: "#818cf8", "stroke-width": "2.2", opacity: "0.68", transform: "rotate(-18 64 66)", class: "pet-orbit-ring" }),
+    svgEl("circle", { cx: 64, cy: 66, r: 32, fill: "url(#sp-core)", stroke: "rgba(255,255,255,0.45)", "stroke-width": "1.6", class: "pet-talk-core" }),
   );
-  addExpressiveEyes(bodyG, mood, { lx: 53, rx: 75, y: 65, iris: "#ffffff", happyColor: "#ffffff" });
+  if (isAirborne || mood === "working" || mood === "happy") {
+    bodyG.append(
+      svgEl("circle", { cx: 24, cy: 48, r: 2.6, fill: "#bae6fd", class: "pet-spirit-spark" }),
+      svgEl("circle", { cx: 104, cy: 44, r: 3.1, fill: "#c4b5fd", class: "pet-spirit-spark" }),
+      svgEl("circle", { cx: 98, cy: 84, r: 2.2, fill: "#fde68a", class: "pet-spirit-spark" }),
+    );
+  }
+  const headG = svgEl("g", { class: "pet-head-group" });
+  addExpressiveEyes(headG, mood, { lx: 53, rx: 75, y: 65, iris: "#ffffff", happyColor: "#ffffff" });
+  bodyG.append(headG);
   svg.append(bodyG);
 }
 
-function renderMecha(svg, mood) {
+function renderMecha(svg, mood, pose = "perch") {
+  const isAirborne = pose === "fly" || pose === "glide" || pose === "picked" || pose === "celebrate";
   const defs = svgEl("defs");
   const coreGrad = svgEl("radialGradient", { id: "mc-body", cx: "36%", cy: "26%", r: "74%" });
   coreGrad.append(
@@ -530,7 +695,14 @@ function renderMecha(svg, mood) {
   defs.append(coreGrad, goldGrad, tealGrad);
   svg.append(defs);
 
-  svg.append(svgEl("ellipse", { cx: 64, cy: 115, rx: 28, ry: 5, fill: "rgba(6, 182, 212, 0.28)", class: "pet-shadow" }));
+  svg.append(svgEl("ellipse", {
+    cx: 64,
+    cy: 115,
+    rx: isAirborne ? 18 : 28,
+    ry: isAirborne ? 3.2 : 5,
+    fill: isAirborne ? "rgba(6, 182, 212, 0.16)" : "rgba(6, 182, 212, 0.28)",
+    class: "pet-shadow",
+  }));
   const bodyG = svgEl("g", { class: "pet-body-group" });
   bodyG.append(
     svgEl("circle", { cx: 64, cy: 64, r: 44, fill: "none", stroke: "url(#mc-gold)", "stroke-width": "1.6", "stroke-dasharray": "8 4 2 4", opacity: "0.78", class: "pet-orbit-ring" }),
@@ -547,44 +719,52 @@ function renderMecha(svg, mood) {
   }));
   bodyG.append(
     svgEl("path", { d: "M42 78 C42 63 52 58 64 58 C76 58 86 63 86 78 C86 93 77 101 64 101 C51 101 42 93 42 78 Z", fill: "#f8fafc", opacity: "0.95" }),
-    svgEl("polygon", { points: "64,74 70,81 64,88 58,81", fill: "url(#mc-teal)", stroke: "#0f172a", "stroke-width": "1" }),
+    svgEl("polygon", { points: "64,74 70,81 64,88 58,81", fill: "url(#mc-teal)", stroke: "#0f172a", "stroke-width": "1", class: "pet-core-gem" }),
   );
   bodyG.append(
-    svgEl("path", { d: "M31 61 L15 69 L22 86 L32 88 Z", fill: "#0f1e2e", stroke: "url(#mc-gold)", "stroke-width": "1.6", class: "pet-wing-l" }),
-    svgEl("path", { d: "M97 61 L113 69 L106 86 L96 88 Z", fill: "#0f1e2e", stroke: "url(#mc-gold)", "stroke-width": "1.6", class: "pet-wing-r" }),
+    svgEl("path", { d: isAirborne ? "M31 59 L10 53 L18 78 L32 82 Z" : "M31 61 L15 69 L22 86 L32 88 Z", fill: "#0f1e2e", stroke: "url(#mc-gold)", "stroke-width": "1.6", class: "pet-wing-l" }),
+    svgEl("path", { d: isAirborne ? "M97 59 L118 53 L110 78 L96 82 Z" : "M97 61 L113 69 L106 86 L96 88 Z", fill: "#0f1e2e", stroke: "url(#mc-gold)", "stroke-width": "1.6", class: "pet-wing-r" }),
   );
-  addExpressiveEyes(bodyG, mood, { lx: 50, rx: 78, y: 56, iris: "#34d399", happyColor: "#fde68a" });
-  bodyG.append(
-    svgEl("path", { d: "M58 62 Q64 59 70 62 L64 71 Z", fill: "url(#mc-gold)" }),
+  const headG = svgEl("g", { class: "pet-head-group" });
+  addExpressiveEyes(headG, mood, { lx: 50, rx: 78, y: 56, iris: "#34d399", happyColor: "#fde68a" });
+  headG.append(
+    svgEl("path", { d: "M58 62 Q64 59 70 62 L64 66 Z", fill: "url(#mc-gold)" }),
+    svgEl("path", { d: "M59 63.5 L69 63.5 L64 71 Z", fill: "#d97706", class: "pet-beak-lower" }),
   );
   if (mood === "working") {
-    bodyG.append(
+    headG.append(
       svgEl("rect", { x: 37, y: 47, width: 54, height: 17, rx: 8.5, fill: "rgba(52,211,153,0.22)", stroke: "#34d399", "stroke-width": "1.8", class: "pet-visor" }),
     );
   }
+  bodyG.append(headG);
   svg.append(bodyG);
 }
 
 /**
- * 构建小鹊 SVG 节点（128x128 高清画布，支持 6 套皮肤 + 6 种情绪 + 9 种动态姿态）。
+ * 构建小鹊 SVG 节点（128x128 高清画布，支持 6 套内置皮肤 + 声明式安全皮肤包 + 6 种情绪 + 三段睡觉接力）。
  */
-export function buildPetSvg(skin = "real", mood = "idle", size = 92, pose = "perch") {
+export function buildPetSvg(skin = "real", mood = "idle", size = 92, pose = "perch", sleepStage = "awake") {
+  const safeSkinCls = String(skin || "real").replace(/[^a-z0-9_-]/gi, "-");
+  const stageCls = sleepStage && sleepStage !== "awake" ? ` stage-${sleepStage}` : "";
   const svg = svgEl("svg", {
-    class: `pet-svg skin-${skin} mood-${mood} pose-${pose}`,
+    class: `pet-svg skin-${safeSkinCls} mood-${mood} pose-${pose}${stageCls}`,
     width: size,
     height: size,
     viewBox: "0 0 128 128",
     "aria-hidden": "true",
   });
 
-  if (skin === "cyber") renderCyber(svg, mood);
-  else if (skin === "ink") renderInk(svg, mood);
-  else if (skin === "pixel") renderPixel(svg, mood);
-  else if (skin === "spirit") renderSpirit(svg, mood);
-  else if (skin === "mecha") renderMecha(svg, mood);
+  const customPack = customPacks.get(skin);
+  if (customPack && renderCustomPack(svg, customPack)) {
+    // 自定义安全声明式皮肤包已渲染
+  } else if (skin === "cyber") renderCyber(svg, mood, pose);
+  else if (skin === "ink") renderInk(svg, mood, pose);
+  else if (skin === "pixel") renderPixel(svg, mood, pose);
+  else if (skin === "spirit") renderSpirit(svg, mood, pose);
+  else if (skin === "mecha") renderMecha(svg, mood, pose);
   else renderRealMagpie(svg, mood, pose);
 
-  // 情绪附属特效（感叹号 / Zzz / 爱心 / 汗滴）
+  // 情绪附属特效（感叹号 / Zzz / 爱心 / 汗滴；三段睡觉仅在 sleep-loop 显示 Zzz）
   if (mood === "waiting") {
     const badge = svgEl("g", { class: "pet-fx-alert" });
     badge.append(
@@ -593,7 +773,7 @@ export function buildPetSvg(skin = "real", mood = "idle", size = 92, pose = "per
     );
     badge.lastChild.textContent = "!";
     svg.append(badge);
-  } else if (mood === "sleep") {
+  } else if (mood === "sleep" && (sleepStage === "sleep-loop" || sleepStage === "awake")) {
     const z = svgEl("text", { x: 94, y: 30, fill: "#94a3b8", "font-size": "14", "font-weight": "700", class: "pet-fx-zzz" });
     z.textContent = "Zzz";
     svg.append(z);

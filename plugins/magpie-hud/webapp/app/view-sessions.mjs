@@ -1,5 +1,5 @@
 // 视图 2：会话中心（左右分栏 Master-Detail，彻底消灭弹窗嵌套与搜索框抢焦点 Bug）
-import { agentAvatar, attachTooltip, el, equalizer } from "../shared/components.mjs";
+import { agentAvatar, askCard, attachTooltip, el, equalizer } from "../shared/components.mjs";
 import { ago, phaseText, shortNum } from "../shared/format.mjs";
 import { clientMeta, uiIcon } from "../shared/icons.mjs";
 import { api } from "../shared/api.mjs";
@@ -129,11 +129,13 @@ function buildUnifiedComposer(session, channelOnline) {
   return box;
 }
 
-async function paintInspector(id, channelOnline) {
+async function paintInspector(id, ctx) {
   if (!refs?.inspector) return;
+  const { store, actions } = ctx;
+  const channelOnline = !!store.channel?.channel?.online;
   const host = refs.inspector;
   if (!id) {
-    host.replaceChildren(el("div", "empty-box", "在左侧选择任意一个会话，即可在此检视它的真值依据、Token 时序、消息线程并直接发消息。"));
+    host.replaceChildren(el("div", "empty-box", "在左侧选择任意一个会话，即可在此检视它的真值依据、待办审批、Token 时序、跳转原窗口并直接发消息。"));
     return;
   }
   if (loadedDetailId !== id) {
@@ -167,30 +169,84 @@ async function paintInspector(id, channelOnline) {
   mRow.append(el("span", "mh-pill " + (s.pending ? "warn" : s.state === "running" ? "ok" : ""), phaseText(s)));
   hBody.append(mRow);
   const actRow = el("div", "insp-actions");
-  const openAgentBtn = el("button", "mh-btn primary xs", `打开 ${meta.short}`);
+  const normClient = s.client === "deepseek" ? "dsh" : s.client;
+  const openAgentBtn = el("button", "mh-btn primary xs", `跳到 ${meta.short} 会话`);
   openAgentBtn.type = "button";
   openAgentBtn.addEventListener("click", async () => {
     openAgentBtn.disabled = true;
-    await api.launchAgent({
-      client: s.client === "deepseek" ? "dsh" : s.client,
+    const res = await api.launchAgent({
+      client: normClient,
       sessionId: s.id,
       project: s.project || "",
       mode: "focus",
     });
-    setTimeout(() => { openAgentBtn.disabled = false; }, 900);
+    actions.toast?.({
+      title: res?.ok ? (res.message || `已切到 ${meta.name}`) : `跳转 ${meta.short} 失败`,
+      detail: res?.ok ? (res.url || res.command || "") : (res?.error || ""),
+      kind: res?.ok ? "ok" : "bad",
+    });
+    setTimeout(() => { openAgentBtn.disabled = false; }, 700);
   });
   actRow.append(openAgentBtn);
+
+  if (["claude", "codex", "opencode", "mimocode", "gemini", "qwen"].includes(normClient)) {
+    const resumeBtn = el("button", "mh-btn ghost xs", "终端续会");
+    resumeBtn.type = "button";
+    resumeBtn.addEventListener("click", async () => {
+      resumeBtn.disabled = true;
+      const res = await api.launchAgent({
+        client: normClient,
+        sessionId: s.id,
+        project: s.project || "",
+        mode: "resume",
+      });
+      actions.toast?.({
+        title: res?.ok ? (res.message || "已在终端恢复会话") : "终端续会失败",
+        detail: res?.ok ? (res.command || "") : (res?.error || ""),
+        kind: res?.ok ? "ok" : "bad",
+      });
+      setTimeout(() => { resumeBtn.disabled = false; }, 900);
+    });
+    actRow.append(resumeBtn);
+  }
   if (s.project) {
-    const dirBtn = el("button", "mh-btn ghost xs", "打开项目目录");
+    const dirBtn = el("button", "mh-btn ghost xs", "打开目录");
     dirBtn.type = "button";
-    dirBtn.addEventListener("click", () => {
-      api.launchAgent({ client: s.client, project: s.project, mode: "folder" });
+    dirBtn.addEventListener("click", async () => {
+      const res = await api.launchAgent({ client: normClient, project: s.project, mode: "folder" });
+      if (!res?.ok) actions.toast?.({ title: "打开目录失败", detail: res?.error || "", kind: "bad" });
     });
     actRow.append(dirBtn);
   }
+  const copyBtn = el("button", "mh-btn ghost xs", "复制 ID");
+  copyBtn.type = "button";
+  copyBtn.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(s.id);
+      actions.toast?.({ title: "已复制会话 ID", detail: s.id, kind: "ok" });
+    } catch {
+      actions.toast?.({ title: "会话 ID", detail: s.id, kind: "info" });
+    }
+  });
+  actRow.append(copyBtn);
   hBody.append(actRow);
   head.append(hBody);
   frag.append(head);
+
+  // 该会话的待审批 / 提问卡（直接在会话详情内闭环应答，无需来回切页）
+  const matchingAsks = (store.channel?.asks ?? []).filter(
+    (a) => !a.answered && (a.sessionId === s.id || String(a.sessionId || "").endsWith(":" + s.id)),
+  );
+  if (matchingAsks.length) {
+    const askSec = el("div", "insp-asks");
+    for (const a of matchingAsks) {
+      askSec.append(askCard(a, {
+        sessions: store.state?.sessions ?? [],
+        onAnswered: () => setTimeout(() => actions.refreshChannel?.(), 450),
+      }));
+    }
+    frag.append(askSec);
+  }
 
   // 真值依据（已修复 session-detail.mjs 透传 evidence）
   const ev = s.evidence;
@@ -313,7 +369,7 @@ export function renderSessionsView(body, actEl, ctx) {
   if (!store.selectedSessionId && sessions.length) {
     store.selectedSessionId = sessions[0].id;
   }
-  paintInspector(store.selectedSessionId, channelOnline);
+  paintInspector(store.selectedSessionId, ctx);
 }
 
 function updateList(ctx) {
@@ -365,7 +421,7 @@ function updateList(ctx) {
         store.selectedSessionId = s.id;
         loadedDetailId = null;
         updateList(ctx);
-        paintInspector(s.id, channelOnline);
+        paintInspector(s.id, ctx);
       });
       row.append(agentAvatar(s.client, 24));
       const mid = el("div");

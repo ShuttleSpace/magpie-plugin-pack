@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>鹊楼 · Verlet 柔性 3D 算力小票</title>
+<!-- Three.js UMD 版：普通 script 标签即可加载，file:// 双击可直接运行（首次需联网取 CDN） -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  :root{
+    --ink:#1b1f27; --muted:#64748b; --line:#e2e8f0; --accent:#4f46e5;
+    --paper:#faf7f0; --ok:#059669;
+    --mono:'JetBrains Mono','SFMono-Regular',Consolas,'Microsoft YaHei',monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    background:#ffffff; color:var(--ink); font-family:var(--mono);
+    display:flex; flex-direction:column; min-height:100vh; overflow:hidden;
+  }
+  header{
+    display:flex; align-items:center; gap:12px; flex-wrap:wrap;
+    padding:14px 20px 10px; border-bottom:1px solid var(--line);
+  }
+  header h1{font-size:15px; margin:0; letter-spacing:.04em}
+  .pill{font-size:10px; padding:3px 9px; border:1px solid var(--line); border-radius:999px; color:var(--muted)}
+  .pill.live{color:var(--ok); border-color:rgba(5,150,105,.35)}
+  .ctrls{margin-left:auto; display:flex; gap:6px; flex-wrap:wrap}
+  button{
+    font-family:inherit; font-size:12px; color:var(--ink); background:#fff;
+    border:1px solid var(--line); border-radius:8px; padding:7px 12px; cursor:pointer;
+    transition:background .15s,border-color .15s,transform .05s;
+  }
+  button:hover{background:#f8fafc; border-color:#cbd5e1}
+  button:active{transform:translateY(1px)}
+  button.primary{background:var(--accent); color:#fff; border-color:var(--accent)}
+  button.primary:hover{background:#4338ca}
+  button[disabled]{opacity:.55; cursor:wait}
+  .zoom-group{display:flex; align-items:center; gap:4px}
+  .zoom-group button{min-width:32px; padding:6px 8px; font-size:15px; line-height:1}
+  #zoomReadout{min-width:48px; text-align:center; font-variant-numeric:tabular-nums}
+  #stage{flex:1; position:relative; min-height:0}
+  #stage canvas{display:block; width:100%; height:100%; touch-action:none; cursor:grab}
+  #stage canvas.grabbing{cursor:grabbing}
+  .hint{
+    position:absolute; left:20px; bottom:16px; font-size:11px; color:var(--muted);
+    line-height:1.7; pointer-events:none;
+  }
+  .hint b{color:var(--ink); font-weight:700}
+  .status{
+    position:absolute; right:20px; bottom:16px; font-size:11px; color:var(--ok);
+    pointer-events:none;
+  }
+  footer{
+    padding:8px 20px; border-top:1px solid var(--line); color:var(--muted);
+    font-size:10.5px; display:flex; gap:16px; flex-wrap:wrap;
+  }
+  @media (max-width:640px){ .hint{display:none} header h1{font-size:13px} }
+</style>
+</head>
+<body>
+<header>
+  <h1>3D 柔性算力小票</h1>
+  <span class="pill live">VERLET · 真纸张物理</span>
+  <div class="ctrls">
+    <div class="zoom-group">
+      <button id="zoomOutBtn" type="button" title="缩小" aria-label="缩小">−</button>
+      <span class="pill" id="zoomReadout">100%</span>
+      <button id="zoomInBtn" type="button" title="放大" aria-label="放大">+</button>
+      <button id="zoomResetBtn" type="button" title="复位缩放">复位</button>
+    </div>
+    <button id="windBtn" type="button">风：开</button>
+    <button id="reprintBtn" type="button">重新出纸</button>
+    <button id="copyBtn" class="primary" type="button">复制 3D 图片</button>
+    <button id="saveBtn" type="button">保存清单原图</button>
+  </div>
+</header>
+
+<div id="stage">
+  <div class="hint">
+    <b>左键按住</b>小票任意位置拖拽 · 弯曲 · 折叠 · 松手甩动回弹<br>
+    <b>滚轮 / 按钮</b>缩放，看清票面文字 · 顶部整条固定在出纸口、始终笔直水平
+  </div>
+  <div class="status" id="status">就绪</div>
+</div>
+
+<footer>
+  <span>Verlet 积分 + 结构/剪切/弯曲约束</span>
+  <span>顶部整行固定 · 非三点悬挂</span>
+  <span>热敏纸哑光材质 · 柔光阴影</span>
+  <span>MAGPIE HUD · 鹊楼</span>
+</footer>
+
+<script>
+(() => {
+  "use strict";
+
+  // ─────────────────────────────────────────────────────────────
+  // 0. 前置检查：Three.js 必须已从 CDN 加载
+  // ─────────────────────────────────────────────────────────────
+  const statusEl = document.getElementById("status");
+  const say = (t) => { statusEl.textContent = t; };
+  if (typeof THREE === "undefined") {
+    say("Three.js 未加载：请联网后刷新，或把 three.min.js 放同目录并改成本地路径");
+    return;
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  // 1. 纸张粒子网格（Verlet 的核心：位置 + 上一帧位置，不存速度）
+  // ─────────────────────────────────────────────────────────────
+  const COLS = 9, ROWS = 28;                 // 9 列 × 28 行，兼顾褶皱细腻度与性能
+  const PAPER_W = 3.6, PAPER_H = 9.0;        // 细长热敏小票的世界尺寸
+  const N = COLS * ROWS;
+  const DX = PAPER_W / (COLS - 1);
+  const DY = PAPER_H / (ROWS - 1);
+
+  const pos   = new Float32Array(N * 3);      // 当前位置
+  const prev  = new Float32Array(N * 3);      // 上一帧位置（Verlet 用差分隐式表示速度）
+  const pin   = new Uint8Array(N);            // 1 = 固定粒子
+  const topY  = new Float32Array(N);          // 记录顶部行初始坐标，用于强制笔直
+
+  const idx = (r, c) => r * COLS + c;
+
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const i = idx(r, c), o = i * 3;
+      const x = (c / (COLS - 1) - 0.5) * PAPER_W;
+      // 底部行加入轻微锯齿，模拟撕纸边（顶部保持绝对笔直）
+      const y = -(r / (ROWS - 1)) * PAPER_H + (r === ROWS - 1 ? (c % 2 ? 0.05 : -0.05) : 0);
+      pos[o] = x; pos[o + 1] = y; pos[o + 2] = 0;
+      // 初始给下段一点横向速度差，让小票一出场就有自然的摆动
+      prev[o] = x - 0.30 * (r / (ROWS - 1));
+      prev[o + 1] = y; prev[o + 2] = 0;
+      if (r === 0) { pin[i] = 1; topY[i] = y; }   // 顶部整行（全部 9 点）固定
+    }
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  // 2. 约束系统：结构 + 剪切 + 弯曲
+  //    弯曲约束（隔一个点）是「纸」区别于「布」的关键：赋予抗弯刚度，
+  //    让纸张能弯折、起褶，却不会像布料那样随意对折、软塌。
+  // ─────────────────────────────────────────────────────────────
+  const cons = [];            // {a, b, rest, stiff}
+  const dist = (a, b) => {
+    const ax = pos[a*3], ay = pos[a*3+1], az = pos[a*3+2];
+    const bx = pos[b*3], by = pos[b*3+1], bz = pos[b*3+2];
+    return Math.hypot(bx - ax, by - ay, bz - az);
+  };
+  const addCons = (a, b, stiff) => cons.push({ a, b, rest: dist(a, b), stiff });
+
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (c + 1 < COLS) addCons(idx(r, c), idx(r, c + 1), 1.0);       // 水平结构
+      if (r + 1 < ROWS) addCons(idx(r, c), idx(r + 1, c), 1.0);       // 垂直结构
+      if (r + 1 < ROWS && c + 1 < COLS) {                             // 剪切（对角）
+        addCons(idx(r, c), idx(r + 1, c + 1), 0.55);
+        addCons(idx(r, c + 1), idx(r + 1, c), 0.55);
+      }
+      if (c + 2 < COLS) addCons(idx(r, c), idx(r, c + 2), 0.35);      // 水平弯曲
+      if (r + 2 < ROWS) addCons(idx(r, c), idx(r + 2, c), 0.32);      // 垂直弯曲
+    }
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  // 3. Three.js 场景：白背景 + 柔光 + 地面接收柔和阴影
+  // ─────────────────────────────────────────────────────────────
+  const stage = document.getElementById("stage");
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xffffff);
+
+  const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
+  camera.position.set(0, -4.2, 16);
+  camera.lookAt(0, -4.2, 0);
+
+  const renderer = new THREE.WebGLRenderer({
+    antialias: true,
+    alpha: false,
+    preserveDrawingBuffer: true,   // 保证 toBlob/toDataURL 能取到当前帧（复制功能需要）
+    powerPreference: "high-performance",
+  });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 3));  // DPR 上限提到 3，高分屏票面文字更锐利
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  stage.appendChild(renderer.domElement);
+
+  scene.add(new THREE.AmbientLight(0xffffff, 0.74));
+  const key = new THREE.DirectionalLight(0xffffff, 0.92);
+  key.position.set(5, 9, 12);
+  key.castShadow = true;
+  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.camera.left = -8; key.shadow.camera.right = 8;
+  key.shadow.camera.top = 8;   key.shadow.camera.bottom = -12;
+  key.shadow.camera.near = 1;  key.shadow.camera.far = 40;
+  key.shadow.bias = -0.0008;
+  scene.add(key);
+  const fill = new THREE.DirectionalLight(0xdbe4ff, 0.28);
+  fill.position.set(-6, 2, 8);
+  scene.add(fill);
+
+  // 背景投影面：只用 ShadowMaterial 显示阴影，本体透明 → 白底上留一层柔和重量感
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(40, 40),
+    new THREE.ShadowMaterial({ opacity: 0.17 })
+  );
+  ground.position.z = -1.6;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  // ─────────────────────────────────────────────────────────────
+  // 4. 热敏纸纹理：搞笑的 3D 图形术语购物清单（CanvasTexture）
+  // ─────────────────────────────────────────────────────────────
+  function makeReceiptTexture() {
+    const W = 360, H = 900;
+    // 2× 超采样绘制：逻辑坐标不变，纹理像素翻倍，放大后票面文字依然锐利不糊
+    const SS = 2;
+    const cv = document.createElement("canvas");
+    cv.width = W * SS; cv.height = H * SS;
+    const g = cv.getContext("2d");
+    g.scale(SS, SS);
+    const F = "'JetBrains Mono','SFMono-Regular',Consolas,'Microsoft YaHei',monospace";
+
+    g.fillStyle = "#faf7f0"; g.fillRect(0, 0, W, H);                 // 热敏纸暖白底
+    // 极淡的纸张纤维噪点（用确定性伪随机，避免每次刷新跳变）
+    let s = 20261215;
+    const rnd = () => ((s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+    g.fillStyle = "rgba(120,110,90,0.05)";
+    for (let i = 0; i < 900; i++) g.fillRect(rnd() * W, rnd() * H, 1, 1);
+
+    const text = (str, x, y, size, color, align = "left", weight = 500) => {
+      g.font = `${weight} ${size}px ${F}`;
+      g.fillStyle = color; g.textAlign = align; g.textBaseline = "alphabetic";
+      g.fillText(str, x, y);
+    };
+    const dash = (y) => {
+      g.strokeStyle = "#c9c4b8"; g.lineWidth = 1; g.setLineDash([4, 5]);
+      g.beginPath(); g.moveTo(28, y); g.lineTo(W - 28, y); g.stroke(); g.setLineDash([]);
+    };
+    const L = 28, R = W - 28;
+
+    text("M A G P I E   H U D", W / 2, 66, 24, "#161a20", "center", 800);
+    text("鹊楼 · 图形学小卖部", W / 2, 96, 14, "#475569", "center", 600);
+    text("LIST #G-0x3F   2026-12-15", W / 2, 122, 11, "#64748b", "center");
+    dash(142);
+    text("购物清单 / SHOPPING LIST", L, 176, 13, "#0f172a", "left", 700);
+    text("QTY", R, 176, 11, "#64748b", "right", 700);
+
+    // 商品行：名称 + 图形小图标 + 价格（左名右价，经典小票排版）
+    const items = [
+      ["△ 三角形 ×3",        "¥3.00"],
+      ["◇ 不规则四边形 ×1",   "¥1.50"],
+      ["⊥ 法线 一对",         "¥2.00"],
+      ["∿ 贝塞尔曲线 2m",     "¥8.00"],
+      ["· 顶点 半打",         "¥6.00"],
+      ["▦ UV 坐标 一套",      "¥4.20"],
+      ["✧ 高光 clearcoat ×1", "¥9.90"],
+      ["▤ 粗糙度 一勺",       "¥0.50"],
+      ["↺ 背面剔除",          "免费"],
+    ];
+    let y = 214;
+    for (const [name, price] of items) {
+      const warn = price === "免费";
+      text(name, L, y, 13, "#1f2937", "left", 500);
+      text(price, R, y, 13, warn ? "#059669" : "#111827", "right", 600);
+      y += 33;
+    }
+    dash(y - 4); y += 24;
+
+    text("Verlet 积分优惠", L, y, 12, "#059669"); text("- ¥0.01", R, y, 12, "#059669", "right"); y += 30;
+    text("BRDF 会员 9 折", L, y, 12, "#059669"); text("- ¥1.00", R, y, 12, "#059669", "right"); y += 34;
+    dash(y - 6); y += 26;
+
+    g.strokeStyle = "#111827"; g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(L, y - 8); g.lineTo(R, y - 8); g.stroke();
+    text("TOTAL", L, y + 18, 18, "#0f172a", "left", 800);
+    text("¥33.09", R, y + 18, 18, "#0f172a", "right", 800);
+    y += 58;
+
+    // 印章
+    g.save();
+    g.translate(W / 2, y + 6); g.rotate(-0.04);
+    g.strokeStyle = "#4f46e5"; g.lineWidth = 2;
+    g.strokeRect(-92, -18, 184, 36);
+    text("[ VERLET MODE : ON ]", 0, 7, 14, "#4f46e5", "center", 800);
+    g.restore();
+    y += 52;
+
+    // 条码
+    let bx = L + 6;
+    for (let i = 0; i < 46 && bx < R - 6; i++) {
+      const code = ("G0X3F" + i).charCodeAt(i % 5) + i * 13;
+      const w = (code % 3) + 1;
+      if (i % 2 === 0) { g.fillStyle = "#111827"; g.fillRect(bx, y, w, 34); }
+      bx += w + ((code % 2) + 1.4);
+    }
+    y += 58;
+    text("THANK YOU FOR RENDERING", W / 2, y, 12, "#334155", "center", 700);
+    text("退货请附法线 · 谢谢配合", W / 2, y + 24, 11, "#64748b", "center");
+
+    const tex = new THREE.CanvasTexture(cv);
+    tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    tex.encoding = THREE.sRGBEncoding;
+    return { tex, cv };
+  }
+  const { tex: paperTex, cv: listCanvas } = makeReceiptTexture();
+
+  // ─────────────────────────────────────────────────────────────
+  // 5. 网格几何：每帧把粒子位置写进 BufferAttribute
+  // ─────────────────────────────────────────────────────────────
+  const geo = new THREE.BufferGeometry();
+  const posAttr = new THREE.BufferAttribute(pos, 3);
+  posAttr.setUsage(THREE.DynamicDrawUsage);
+  geo.setAttribute("position", posAttr);
+
+  const uv = new Float32Array(N * 2);
+  const idxArr = [];
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const i = idx(r, c);
+      uv[i * 2] = c / (COLS - 1);
+      uv[i * 2 + 1] = 1 - r / (ROWS - 1);   // CanvasTexture 默认 flipY，顶部对应 v=1
+      if (r + 1 < ROWS && c + 1 < COLS) {
+        const a = i, b = idx(r, c + 1), d = idx(r + 1, c), e = idx(r + 1, c + 1);
+        idxArr.push(a, d, b, b, d, e);
+      }
+    }
+  }
+  geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  geo.setIndex(idxArr);
+  geo.computeVertexNormals();
+
+  const material = new THREE.MeshStandardMaterial({
+    map: paperTex,
+    color: 0xffffff,
+    roughness: 0.88,     // 高粗糙度 = 哑光，像热敏纸而非塑料/金属
+    metalness: 0.0,
+    side: THREE.DoubleSide,
+  });
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.castShadow = true;
+  scene.add(mesh);
+
+  // ─────────────────────────────────────────────────────────────
+  // 6. 物理求解：Verlet 积分 + 多轮约束投影 + 拖拽 + 风
+  // ─────────────────────────────────────────────────────────────
+  const FIXED_DT = 1 / 60;     // 固定步长，物理与帧率解耦，60/120/144Hz 手感一致
+  const GRAVITY = -13;
+  const DAMPING = 0.985;
+  const ITER = 7;              // 约束迭代次数：越多越挺，越少越软
+  let simTime = 0;
+  let windOn = true;
+  let grab = -1;               // 当前被抓住的粒子索引
+  const grabTarget = new THREE.Vector3();
+  const grabPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+
+  function integrate(dt) {
+    simTime += dt;
+    // 风：低频正弦叠加，越靠下越强；顶部权重为 0，绝不影响笔直边
+    const wind = windOn ? (Math.sin(simTime * 1.6) * 3.2 + Math.sin(simTime * 0.73) * 1.4) : 0;
+    const gStep = GRAVITY * dt * dt;
+
+    for (let i = 0; i < N; i++) {
+      if (pin[i] || i === grab) continue;   // 固定点与抓取点由外部控制，不参与积分
+      const r = (i / COLS) | 0;
+      const wgt = Math.pow(r / (ROWS - 1), 1.4);   // 顶部 0 → 底部 1
+      for (let k = 0; k < 3; k++) {
+        const o = i * 3 + k;
+        const cur = pos[o];
+        let vel = (cur - prev[o]) * DAMPING;       // Verlet：速度 = 位置差 × 阻尼
+        prev[o] = cur;
+        let force = 0;
+        if (k === 0) force = wind * wgt;           // 风只吹横向
+        else if (k === 1) force = gStep;           // 重力只作用纵向
+        pos[o] = cur + vel + force * (k === 1 ? 1 : dt * dt);
+      }
+    }
+    // 抓住的点跟随鼠标。prev 必须逐帧跟随为「上一帧位置」：
+    // 若 prev 停留在抓取起点，松手瞬间的 vel=(pos-prev) 会变成整段拖拽的累积位移，
+    // 纸张会像弹弓一样炸开；逐帧跟随后，松手速度 = 鼠标末速度，甩动才自然。
+    if (grab >= 0) {
+      const o = grab * 3;
+      prev[o] = pos[o]; prev[o + 1] = pos[o + 1]; prev[o + 2] = pos[o + 2];
+      pos[o] = grabTarget.x; pos[o + 1] = grabTarget.y; pos[o + 2] = grabTarget.z;
+    }
+  }
+
+  function solve() {
+    for (let it = 0; it < ITER; it++) {
+      for (let n = 0; n < cons.length; n++) {
+        const c = cons[n];
+        const wa = (pin[c.a] || c.a === grab) ? 0 : 1;
+        const wb = (pin[c.b] || c.b === grab) ? 0 : 1;
+        const wsum = wa + wb;
+        if (wsum === 0) continue;
+        const oa = c.a * 3, ob = c.b * 3;
+        const dx = pos[ob] - pos[oa], dy = pos[ob + 1] - pos[oa + 1], dz = pos[ob + 2] - pos[oa + 2];
+        const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (d < 1e-6) continue;
+        const diff = ((d - c.rest) / d) * c.stiff;
+        const ka = diff * (wa / wsum), kb = diff * (wb / wsum);
+        pos[oa] += dx * ka; pos[oa + 1] += dy * ka; pos[oa + 2] += dz * ka;
+        pos[ob] -= dx * kb; pos[ob + 1] -= dy * kb; pos[ob + 2] -= dz * kb;
+      }
+    }
+    // 保险：每轮结束后把顶部整行强制复位，确保「整条笔直水平」永不漂移
+    for (let c = 0; c < COLS; c++) {
+      const i = idx(0, c), o = i * 3;
+      pos[o] = (c / (COLS - 1) - 0.5) * PAPER_W;
+      pos[o + 1] = topY[i]; pos[o + 2] = 0;
+      prev[o] = pos[o]; prev[o + 1] = pos[o + 1]; prev[o + 2] = 0;
+    }
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  // 7. 鼠标交互：左键抓取最近的粒子（顶部行不可抓，保证固定边不被破坏）
+  // ─────────────────────────────────────────────────────────────
+  const ray = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  const hitPt = new THREE.Vector3();
+
+  function setNdc(ev) {
+    const rect = renderer.domElement.getBoundingClientRect();
+    ndc.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+    ndc.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
+  }
+
+  renderer.domElement.addEventListener("pointerdown", (ev) => {
+    if (ev.button !== 0) return;              // 只响应左键
+    setNdc(ev);
+    ray.setFromCamera(ndc, camera);
+    const hits = ray.intersectObject(mesh, false);
+    if (!hits.length) return;
+    // 找离命中点最近的非固定粒子
+    hitPt.copy(hits[0].point);
+    let best = -1, bestD = Infinity;
+    for (let i = COLS; i < N; i++) {           // 从第二行开始，排除顶部固定行
+      const o = i * 3;
+      const dx = pos[o] - hitPt.x, dy = pos[o + 1] - hitPt.y, dz = pos[o + 2] - hitPt.z;
+      const d = dx * dx + dy * dy + dz * dz;
+      if (d < bestD) { bestD = d; best = i; }
+    }
+    if (best < 0) return;
+    grab = best;
+    // 以抓取点的当前深度建立拖拽平面，保持抓取时的立体纵深
+    grabPlane.set(new THREE.Vector3(0, 0, 1), -pos[grab * 3 + 2]);
+    ray.ray.intersectPlane(grabPlane, grabTarget);
+    renderer.domElement.classList.add("grabbing");
+    renderer.domElement.setPointerCapture?.(ev.pointerId);
+    say("拖拽中 · 松手甩动回弹");
+  });
+
+  renderer.domElement.addEventListener("pointermove", (ev) => {
+    setNdc(ev);
+    if (grab < 0) return;
+    ray.setFromCamera(ndc, camera);
+    if (ray.ray.intersectPlane(grabPlane, hitPt)) grabTarget.copy(hitPt);
+  });
+
+  function release() {
+    if (grab >= 0) {
+      grab = -1;
+      renderer.domElement.classList.remove("grabbing");
+      say("已松手 · 观察自然摆动与回弹");
+    }
+  }
+  renderer.domElement.addEventListener("pointerup", release);
+  renderer.domElement.addEventListener("pointercancel", release);
+  renderer.domElement.addEventListener("pointerleave", () => { if (grab >= 0) release(); });
+
+  // ─────────────────────────────────────────────────────────────
+  // 8. 主循环：固定步长累加器，最多补 3 步防止卡顿后的「死亡螺旋」
+  // ─────────────────────────────────────────────────────────────
+  let last = performance.now(), acc = 0;
+  function frame(now) {
+    requestAnimationFrame(frame);
+    let dt = (now - last) / 1000; last = now;
+    dt = Math.min(dt, 0.05);                 // 切后台回来不要一次补太多
+    acc += dt;
+    let steps = 0;
+    while (acc >= FIXED_DT && steps < 3) {
+      integrate(FIXED_DT);
+      solve();
+      acc -= FIXED_DT; steps++;
+    }
+    posAttr.needsUpdate = true;
+    geo.computeVertexNormals();              // 形变后重算法线，光照/褶皱才真实
+    renderer.render(scene, camera);
+  }
+  requestAnimationFrame(frame);
+
+  function resize() {
+    const w = stage.clientWidth, h = stage.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+  new ResizeObserver(resize).observe(stage);
+  resize();
+
+  // ─────────────────────────────────────────────────────────────
+  // 9. 缩放：相机 zoom（>1 放大 / <1 缩小），射线拾取会自动跟随投影矩阵
+  // ─────────────────────────────────────────────────────────────
+  const ZOOM_MIN = 0.6, ZOOM_MAX = 3.0, ZOOM_STEP = 1.2;
+  const zoomReadout = document.getElementById("zoomReadout");
+  function setZoom(z) {
+    camera.zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
+    camera.updateProjectionMatrix();   // 必须更新，否则拾取射线与渲染不同步
+    zoomReadout.textContent = Math.round(camera.zoom * 100) + "%";
+  }
+  setZoom(1);
+
+  // 滚轮缩放：以光标所在处为锚点更直觉，但纸张固定居中，统一以画面中心缩放即可
+  renderer.domElement.addEventListener("wheel", (ev) => {
+    ev.preventDefault();
+    const factor = Math.exp(-ev.deltaY * 0.0015);   // 平滑指数缩放，兼容不同滚轮步长
+    setZoom(camera.zoom * factor);
+    say(`缩放 ${zoomReadout.textContent}`);
+  }, { passive: false });
+
+  document.getElementById("zoomInBtn").addEventListener("click", () => {
+    setZoom(camera.zoom * ZOOM_STEP); say(`放大至 ${zoomReadout.textContent}`);
+  });
+  document.getElementById("zoomOutBtn").addEventListener("click", () => {
+    setZoom(camera.zoom / ZOOM_STEP); say(`缩小至 ${zoomReadout.textContent}`);
+  });
+  document.getElementById("zoomResetBtn").addEventListener("click", () => {
+    setZoom(1); say("缩放已复位");
+  });
+
+  // ─────────────────────────────────────────────────────────────
+  // 10. 控件：出纸 / 风 / 复制 / 保存
+  // ─────────────────────────────────────────────────────────────
+  document.getElementById("windBtn").addEventListener("click", (e) => {
+    windOn = !windOn;
+    e.currentTarget.textContent = windOn ? "风：开" : "风：关";
+    say(windOn ? "微风已开启" : "微风已关闭");
+  });
+
+  document.getElementById("reprintBtn").addEventListener("click", () => {
+    // 给下段注入出纸冲量，模拟新小票从出纸口吐出
+    for (let i = COLS; i < N; i++) {
+      const r = (i / COLS) | 0, o = i * 3;
+      prev[o + 1] = pos[o + 1] + 0.55 * (r / (ROWS - 1));
+    }
+    say("已重新出纸");
+  });
+
+  // 复制：把 toBlob 的 Promise 直接交给 ClipboardItem，并在用户手势同步栈里
+  // 立即调用 clipboard.write()，避免 await 之后 transient activation 过期被拒。
+  document.getElementById("copyBtn").addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true; say("正在生成图片…");
+    const canvas = renderer.domElement;
+    try {
+      if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined") {
+        throw new Error("clipboard-unavailable");
+      }
+      const blobPromise = new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": blobPromise })]);
+      say("已复制 3D 小票，Ctrl+V 即可粘贴");
+    } catch {
+      const a = document.createElement("a");
+      a.download = "magpie-receipt-3d.png";
+      a.href = canvas.toDataURL("image/png");
+      a.click();
+      say("剪贴板受限，已自动下载 PNG");
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  document.getElementById("saveBtn").addEventListener("click", () => {
+    const a = document.createElement("a");
+    a.download = "magpie-receipt-list.png";
+    a.href = listCanvas.toDataURL("image/png");
+    a.click();
+    say("已保存清单原图");
+  });
+
+  say("就绪 · 按住小票拖拽试试");
+})();
+</script>
+</body>
+</html>

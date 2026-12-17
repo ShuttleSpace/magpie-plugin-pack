@@ -29,16 +29,21 @@ import { homedir } from "node:os";
 // 注意这个数同时是 stat 的限频：Windows 上 statSync 这个路径实测 15ms/次，
 // 每条账簿行都 stat 一次会让 30 天汇总从毫秒变一分钟，所以一次 stat 管 30 秒。
 const CACHE_MS = 30_000;
-let cache = null; // {path, snapshots, statAt}
+let cache = null; // {envKey, path, snapshots, statAt}
 
 function homeDir() {
   return process.env.MAGPIE_AGENTS_HOME || homedir();
+}
+
+function pricingEnvKey() {
+  return `${process.env.MAGPIE_PRICING_JSON ?? ""}\0${process.env.MAGPIE_AGENTS_HOME ?? ""}\0${process.env.LOCALAPPDATA ?? ""}`;
 }
 
 /** 快照文件位置：`MAGPIE_PRICING_JSON` 优先，否则 `<home>/.cache/magpie/pricing.json`。 */
 export function pricingPath() {
   if (process.env.MAGPIE_PRICING_JSON) return process.env.MAGPIE_PRICING_JSON;
   const home = homeDir();
+  if (process.env.MAGPIE_AGENTS_HOME) return join(home, ".cache", "magpie", "pricing.json");
   const local = process.env.LOCALAPPDATA ?? join(home, "AppData", "Local");
   // 和 models.json 的缓存目录保持一致，用户不会多一个要认的路径
   for (const base of [join(home, ".cache", "magpie"), join(local, "magpie")]) {
@@ -51,6 +56,10 @@ export function pricingPath() {
 function modelsCachePath() {
   if (process.env.MAGPIE_MODELS_JSON) return process.env.MAGPIE_MODELS_JSON;
   const home = homeDir();
+  if (process.env.MAGPIE_AGENTS_HOME) {
+    const p = join(home, ".cache", "magpie", "models.json");
+    return existsSync(p) ? p : null;
+  }
   for (const p of [join(home, ".cache", "magpie", "models.json"), join(process.env.LOCALAPPDATA ?? join(home, "AppData", "Local"), "magpie", "models.json")]) {
     if (existsSync(p)) return p;
   }
@@ -61,21 +70,23 @@ const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
 /**
  * 读快照文件（带 30s 缓存）。文件不存在 = 还没有任何快照，不是错误。
+ * 先按环境变量指纹命中缓存，避免热循环中每行重复调用 pricingPath() 触发 existsSync。
  * @returns {Array<{effectiveFrom: string, at: number, source: string, models: Record<string, object>}>} 按 at 升序
  */
 export function snapshots() {
-  const path = pricingPath();
+  const envKey = pricingEnvKey();
   const now = Date.now();
-  if (cache && cache.path === path && now - cache.statAt < CACHE_MS) return cache.snapshots;
+  if (cache && cache.envKey === envKey && now - cache.statAt < CACHE_MS) return cache.snapshots;
+  const path = pricingPath();
   let st = null;
-  try { st = statSync(path); } catch { cache = { path, snapshots: [], statAt: now }; return []; }
+  try { st = statSync(path); } catch { cache = { envKey, path, snapshots: [], statAt: now }; return []; }
   let raw = {};
   try { raw = JSON.parse(readFileSync(path, "utf8")); } catch { raw = {}; }
   const list = (Array.isArray(raw?.snapshots) ? raw.snapshots : [])
     .map((s) => ({ ...s, at: Date.parse(s?.effectiveFrom ?? "") }))
     .filter((s) => Number.isFinite(s.at) && s.models && typeof s.models === "object")
     .sort((a, b) => a.at - b.at);
-  cache = { path, snapshots: list, statAt: now, size: st.size };
+  cache = { envKey, path, snapshots: list, statAt: now, size: st.size };
   return list;
 }
 

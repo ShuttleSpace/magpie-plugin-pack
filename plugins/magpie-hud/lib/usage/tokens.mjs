@@ -86,6 +86,18 @@ async function readTextAsync(file) {
 const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 const bucketOf = (ms) => Math.floor(ms / HOUR) * HOUR;
 
+// 统一客户端别名归一，防止网关账簿（如 deepseek / claude-code / agy）与本地转录（dsh / claude / antigravity）因名字不同被重复累加
+function canonicalClientId(raw) {
+  const s = String(raw || "unknown").toLowerCase().trim();
+  if (s === "deepseek" || s === "deepseek-harness") return "dsh";
+  if (s === "claude-code" || s === "claude_code") return "claude";
+  if (s === "agy" || s === "antigravity-cli" || s === "antigravity-ide") return "antigravity";
+  if (s === "gemini-cli") return "gemini";
+  if (s === "qwen-code") return "qwen";
+  if (s === "kimi-code") return "kimi";
+  return s || "unknown";
+}
+
 // 一个文件里所有 token 事件按小时桶聚合：{"<bucketAt>": [in, out, cacheRead, {model: [in, out, cacheRead]}]}
 function parseHoursText(text, client) {
   const hours = Object.create(null);
@@ -391,6 +403,7 @@ function aggregate(period, files) {
 
   for (const f of files) {
     if (!f.hours) continue;
+    const cid = canonicalClientId(f.client);
     for (const [k, [i, o, c, models]] of Object.entries(f.hours)) {
       const at = Number(k);
       if (!(at >= fromBucket - bucketMs && at <= now)) continue;
@@ -399,25 +412,25 @@ function aggregate(period, files) {
       const row = buckets.get(b);
       row.in += i; row.out += o; row.cacheRead += c;
 
-      const cbKey = `${f.client}|${b}`;
+      const cbKey = `${cid}|${b}`;
       let cb = byClientBucket.get(cbKey);
       if (!cb) {
-        cb = { client: f.client, at: b, in: 0, out: 0, cacheRead: 0, total: 0 };
+        cb = { client: cid, at: b, in: 0, out: 0, cacheRead: 0, total: 0 };
         byClientBucket.set(cbKey, cb);
       }
       cb.in += i; cb.out += o; cb.cacheRead += c; cb.total += i + o;
 
-      const cl = byClient[f.client] ?? (byClient[f.client] = { in: 0, out: 0, cacheRead: 0, total: 0, events: 0 });
+      const cl = byClient[cid] ?? (byClient[cid] = { in: 0, out: 0, cacheRead: 0, total: 0, events: 0 });
       cl.in += i; cl.out += o; cl.cacheRead += c; cl.total += i + o; cl.events++;
 
       const sampleAt = Math.max(at, f.mtimeMs || 0);
       if (!latestSample || sampleAt > latestSample.at) {
         const firstModel = Object.keys(models ?? {})[0] ?? null;
-        latestSample = { at: sampleAt, client: f.client, model: firstModel, in: i, out: o, cacheRead: c, source: "local" };
+        latestSample = { at: sampleAt, client: cid, model: firstModel, in: i, out: o, cacheRead: c, source: "local" };
       }
 
       for (const [model, io] of Object.entries(models ?? {})) {
-        const m = byModel.get(model) ?? (byModel.set(model, { model, client: f.client, in: 0, out: 0, cacheRead: 0 }), byModel.get(model));
+        const m = byModel.get(model) ?? (byModel.set(model, { model, client: cid, in: 0, out: 0, cacheRead: 0 }), byModel.get(model));
         m.in += io[0] || 0;
         m.out += io[1] || 0;
         m.cacheRead += io[2] || 0;
@@ -507,23 +520,24 @@ function fromLedger(period) {
     drow.in += r.in; drow.out += r.out; drow.cacheRead += r.cacheRead; drow.total += r.in + r.out; drow.requests++;
     if (r.cost != null) drow.cost += r.cost;
 
-    const cl = byClient[r.agent] ?? (byClient[r.agent] = { in: 0, out: 0, cacheRead: 0, cacheWrite: 0, total: 0, cost: 0, requests: 0 });
+    const agentKey = canonicalClientId(r.agent);
+    const cl = byClient[agentKey] ?? (byClient[agentKey] = { in: 0, out: 0, cacheRead: 0, cacheWrite: 0, total: 0, cost: 0, requests: 0 });
     cl.in += r.in; cl.out += r.out; cl.cacheRead += r.cacheRead; cl.cacheWrite += r.cacheWrite ?? 0; cl.total += r.in + r.out; cl.requests++;
     if (r.cost != null) cl.cost += r.cost;
 
-    const cbKey = `${r.agent}|${b}`;
+    const cbKey = `${agentKey}|${b}`;
     let cb = byClientBucket.get(cbKey);
     if (!cb) {
-      cb = { client: r.agent, at: b, in: 0, out: 0, cacheRead: 0, total: 0 };
+      cb = { client: agentKey, at: b, in: 0, out: 0, cacheRead: 0, total: 0 };
       byClientBucket.set(cbKey, cb);
     }
     cb.in += r.in; cb.out += r.out; cb.cacheRead += r.cacheRead; cb.total += r.in + r.out;
     if (!latestSample || r.at > latestSample.at) {
-      latestSample = { at: r.at, client: r.agent, provider: r.provider, model: r.model, in: r.in, out: r.out, cacheRead: r.cacheRead, cost: r.cost, source: "ledger" };
+      latestSample = { at: r.at, client: agentKey, provider: r.provider, model: r.model, in: r.in, out: r.out, cacheRead: r.cacheRead, cost: r.cost, source: "ledger" };
     }
 
     const key = r.model;
-    const m = byModel.get(key) ?? (byModel.set(key, { model: key, client: r.agent, provider: r.provider, in: 0, out: 0, cacheRead: 0, cost: 0, requests: 0 }), byModel.get(key));
+    const m = byModel.get(key) ?? (byModel.set(key, { model: key, client: agentKey, provider: r.provider, in: 0, out: 0, cacheRead: 0, cost: 0, requests: 0 }), byModel.get(key));
     m.in += r.in; m.out += r.out; m.cacheRead += r.cacheRead; m.requests++;
     if (r.cost != null) m.cost += r.cost;
 
