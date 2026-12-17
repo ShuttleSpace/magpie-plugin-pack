@@ -205,6 +205,12 @@
       srTutorial: 'Tutorial',
       srDoc: 'Doc',
       srEmpty: 'No matches. Try a channel ID, version number, or keyword.',
+
+      jumpNav: 'Quick jump: back to top / jump to bottom',
+      jumpTop: 'Top',
+      jumpBottom: 'Bottom',
+      jumpTopAria: 'Quick jump back to top',
+      jumpBottomAria: 'Quick jump to bottom',
       noMatch: 'No matching channel. Try another keyword or switch category.',
       colId: 'PROVIDER ID',
       colChannel: 'CHANNEL',
@@ -452,6 +458,12 @@
       srTutorial: '教程',
       srDoc: '文档',
       srEmpty: '没有匹配结果，试试渠道 ID、版本号或关键词。',
+
+      jumpNav: '快速上到顶 / 快速下到底',
+      jumpTop: '顶部',
+      jumpBottom: '底部',
+      jumpTopAria: '快速回到页面顶部',
+      jumpBottomAria: '快速直达页面底部',
       noMatch: '没有匹配的渠道，请更换关键词或切换分类。',
       colId: '渠道 ID',
       colChannel: '渠道',
@@ -708,6 +720,18 @@
       siteSearchEl.placeholder = t.searchSitePh
       siteSearchEl.setAttribute('aria-label', t.searchSitePh)
       if (siteSearchEl.value.trim()) renderSearchResults(siteSearchEl.value)
+    }
+    const quickJumpEl = document.getElementById('quickJump')
+    if (quickJumpEl) quickJumpEl.setAttribute('aria-label', t.jumpNav)
+    const jumpTopEl = document.getElementById('jumpTop')
+    if (jumpTopEl) {
+      jumpTopEl.title = t.jumpTopAria
+      jumpTopEl.setAttribute('aria-label', t.jumpTopAria)
+    }
+    const jumpBottomEl = document.getElementById('jumpBottom')
+    if (jumpBottomEl) {
+      jumpBottomEl.title = t.jumpBottomAria
+      jumpBottomEl.setAttribute('aria-label', t.jumpBottomAria)
     }
     applyTheme()
   }
@@ -1617,6 +1641,39 @@
   }
 
   function init() {
+    // 快速上到顶 / 下到底：固定悬浮按钮；到达边界弱化，尊重减动效偏好。
+    const jumpTopBtn = document.getElementById('jumpTop')
+    const jumpBottomBtn = document.getElementById('jumpBottom')
+    if (jumpTopBtn && jumpBottomBtn) {
+      const prefersReducedMotion = () => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      const pageBottom = () => Math.max(
+        0,
+        Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0) - window.innerHeight
+      )
+      const syncQuickJump = () => {
+        const y = window.scrollY || document.documentElement.scrollTop || 0
+        jumpTopBtn.classList.toggle('is-at-edge', y <= 2)
+        jumpBottomBtn.classList.toggle('is-at-edge', pageBottom() - y <= 2)
+      }
+      const scrollToEdge = (edge) => {
+        const top = edge === 'top' ? 0 : pageBottom()
+        window.scrollTo({ top, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+        syncQuickJump()
+      }
+      jumpTopBtn.addEventListener('click', () => scrollToEdge('top'))
+      jumpBottomBtn.addEventListener('click', () => scrollToEdge('bottom'))
+      let jumpTicking = false
+      window.addEventListener('scroll', () => {
+        if (jumpTicking) return
+        jumpTicking = true
+        const run = () => { jumpTicking = false; syncQuickJump() }
+        if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(run)
+        else window.setTimeout(run, 80)
+      }, { passive: true })
+      window.addEventListener('resize', syncQuickJump)
+      syncQuickJump()
+    }
+
     const langBtn = document.getElementById('langToggle')
     if (langBtn) {
       langBtn.addEventListener('click', () => {

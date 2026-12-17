@@ -1,7 +1,7 @@
 # 鸿枫开源项目规范 / Open Source Guidelines
 
 > **适用范围：** `magpie-plugin-pack`、`dsh-plugin-pack`、`memloom`、`maple-strike` 及其它由鸿枫维护的开源项目。
-> **版本：** v2.5 · 2026-12-16
+> **版本：** v2.6 · 2026-12-18
 > **协议基准：** Community License v2.0 = PolyForm Perimeter License 1.0.1 + Additional Terms（制品免费 / 源码商用付费）。
 > **效力顺序：** 单个项目仓库的 `AGENTS.md`、`README*`、`LICENSE` 与本文冲突时，以项目文件为准，并同步修订本文。旧版本项目文件尚未升级时，仍按其自身版本执行。
 
@@ -141,6 +141,9 @@
 - **全站检索（纯前端）**：
   - 官网必须提供站内检索入口，覆盖渠道目录、FAQ、更新日志（含版本号）、路线图、教程与站内文档；索引全部来自站内 JS 数据文件，**禁止**引入第三方搜索服务或外域脚本。
   - 结果须标明类型与摘要，点击 / 回车直达并定位：文档打开站内阅读器、FAQ 展开对应条目、更新日志高亮对应版本、渠道自动过滤目录；支持键盘操作（`/` 或 `Ctrl / ⌘ K` 聚焦、方向键选择、`Esc` 关闭），并纳入 `scripts/site-check.mjs` 门禁。
+- **快速上到顶 / 快速下到底**：
+  - 官网必须在页面固定位置（如右下角悬浮）提供「回到顶部」与「直达底部」两个快捷按钮，全站任意位置一键到达页面首尾；点击平滑滚动，`prefers-reduced-motion: reduce` 时改为瞬时跳转，到达边界时按钮弱化显示。
+  - 按钮须可键盘聚焦并带中英双语 `aria-label` / `title`（如「快速回到页面顶部」/「Quick jump back to top」），层级低于模态 / 阅读器弹层、不得遮挡移动端正文，移动端可仅显示图标，打印时隐藏，并纳入 `scripts/site-check.mjs` 门禁。
 - **随发版自动同步**：
   - `docs/releases.js` 的版本、更新日期与 `changelog` 由零依赖脚本（如 `scripts/sync-releases.mjs`）从 `package.json` + `CHANGELOG.md` 生成；支持 `--check` 只校验不写入。
   - GitHub Pages 工作流必须在部署前运行 `npm run docs:sync` 与 `npm run site:check`，并在 `paths` 中包含 `package.json`、`CHANGELOG.md`、`ROADMAP.md`、`README*.md`、`TUTORIAL.md`、`FAQ.md`、`LICENSE`、同步脚本与门禁脚本，确保只改版本号或更新日志也能触发部署。
@@ -152,6 +155,7 @@
 
 ## 版本历史
 
+- **v2.6（2026-12-18）**：§12 新增「快速上到顶 / 快速下到底」：官网在固定位置提供「回到顶部」与「直达底部」悬浮按钮，平滑滚动且兼容 `prefers-reduced-motion` 减动效、键盘可达、中英双语标签，到达边界弱化、移动端仅显图标、打印隐藏，并纳入 `scripts/site-check.mjs` 门禁。
 - **v2.5（2026-12-16）**：§12 新增「全站检索（纯前端）」：官网提供站内检索入口，覆盖渠道目录、FAQ、更新日志（含版本号）、路线图、教程与站内文档，结果标明类型与摘要并支持键盘操作，禁止引入第三方搜索服务或外域脚本。
 - **v2.5 增补（2026-12-16）**：§12 文档中心补充：各插件 `plugins/<id>/README.md` 纳入文档中心，插件卡片的 README 入口必须打开站内阅读器；文档卡片与按钮文案不得带 `↗` 等外链暗示，GitHub 原文件仅作阅读器内的「源文件 ↗」次级链接。
 - **v2.5 增补（2026-12-16）**：§12 网站统计补充：GitHub API 不可用时回退 `docs/stats-snapshot.js`（带快照日期，由 `npm run stats:sync` 更新），无快照可用时数字才显示 `—`；官网必须声明 `favicon.svg`，保证标签栏 / 地址栏可见站点 Logo。

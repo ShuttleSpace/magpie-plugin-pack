@@ -495,6 +495,26 @@ check("README 家族链接到更新/路线图、教程 FAQ 与官网锚点", () 
   return "4 份 README";
 });
 
+check("官网提供快速上到顶 / 快速下到底按钮（固定悬浮、键盘可达）", () => {
+  const html = read("docs/index.html");
+  for (const id of ["quickJump", "jumpTop", "jumpBottom"]) {
+    assert(html.includes(`id="${id}"`), `index.html 缺少 id="${id}"`);
+  }
+  for (const key of ['data-i18n="jumpTop"', 'data-i18n="jumpBottom"']) {
+    assert(html.includes(key), `index.html 缺少 ${key}`);
+  }
+  const site = read("docs/site.js");
+  for (const token of ["jumpTopAria", "jumpBottomAria", "prefers-reduced-motion: reduce", "window.scrollTo"]) {
+    assert(site.includes(token), `site.js 缺少快速跳转逻辑：${token}`);
+  }
+  assert(site.includes("scrollToEdge('top')") && site.includes("scrollToEdge('bottom')"), "site.js 未绑定顶部 / 底部按钮事件");
+  const css = read("docs/site.css");
+  for (const cls of [".quick-jump", ".quick-jump-btn", ".quick-jump-btn.is-at-edge"]) {
+    assert(css.includes(cls), `docs/site.css 缺少 ${cls}`);
+  }
+  return "quickJump · jumpTop / jumpBottom · 固定悬浮 + 减动效兼容";
+});
+
 check("官网包含 #feedback 留言板与站点统计并进入导航", () => {
   const html = read("docs/index.html");
   for (const id of ["feedback", "guestbookList", "guestbookWrite", "guestbookAll", "statsGrid", "statStars", "statForks", "statWatchers", "statIssues", "statRelease", "statVisits", "statsUpdated"]) {
@@ -573,8 +593,9 @@ check("开源规范包含 §9 / §10 / §11 / §12 与 CLI 入口约定", () => 
   assert(doc.includes("sync-releases.mjs"), "§12 未约定发版自动同步脚本");
   assert(doc.includes("sync-receipt.mjs"), "§12 未约定主项目小票模块同步脚本");
   assert(doc.includes("全站检索"), "§12 未约定官网全站检索");
+  assert(doc.includes("快速上到顶") && doc.includes("快速下到底"), "§12 未约定官网快速上到顶 / 快速下到底导航");
   assert(doc.includes("magpie-pack"), "§10 未约定统一 CLI");
-  return "v2.5";
+  return "v2.6";
 });
 
 // ── 平台说明文档（各大 Agent 市场清单 + 双语 LISTING）门禁 ──

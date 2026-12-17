@@ -807,6 +807,18 @@
     </div>
   </div>
 
+  <!-- 快速上到顶 / 快速下到底：固定悬浮，键盘可达，尊重减动效偏好 -->
+  <nav id="quickJump" class="quick-jump" aria-label="Quick jump">
+    <button id="jumpTop" type="button" class="quick-jump-btn" title="Back to top" aria-label="Back to top">
+      <span class="quick-jump-icon mono" aria-hidden="true">↑</span>
+      <span class="quick-jump-label" data-i18n="jumpTop">Top</span>
+    </button>
+    <button id="jumpBottom" type="button" class="quick-jump-btn" title="Jump to bottom" aria-label="Jump to bottom">
+      <span class="quick-jump-icon mono" aria-hidden="true">↓</span>
+      <span class="quick-jump-label" data-i18n="jumpBottom">Bottom</span>
+    </button>
+  </nav>
+
   <script src="./releases.js"></script>
   <script src="./guides.js"></script>
   <script src="./docs-data.js"></script>
