@@ -160,7 +160,6 @@ function listTarEntries(tgzPath) {
   const raw = execFileSync("tar", ["-tzf", name], {
     cwd: dir,
     encoding: "utf8",
-    shell: process.platform === "win32",
   });
   return raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
 }
@@ -182,7 +181,11 @@ function runCmd(cmd, args, { cwd = REPO_ROOT, env = process.env, inherit = true,
 }
 
 function npmCmd(args, opts = {}) {
-  return runCmd("npm", args, { ...opts, shell: process.platform === "win32" });
+  if (process.platform === "win32") {
+    const comspec = process.env.ComSpec || "cmd.exe";
+    return runCmd(comspec, ["/d", "/s", "/c", "npm", ...args], { ...opts, shell: false });
+  }
+  return runCmd("npm", args, { ...opts, shell: false });
 }
 
 function stopRepoHudProcess(root = REPO_ROOT) {

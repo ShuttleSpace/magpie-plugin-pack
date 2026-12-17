@@ -1,0 +1,854 @@
+{
+  "name": "magpie-plugin-pack",
+  "owner": {
+    "name": "hongmaple",
+    "displayName": "鸿枫 / hongmaple",
+    "email": "2496155694@qq.com",
+    "url": "https://scale-os.hongmaple.top/"
+  },
+  "metadata": {
+    "description": "Install 27 AI channels in one shot; paint every local agent's state right on your desktop.",
+    "version": "0.4.0"
+  },
+  "description": "Install 27 AI channels in one shot; paint every local agent's state right on your desktop.",
+  "version": "0.4.0",
+  "homepage": "https://hongmaple0820.github.io/magpie-plugin-pack/",
+  "repository": "https://github.com/hongmaple0820/magpie-plugin-pack",
+  "bugs": "https://github.com/hongmaple0820/magpie-plugin-pack/issues",
+  "license": "SEE LICENSE IN LICENSE",
+  "licenseName": {
+    "zh": "Magpie Plugin Pack 社区许可协议 v2.0",
+    "en": "Magpie Plugin Pack Community License v2.0"
+  },
+  "keywords": [
+    "magpie",
+    "magpie-plugin-pack",
+    "magpie-nest",
+    "magpie-hud",
+    "opencode",
+    "ai-channels",
+    "web-session",
+    "desktop-hud",
+    "mcp",
+    "coding-agent",
+    "multi-provider",
+    "i18n"
+  ],
+  "i18n": {
+    "zh": {
+      "name": "鹊巢鹊楼插件包",
+      "tagline": "一个装好 27 家 AI 渠道，一个把本机 Agent 的状态全画在桌面上。",
+      "description": "Magpie Plugin Pack 包含两款互相独立、可单独安装的插件：**鹊巢（magpie-nest）** 把 27 家网页与 IDE AI 渠道合订为一个 OpenCode v1 插件包，一次安装、每个渠道独立登录与隔离，内置 Coding-Agent 工具桥接与 RiskGuard v2 防封护栏；**鹊楼（magpie-hud）** 是本机 AI 编码 Agent 的桌面 HUD，一边是给人看的面板（额度、用量、会话、消息、情报雷达、桌宠与 3D 热敏小票），一边是给 Agent 用的 10 个 MCP 工具。两款都提供完整中英双语，把散落的模型额度、会话、消息与花费收拢到眼前。",
+      "audience": "同时用多家 AI 编码渠道、又想看清本机 Agent 运行状态与花费的开发者；也适合想让多个 Agent 互相发消息、协作的团队。",
+      "highlights": [
+        "一次安装两个互补插件：鹊巢收拢 27 家网页与 IDE AI 渠道，鹊楼把本机 Agent 的额度、用量、会话与消息画在桌面上",
+        "鹊巢渠道各自登录、独立并发、故障隔离，统一 `nest-*` 命名空间，不与已有插件冲突",
+        "鹊巢内置 Coding-Agent 工具桥接（多轮记忆 + `tools`/`tool_calls`）与 RiskGuard v2 防封护栏（串行队列 / 拟人抖动 / 风控识别 / 指数退避熔断），并与鹊楼实时共享冷却状态",
+        "鹊楼 105+ Agent 检测、27 类会话扫描、10 个 MCP 工具；面板 + 桌宠 + 3D 热敏算力小票",
+        "数据对不上就如实标注：`unpriced` 单列、不编造，`null` 就是 `null`",
+        "完整中英双语文档与平台清单，单一数据源自动同步，`npm test` 守护文档不漂移"
+      ],
+      "requirements": [
+        "Node.js >= 22（仅交互式 CLI 与开发校验需要；插件本身不依赖 Node 运行时）",
+        "Magpie 桌面应用及其 `magpie` 命令行工具",
+        "OpenCode v1 插件包形态；Windows / macOS / Linux 均可运行（桌面 HUD 平台差异见鹊楼平台支持表）"
+      ],
+      "licenseName": "Magpie Plugin Pack 社区许可协议 v2.0",
+      "licenseBoundary": "发布的制品（npm 包、Release、文档）免费使用，含商业用途，无需申请；使用源码进行商业活动（fork、改造、再分发、白标托管）需付费书面授权；两种情形都必须保留署名与上游链接。",
+      "starMessage": "如果鹊巢鹊楼帮你省了事，欢迎去仓库点一个 Star ⭐ —— 这是作者继续维护的最大动力。"
+    },
+    "en": {
+      "name": "Magpie Plugin Pack",
+      "tagline": "Install 27 AI channels in one shot; paint every local agent's state right on your desktop.",
+      "description": "Magpie Plugin Pack ships two independent, separately installable plugins. **Nest (magpie-nest)** folds 27 web and IDE AI channels into one OpenCode v1 plugin package: install once, and each channel signs in and fails over on its own, with a bundled Coding-Agent tool bridge and RiskGuard v2 anti-ban guardrails. **HUD (magpie-hud)** is the desktop dashboard for local AI coding agents: a human-facing panel with quotas, usage, sessions, messages, an intel radar, a desktop pet and a 3D thermal receipt, plus 10 MCP tools for agents. Both ship full zh/en docs and bring scattered model quotas, sessions, messages and spend back into view.",
+      "audience": "Developers juggling multiple AI coding channels who want clear visibility into local agents and spend, and teams that want agents to message and coordinate with each other.",
+      "highlights": [
+        "Two complementary plugins in one pack: Nest gathers 27 web and IDE AI channels; HUD paints local agents' quotas, usage, sessions and messages on your desktop",
+        "Nest channels sign in independently with separate concurrency and failure isolation under the `nest-*` namespace, with zero conflicts with existing plugins",
+        "Nest ships a Coding-Agent tool bridge (multi-turn memory + `tools`/`tool_calls`) and RiskGuard v2 guardrails (serial queue, human-like jitter, risk detection, exponential-backoff circuit breaking), sharing cooldown state live with HUD",
+        "HUD covers 105+ agents, 27 session scanner types and 10 MCP tools, with a panel, desktop pet and 3D thermal compute receipt",
+        "Honest data: `unpriced` requests are listed separately and never fabricated; `null` stays `null`",
+        "Full zh/en docs and platform manifests generated from one source and guarded by `npm test` against drift"
+      ],
+      "requirements": [
+        "Node.js >= 22 (interactive CLI and dev checks only; the plugins have no Node runtime requirement)",
+        "The Magpie desktop app and its `magpie` CLI",
+        "OpenCode v1 plugin package format; runs on Windows, macOS and Linux (see the HUD platform table for desktop differences)"
+      ],
+      "licenseName": "Magpie Plugin Pack Community License v2.0",
+      "licenseBoundary": "Released artifacts (npm packages, releases, docs) are free to use, including commercial use, with no application needed. Commercial use of the source code (forking, modifying, redistributing, white-label hosting) requires a paid written license. Attribution and upstream links are required in both cases.",
+      "starMessage": "If Nest or HUD saved you time, a Star ⭐ on the repo is the biggest motivation to keep maintaining them."
+    }
+  },
+  "screenshots": [
+    {
+      "file": "docs/magpie-hud-showcase.jpg",
+      "url": "https://raw.githubusercontent.com/hongmaple0820/magpie-plugin-pack/main/docs/magpie-hud-showcase.jpg",
+      "alt": {
+        "zh": "鹊楼：悬浮 HUD、桌宠「小鹊」与总览面板",
+        "en": "Magpie HUD: floating bar, desktop pet and overview panel"
+      }
+    },
+    {
+      "file": "docs/assets/hud-panel-sessions.png",
+      "url": "https://raw.githubusercontent.com/hongmaple0820/magpie-plugin-pack/main/docs/assets/hud-panel-sessions.png",
+      "alt": {
+        "zh": "鹊楼指挥台 · 会话视图",
+        "en": "HUD cockpit: sessions view"
+      }
+    },
+    {
+      "file": "docs/assets/magpie-channels.jpg",
+      "url": "https://raw.githubusercontent.com/hongmaple0820/magpie-plugin-pack/main/docs/assets/magpie-channels.jpg",
+      "alt": {
+        "zh": "鹊巢：27 家 AI 渠道列表",
+        "en": "Magpie Nest: 27 AI channel list"
+      }
+    },
+    {
+      "file": "docs/assets/receipt-thermal.jpg",
+      "url": "https://raw.githubusercontent.com/hongmaple0820/magpie-plugin-pack/main/docs/assets/receipt-thermal.jpg",
+      "alt": {
+        "zh": "3D 热敏算力小票",
+        "en": "3D thermal compute receipt"
+      }
+    }
+  ],
+  "star": {
+    "repo": "https://github.com/hongmaple0820/magpie-plugin-pack",
+    "message": {
+      "zh": "如果鹊巢鹊楼帮你省了事，欢迎去仓库点一个 Star ⭐ —— 这是作者继续维护的最大动力。",
+      "en": "If Nest or HUD saved you time, a Star ⭐ on the repo is the biggest motivation to keep maintaining them."
+    }
+  },
+  "plugins": [
+    {
+      "name": "magpie-nest",
+      "displayName": "Magpie Nest · 27 AI Channels",
+      "source": "./plugins/magpie-nest",
+      "description": "One install, 27 web and IDE AI channels — each with its own login and isolation.",
+      "version": "0.4.0",
+      "category": "developer-tools",
+      "categoryLabel": {
+        "zh": "开发工具",
+        "en": "Developer Tools"
+      },
+      "author": {
+        "name": "hongmaple",
+        "displayName": "鸿枫 / hongmaple",
+        "email": "2496155694@qq.com",
+        "url": "https://scale-os.hongmaple.top/"
+      },
+      "homepage": "https://hongmaple0820.github.io/magpie-plugin-pack/",
+      "repository": "https://github.com/hongmaple0820/magpie-plugin-pack/tree/main/plugins/magpie-nest",
+      "license": "SEE LICENSE IN LICENSE",
+      "keywords": [
+        "developer-tools",
+        "magpie-nest",
+        "ai-channels",
+        "web-session",
+        "multi-provider",
+        "riskguard"
+      ],
+      "install": {
+        "npm": "magpie plugin add magpie-nest",
+        "repo": "node scripts/magpie-pack.mjs install --plugin nest --yes"
+      },
+      "i18n": {
+        "zh": {
+          "displayName": "鹊巢 · 27 家 AI 渠道",
+          "tagline": "一次安装，27 家网页与 IDE AI 渠道各自登录、各自隔离。",
+          "description": "鹊巢把 27 家网页与 IDE AI 渠道合订为一个 OpenCode v1 插件包：一次安装，每个渠道作为独立插件运行，有自己的登录、并发限制与故障隔离。内置 Coding-Agent 工具桥接（7 家网页渠道支持多轮记忆与 OpenAI `tools`/`tool_calls`，Gemini Code Assist 原生 `functionDeclarations` + `thoughtSignature`）、RiskGuard v2 防封护栏（单账号串行队列、拟人抖动、风控与 402 识别、指数退避熔断，返回 `429 + Retry-After` 让宿主切号），并把脱敏冷却状态实时共享给鹊楼。",
+          "category": "开发工具",
+          "features": [
+            "27 家网页与 IDE AI 渠道一次安装，统一 `nest-*` 命名空间，各自登录、互不影响",
+            "Coding-Agent 工具桥接：多轮记忆 + `tools`/`tool_calls` 流式与非流式",
+            "RiskGuard v2：串行队列、拟人抖动、风控识别、指数退避熔断，与鹊楼实时联动",
+            "浏览器一键登录覆盖 10 家网页渠道，另有 OAuth / 设备码 / 扫码 / 短信登录",
+            "零第三方运行时依赖，随包 sha3 wasm 完成 DeepSeek PoW",
+            "中英双语说明与 27 家渠道逐一登录指引"
+          ],
+          "stats": "27 个渠道插件 · 0 第三方运行时依赖 · 1 次安装",
+          "limits": [
+            "全部 27 家渠道均为逆向网页协议，非官方 API；上游改版随时可能失效，账号存在限流 / 封禁风险，请勿使用主力账号。",
+            "`nest-chatgpt-web` 为实验性渠道：宿主无浏览器 TLS 指纹时，上游拦截可能使其无法工作。",
+            "`nest-agnes` 仅文本模型，图像 / 视频未实现；各渠道图片输入均未实现。",
+            "`nest-loomy` 的签到尚未移植。"
+          ]
+        },
+        "en": {
+          "displayName": "Magpie Nest · 27 AI Channels",
+          "tagline": "One install, 27 web and IDE AI channels — each with its own login and isolation.",
+          "description": "Nest folds 27 web and IDE AI channels into one OpenCode v1 plugin package: install once, and each channel runs as an independent plugin with its own login, concurrency limit and failure isolation. It bundles a Coding-Agent tool bridge (seven web channels support multi-turn memory and OpenAI `tools`/`tool_calls`; Gemini Code Assist uses native `functionDeclarations` with `thoughtSignature`), RiskGuard v2 guardrails (per-account serial queue, human-like jitter, risk and 402 detection, exponential-backoff circuit breaking that returns `429 + Retry-After` so the host can switch accounts), and shares redacted cooldown state live with HUD.",
+          "category": "Developer Tools",
+          "features": [
+            "27 web and IDE AI channels in one install under the `nest-*` namespace: each signs in on its own",
+            "Coding-Agent tool bridge: multi-turn memory plus streaming and non-streaming `tools`/`tool_calls`",
+            "RiskGuard v2: serial queue, human-like jitter, risk detection, exponential-backoff circuit breaking, live-linked with HUD",
+            "One-click browser login on 10 web channels, plus OAuth, device-code, QR and SMS sign-in",
+            "Zero third-party runtime dependencies; bundled sha3 wasm handles DeepSeek PoW",
+            "Bilingual docs with per-channel sign-in guidance for all 27 channels"
+          ],
+          "stats": "27 channel plugins · 0 third-party runtime deps · 1 install",
+          "limits": [
+            "All 27 channels are reverse-engineered web protocols, not official APIs; upstream changes may break them at any time and accounts face rate-limit or ban risk — do not use primary accounts.",
+            "`nest-chatgpt-web` is experimental: without a browser TLS fingerprint in the host, upstream checks may prevent it from working.",
+            "`nest-agnes` is text-only (image/video not implemented); image input is not implemented on any channel.",
+            "Daily check-in for `nest-loomy` has not been ported yet."
+          ]
+        }
+      },
+      "screenshots": [
+        {
+          "file": "docs/assets/magpie-channels.jpg",
+          "url": "https://raw.githubusercontent.com/hongmaple0820/magpie-plugin-pack/main/docs/assets/magpie-channels.jpg",
+          "alt": {
+            "zh": "鹊巢：Magpie 插件页里的 27 家渠道列表",
+            "en": "Magpie Nest: 27 channels listed in Magpie's plugin page"
+          }
+        }
+      ],
+      "channels": [
+        {
+          "id": "nest-inkstone",
+          "name": {
+            "zh": "书生·端砚",
+            "en": "Inkstone (Shusheng)"
+          },
+          "login": {
+            "zh": "Windows 本机端砚客户端一键导入，或网页 SSO",
+            "en": "One-click import from the desktop Inkstone client on Windows, or web SSO"
+          },
+          "note": {
+            "zh": "Orbit Agent + TokenPlan 双通道、墨点用量",
+            "en": "Orbit Agent and TokenPlan APIs, ink-dot quota"
+          }
+        },
+        {
+          "id": "nest-lobsterai",
+          "name": {
+            "zh": "有道 LobsterAI",
+            "en": "LobsterAI (Youdao)"
+          },
+          "login": {
+            "zh": "本地回调 OAuth（推荐），或粘贴回跳地址 / Token",
+            "en": "Local callback OAuth (recommended), or paste redirect URL / token"
+          },
+          "note": {
+            "zh": "18 个模型动态目录、每日签到",
+            "en": "Dynamic catalog of 18 models, daily check-in"
+          }
+        },
+        {
+          "id": "nest-zai-web",
+          "name": {
+            "zh": "Z.ai 网页版",
+            "en": "Z.ai Web"
+          },
+          "login": {
+            "zh": "浏览器一键登录（推荐），或粘贴网页令牌",
+            "en": "One-click browser login (recommended), or paste web token"
+          },
+          "note": {
+            "zh": "OpenAI 兼容端点直通",
+            "en": "OpenAI-compatible endpoint passthrough"
+          }
+        },
+        {
+          "id": "nest-opencode-free",
+          "name": {
+            "zh": "OpenCode 免密免费通道",
+            "en": "OpenCode Free"
+          },
+          "login": {
+            "zh": "一键启用（无输入）",
+            "en": "One-click enable (no input)"
+          },
+          "note": {
+            "zh": "9 个匿名免费模型",
+            "en": "9 anonymous free models"
+          }
+        },
+        {
+          "id": "nest-glm",
+          "name": {
+            "zh": "智谱清言网页版",
+            "en": "GLM Web (Zhipu Qingyan)"
+          },
+          "login": {
+            "zh": "浏览器一键登录（推荐），或粘贴 `chatglm_refresh_token`",
+            "en": "One-click browser login (recommended), or paste `chatglm_refresh_token`"
+          },
+          "note": {
+            "zh": "自动续期、工具调用桥",
+            "en": "Auto-renewal, tool bridge"
+          }
+        },
+        {
+          "id": "nest-qwen-ai",
+          "name": {
+            "zh": "Qwen AI 网页版",
+            "en": "Qwen AI Web"
+          },
+          "login": {
+            "zh": "浏览器一键登录（推荐），或粘贴网页令牌",
+            "en": "One-click browser login (recommended), or paste web token"
+          },
+          "note": {
+            "zh": "先建会话再发消息 + 工具调用桥",
+            "en": "Create session then send, plus tool bridge"
+          }
+        },
+        {
+          "id": "nest-perplexity",
+          "name": {
+            "zh": "Perplexity 网页版",
+            "en": "Perplexity Web"
+          },
+          "login": {
+            "zh": "浏览器一键登录（推荐），或粘贴会话 Cookie",
+            "en": "One-click browser login (recommended), or paste session Cookie"
+          },
+          "note": {
+            "zh": "SSE 差分补丁流",
+            "en": "SSE diff patch stream"
+          }
+        },
+        {
+          "id": "nest-kimi-web",
+          "name": {
+            "zh": "Kimi 网页版",
+            "en": "Kimi Web"
+          },
+          "login": {
+            "zh": "浏览器一键登录（推荐），或粘贴访问令牌",
+            "en": "One-click browser login (recommended), or paste access token"
+          },
+          "note": {
+            "zh": "gRPC-Web 帧封装 + 工具调用桥",
+            "en": "gRPC-Web framing + tool bridge"
+          }
+        },
+        {
+          "id": "nest-qwen-web",
+          "name": {
+            "zh": "通义千问网页版",
+            "en": "Qwen Web (Tongyi Qianwen)"
+          },
+          "login": {
+            "zh": "浏览器一键登录（推荐），或粘贴 Cookie / `tongyi_sso_ticket`",
+            "en": "One-click browser login (recommended), or paste Cookie / `tongyi_sso_ticket`"
+          },
+          "note": {
+            "zh": "完整多轮记忆 + 思考分片 + 工具调用桥",
+            "en": "Full multi-turn memory, thinking chunks, tool bridge"
+          }
+        },
+        {
+          "id": "nest-doubao",
+          "name": {
+            "zh": "豆包网页版",
+            "en": "Doubao Web (ByteDance)"
+          },
+          "login": {
+            "zh": "浏览器一键登录（推荐），或粘贴 Cookie",
+            "en": "One-click browser login (recommended), or paste Cookie"
+          },
+          "note": {
+            "zh": "真浏览器 `pageStream` 通道 + 工具调用桥",
+            "en": "Real-browser `pageStream` channel + tool bridge"
+          }
+        },
+        {
+          "id": "nest-loomy",
+          "name": {
+            "zh": "讯飞 Loomy",
+            "en": "Loomy (iFlytek)"
+          },
+          "login": {
+            "zh": "手机短信验证码登录（推荐），或粘贴会话令牌",
+            "en": "SMS code login (recommended), or paste session token"
+          },
+          "note": {
+            "zh": "动态目录 + 积分额度 + 每日签到",
+            "en": "Dynamic catalog, credit quota, daily check-in"
+          }
+        },
+        {
+          "id": "nest-gemini-code-assist",
+          "name": {
+            "zh": "Gemini Code Assist",
+            "en": "Gemini Code Assist"
+          },
+          "login": {
+            "zh": "Google OAuth 本地回调（推荐），或粘贴凭据 JSON",
+            "en": "Google local callback OAuth (recommended), or paste credential JSON"
+          },
+          "note": {
+            "zh": "原生 Function Calling（含 `thoughtSignature`）+ 5h/7d 额度",
+            "en": "Native function calling with `thoughtSignature`, 5h/7d quota"
+          }
+        },
+        {
+          "id": "nest-raccoon",
+          "name": {
+            "zh": "商汤 Raccoon Work",
+            "en": "Raccoon Work (SenseTime)"
+          },
+          "login": {
+            "zh": "微信扫码纯 API 轮询（推荐）、浏览器一键登录或粘贴令牌",
+            "en": "WeChat QR polling (recommended), browser login or paste token"
+          },
+          "note": {
+            "zh": "动态目录 + 积分余额 + 自动续期",
+            "en": "Dynamic catalog, credit balance, auto-renewal"
+          }
+        },
+        {
+          "id": "nest-agnes",
+          "name": {
+            "zh": "Agnes AI",
+            "en": "Agnes AI"
+          },
+          "login": {
+            "zh": "粘贴 API Key",
+            "en": "Paste API Key"
+          },
+          "note": {
+            "zh": "文本模型",
+            "en": "Text models"
+          }
+        },
+        {
+          "id": "nest-deepseek-web",
+          "name": {
+            "zh": "DeepSeek 网页版",
+            "en": "DeepSeek Web"
+          },
+          "login": {
+            "zh": "浏览器一键登录（推荐），或粘贴 token / 凭据 JSON",
+            "en": "One-click browser login (recommended), or paste token / credential JSON"
+          },
+          "note": {
+            "zh": "随包 sha3 wasm PoW + 延迟删会话 + 工具调用桥",
+            "en": "Bundled sha3 wasm PoW, delayed session cleanup, tool bridge"
+          }
+        },
+        {
+          "id": "nest-chatgpt-web",
+          "name": {
+            "zh": "ChatGPT 网页版（实验性）",
+            "en": "ChatGPT Web (experimental)"
+          },
+          "login": {
+            "zh": "浏览器一键登录（推荐），或粘贴 access token / 凭据 JSON",
+            "en": "One-click browser login (recommended), or paste access token / credential JSON"
+          },
+          "note": {
+            "zh": "sentinel 握手 + 本地 PoW / turnstile + `/f/conversation`",
+            "en": "Sentinel handshake + local PoW / turnstile + `/f/conversation`"
+          }
+        },
+        {
+          "id": "nest-qoder",
+          "name": {
+            "zh": "阿里 Qoder 国际版",
+            "en": "Qoder International (Alibaba)"
+          },
+          "login": {
+            "zh": "设备码 OAuth，或粘贴 PAT",
+            "en": "Device-code OAuth, or paste PAT"
+          },
+          "note": {
+            "zh": "17 个模型，COSY 加密信封",
+            "en": "17 models, COSY encrypted envelope"
+          }
+        },
+        {
+          "id": "nest-qoder-cn",
+          "name": {
+            "zh": "阿里 Qoder 中国版",
+            "en": "Qoder CN (Alibaba)"
+          },
+          "login": {
+            "zh": "设备码 OAuth，或粘贴 PAT",
+            "en": "Device-code OAuth, or paste PAT"
+          },
+          "note": {
+            "zh": "11 个模型，模型 key 与国际版不同",
+            "en": "11 models with CN-specific model keys"
+          }
+        },
+        {
+          "id": "nest-trae-global",
+          "name": {
+            "zh": "字节 TRAE 国际版",
+            "en": "TRAE Global (ByteDance)"
+          },
+          "login": {
+            "zh": "本地回调 OAuth（推荐），或粘贴 IDE 令牌",
+            "en": "Local callback OAuth (recommended), or paste IDE token"
+          },
+          "note": {
+            "zh": "SOLO 协议 + 自动续期",
+            "en": "SOLO protocol, auto-renewal"
+          }
+        },
+        {
+          "id": "nest-trae-cn",
+          "name": {
+            "zh": "字节 TRAE 中国版",
+            "en": "TRAE CN (ByteDance)"
+          },
+          "login": {
+            "zh": "本地回调 OAuth（推荐），或粘贴 IDE 令牌",
+            "en": "Local callback OAuth (recommended), or paste IDE token"
+          },
+          "note": {
+            "zh": "SOLO 协议 + 自动续期",
+            "en": "SOLO protocol, auto-renewal"
+          }
+        },
+        {
+          "id": "nest-workbuddy-ai",
+          "name": {
+            "zh": "腾讯 WorkBuddy 国际版",
+            "en": "WorkBuddy AI (Tencent)"
+          },
+          "login": {
+            "zh": "OAuth 一键登录，或粘贴访问令牌",
+            "en": "One-click OAuth, or paste access token"
+          },
+          "note": {
+            "zh": "21 个模型",
+            "en": "21 models"
+          }
+        },
+        {
+          "id": "nest-workbuddy",
+          "name": {
+            "zh": "腾讯 WorkBuddy 中国版",
+            "en": "WorkBuddy CN (Tencent)"
+          },
+          "login": {
+            "zh": "OAuth 一键登录，或粘贴访问令牌",
+            "en": "One-click OAuth, or paste access token"
+          },
+          "note": {
+            "zh": "17 个模型",
+            "en": "17 models"
+          }
+        },
+        {
+          "id": "nest-codebuddy",
+          "name": {
+            "zh": "腾讯 CodeBuddy 中国版",
+            "en": "CodeBuddy CN (Tencent)"
+          },
+          "login": {
+            "zh": "OAuth 一键登录，或粘贴访问令牌",
+            "en": "One-click OAuth, or paste access token"
+          },
+          "note": {
+            "zh": "腾讯开发助手通道",
+            "en": "Tencent coding assistant channel"
+          }
+        },
+        {
+          "id": "nest-autoclaw",
+          "name": {
+            "zh": "智谱 AutoClaw 国际版",
+            "en": "AutoClaw (Zhipu)"
+          },
+          "login": {
+            "zh": "OAuth 一键登录（含滑块引导），或粘贴令牌",
+            "en": "One-click OAuth (with slider guide), or paste token"
+          },
+          "note": {
+            "zh": "官方客户端指纹头",
+            "en": "Official client fingerprint headers"
+          }
+        },
+        {
+          "id": "nest-autoclaw-cn",
+          "name": {
+            "zh": "智谱 AutoClaw 国内版",
+            "en": "AutoClaw CN (Zhipu)"
+          },
+          "login": {
+            "zh": "手机验证码登录，或粘贴令牌",
+            "en": "SMS code login, or paste token"
+          },
+          "note": {
+            "zh": "托管加速通道",
+            "en": "Hosted acceleration channel"
+          }
+        },
+        {
+          "id": "nest-cline",
+          "name": {
+            "zh": "Cline",
+            "en": "Cline"
+          },
+          "login": {
+            "zh": "浏览器设备码 OAuth（推荐），或粘贴 `workos:` 令牌",
+            "en": "Browser device-code OAuth (recommended), or paste `workos:` token"
+          },
+          "note": {
+            "zh": "远端推荐模型目录 + 自动续期",
+            "en": "Remote model catalog, auto-renewal"
+          }
+        },
+        {
+          "id": "nest-minimax",
+          "name": {
+            "zh": "MiniMax Code（中国版）",
+            "en": "MiniMax Code (CN)"
+          },
+          "login": {
+            "zh": "设备码 OAuth",
+            "en": "Device-code OAuth"
+          },
+          "note": {
+            "zh": "Anthropic Messages 桥接",
+            "en": "Anthropic Messages bridge"
+          }
+        }
+      ]
+    },
+    {
+      "name": "magpie-hud",
+      "displayName": "Magpie HUD · Desktop Dashboard",
+      "source": "./plugins/magpie-hud",
+      "description": "A dashboard for your local agents: quotas, usage, sessions and messages in one place, plus 10 MCP tools that let agents talk to each other.",
+      "version": "0.4.0",
+      "category": "developer-tools",
+      "categoryLabel": {
+        "zh": "开发工具",
+        "en": "Developer Tools"
+      },
+      "author": {
+        "name": "hongmaple",
+        "displayName": "鸿枫 / hongmaple",
+        "email": "2496155694@qq.com",
+        "url": "https://scale-os.hongmaple.top/"
+      },
+      "homepage": "https://hongmaple0820.github.io/magpie-plugin-pack/",
+      "repository": "https://github.com/hongmaple0820/magpie-plugin-pack/tree/main/plugins/magpie-hud",
+      "license": "SEE LICENSE IN LICENSE",
+      "keywords": [
+        "developer-tools",
+        "magpie-hud",
+        "desktop-hud",
+        "mcp",
+        "agent-monitor",
+        "usage-tracking"
+      ],
+      "install": {
+        "npm": "magpie plugin add magpie-hud",
+        "repo": "node scripts/magpie-pack.mjs install --plugin hud --yes"
+      },
+      "i18n": {
+        "zh": {
+          "displayName": "鹊楼 · 桌面 HUD",
+          "tagline": "给本机 Agent 装一块仪表盘：额度、用量、会话、消息全在上面，还能反过来指挥 Agent。",
+          "description": "鹊楼是本机 AI 编码 Agent 的桌面 HUD，一个插件两半：给人看的面板 + 给 Agent 用的 10 个 MCP 工具。面板展示额度（同心环 + 每窗口进度 + 24h 走势）、用量（24h/7d/30d 柱状图与花费）、会话与消息提醒、多源重置雷达与 AI 日报；数据优先读 magpie 请求账簿，缺失才回落转录扫描，对不上价的请求单列 `unpriced`、不编造。桌面侧由 Rust + 系统 WebView 绘制常驻悬浮窗，支持顶部横条 / 刘海双翼 / 圆形星环 / 侧边竖条四种形态、四边磁吸、桌宠「小鹊」与 3D 热敏算力小票。",
+          "category": "开发工具",
+          "features": [
+            "105+ Agent 检测（与 magpie 宿主全量对齐并动态同步 WSL），27 类本地会话扫描",
+            "10 个 MCP 工具：会话互通、额度、用量、HUD 设置、重置雷达、AI 日报与免费算力信息",
+            "额度面板：同心环、每窗口进度与重置倒计时、24h 走势、烧录率",
+            "用量与花费：24h / 7d / 30d / 90d，双口径透明对照，`unpriced` 单列",
+            "桌面悬浮 HUD：bar / notch / orb / dock 四形态、四边磁吸、多显示器与全屏退让、桌宠与 3D 热敏小票",
+            "消息投递链：队列发消息、跨客户端审批 / 回答提问，终态弹卡片提醒"
+          ],
+          "stats": "10 个 MCP 工具 · 105+ Agent 检测 · 27 类会话扫描",
+          "limits": [
+            "桌面 HUD 平台能力有差异：Linux 不支持点击穿透且未启用托盘；macOS 松手磁吸退回 220ms 轮询结算。",
+            "运行时依赖一个轻量包 `fzstd`（zstd 转录解压）；引擎加载失败时仅降级面板，10 个 MCP 工具仍可用。",
+            "所有数据只在本机读取；转录来源缺少单价的请求 cost 为 `null`，对不上价的请求单列 `unpriced` 并排除出金额。",
+            "从本机仓库安装且工作区不干净时，`update` 不会执行 `git pull --ff-only`，以免覆盖你的改动。"
+          ]
+        },
+        "en": {
+          "displayName": "Magpie HUD · Desktop Dashboard",
+          "tagline": "A dashboard for your local agents: quotas, usage, sessions and messages in one place, plus 10 MCP tools that let agents talk to each other.",
+          "description": "HUD is the desktop dashboard for local AI coding agents — one plugin, two halves: a human-facing panel and 10 MCP tools for agents. The panel shows quotas (concentric rings, per-window progress, 24h sparkline), usage (24h/7d/30d bars with cost), sessions and message alerts, a multi-source reset radar and an AI daily briefing. It reads magpie's request ledger first and only falls back to transcript scans; requests without a known price are listed as `unpriced`, never fabricated. The desktop layer is a Rust + system WebView floating window with four forms (bar, notch, orb, dock), edge snapping, a desktop pet and a 3D thermal compute receipt.",
+          "category": "Developer Tools",
+          "features": [
+            "105+ agent detection (aligned with the magpie host and dynamic WSL sync) and 27 local session scanner types",
+            "10 MCP tools: session messaging, quotas, usage, HUD settings, reset radar, AI briefing and free-token deals",
+            "Quota panel: concentric rings, per-window progress and reset countdown, 24h sparkline, burn rate",
+            "Usage and spend: 24h / 7d / 30d / 90d, transparent dual-metric comparison, `unpriced` listed separately",
+            "Desktop HUD: bar / notch / orb / dock forms, edge snapping, multi-monitor and fullscreen retreat, desktop pet and 3D thermal receipt",
+            "Message pipeline: queued messages, cross-client approval and question answering, terminal-state toast alerts"
+          ],
+          "stats": "10 MCP tools · 105+ agent detection · 27 session scanner types",
+          "limits": [
+            "Desktop capabilities differ by platform: Linux has no click-through and no tray; macOS edge snap falls back to 220ms polling.",
+            "One small runtime dependency `fzstd` (zstd transcript decompression) is used; if the engine fails to load, only the panel degrades and all 10 MCP tools still work.",
+            "All data is read locally; transcript-derived requests without a price have cost `null`, and requests without a known price are listed as `unpriced` and excluded from totals.",
+            "When installed from a local repo checkout with a dirty worktree, `update` skips `git pull --ff-only` so your changes are never overwritten."
+          ]
+        }
+      },
+      "screenshots": [
+        {
+          "file": "docs/assets/hud-panel-sessions.png",
+          "url": "https://raw.githubusercontent.com/hongmaple0820/magpie-plugin-pack/main/docs/assets/hud-panel-sessions.png",
+          "alt": {
+            "zh": "鹊楼指挥台 · 会话视图",
+            "en": "HUD cockpit: sessions view"
+          }
+        },
+        {
+          "file": "docs/assets/view-quotas.jpg",
+          "url": "https://raw.githubusercontent.com/hongmaple0820/magpie-plugin-pack/main/docs/assets/view-quotas.jpg",
+          "alt": {
+            "zh": "额度视图（同心环与每窗口进度）",
+            "en": "Quota view: concentric rings and per-window progress"
+          }
+        },
+        {
+          "file": "docs/assets/view-usage.png",
+          "url": "https://raw.githubusercontent.com/hongmaple0820/magpie-plugin-pack/main/docs/assets/view-usage.png",
+          "alt": {
+            "zh": "用量与性能视图（双口径透明对照）",
+            "en": "Usage and performance view: transparent dual metrics"
+          }
+        },
+        {
+          "file": "docs/assets/view-intel-radar.png",
+          "url": "https://raw.githubusercontent.com/hongmaple0820/magpie-plugin-pack/main/docs/assets/view-intel-radar.png",
+          "alt": {
+            "zh": "情报雷达（多源交叉核验）",
+            "en": "Intel radar: multi-source cross-check"
+          }
+        },
+        {
+          "file": "docs/assets/receipt-thermal.jpg",
+          "url": "https://raw.githubusercontent.com/hongmaple0820/magpie-plugin-pack/main/docs/assets/receipt-thermal.jpg",
+          "alt": {
+            "zh": "3D 热敏算力小票",
+            "en": "3D thermal compute receipt"
+          }
+        },
+        {
+          "file": "docs/assets/settings-pet-skins.jpg",
+          "url": "https://raw.githubusercontent.com/hongmaple0820/magpie-plugin-pack/main/docs/assets/settings-pet-skins.jpg",
+          "alt": {
+            "zh": "设置 · 桌宠皮肤与情绪预览",
+            "en": "Settings: desktop pet skins and moods"
+          }
+        }
+      ],
+      "tools": [
+        {
+          "name": "list_sessions",
+          "description": {
+            "zh": "列出本机可通信的 Agent 会话（id、客户端、目录、状态、可达性）",
+            "en": "List local agent sessions this plugin sees, with id, client, folder, state and reachability"
+          }
+        },
+        {
+          "name": "send_message",
+          "description": {
+            "zh": "向另一个 Agent 会话发消息（Claude Code / Codex 队列与其他 CLI 无头投递）",
+            "en": "Send text to another agent session (Claude Code / Codex queues and headless CLI delivery)"
+          }
+        },
+        {
+          "name": "start_session",
+          "description": {
+            "zh": "为 Claude Code / Codex / OpenCode / MiMo Code / Gemini CLI / Qwen Code 启动新会话",
+            "en": "Start a new session for Claude Code, Codex, OpenCode, MiMo Code, Gemini CLI or Qwen Code"
+          }
+        },
+        {
+          "name": "get_message",
+          "description": {
+            "zh": "查询已发消息的状态与接收方最终回答",
+            "en": "Check a sent message's state and the recipient's final answer"
+          }
+        },
+        {
+          "name": "list_quotas",
+          "description": {
+            "zh": "读取本机 Agent 与全部已配置 magpie 渠道的额度、百分比与重置时间",
+            "en": "Read quotas, percentages and reset times for local agents and all configured magpie providers"
+          }
+        },
+        {
+          "name": "get_usage_summary",
+          "description": {
+            "zh": "汇总 24h / 7d / 30d / 90d 用量、花费、缓存命中与模型明细",
+            "en": "Summarize usage, spend, cache hit rate and model breakdown for 24h, 7d, 30d or 90d"
+          }
+        },
+        {
+          "name": "update_hud_settings",
+          "description": {
+            "zh": "读取或修改 HUD 形态、位置、主题、透明度、货币、隐私模式等设置",
+            "en": "Read or update HUD mode, position, theme, opacity, currency, privacy mode and more"
+          }
+        },
+        {
+          "name": "get_reset_radar",
+          "description": {
+            "zh": "查看多源重置公告交叉核验的重置雷达",
+            "en": "Read the multi-source cross-checked reset radar"
+          }
+        },
+        {
+          "name": "get_ai_briefing",
+          "description": {
+            "zh": "获取 AI 日报与热点摘要，可按产品过滤",
+            "en": "Get the AI daily briefing and hot topics, filterable by product"
+          }
+        },
+        {
+          "name": "get_free_token_deals",
+          "description": {
+            "zh": "扫描免费算力与免费额度信息",
+            "en": "Scan free compute and free-token deals"
+          }
+        }
+      ],
+      "platformSupport": [
+        {
+          "name": "Windows 10/11 x64",
+          "hud": {
+            "zh": "全功能",
+            "en": "Full"
+          },
+          "note": {
+            "zh": "含托盘、点击穿透、松手瞬时磁吸、单实例置前",
+            "en": "Tray, click-through, instant edge snap, single-instance raise"
+          }
+        },
+        {
+          "name": "macOS 12+ (Apple Silicon / Intel)",
+          "hud": {
+            "zh": "可用",
+            "en": "Supported"
+          },
+          "note": {
+            "zh": "无边框透明、四形态、桌宠、托盘、点击穿透；松手磁吸退回 220ms 轮询",
+            "en": "Borderless transparent window, four forms, pet, tray, click-through; edge snap falls back to 220ms polling"
+          }
+        },
+        {
+          "name": "Linux x64",
+          "hud": {
+            "zh": "可用",
+            "en": "Supported"
+          },
+          "note": {
+            "zh": "需系统已装 `libwebkit2gtk-4.1` 与 GTK3；无点击穿透、未启用托盘",
+            "en": "Requires `libwebkit2gtk-4.1` and GTK3; no click-through and no tray"
+          }
+        }
+      ]
+    }
+  ]
+}
