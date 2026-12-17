@@ -303,8 +303,8 @@ check("docs/docs-data.js 与仓库 Markdown 逐字同步", () => {
   for (const item of meta) {
     assert(item.key && item.sourcePath, "文档元信息缺少 key / sourcePath");
     assert(typeof docs.files[item.key] === "string" && docs.files[item.key].length > 0, `docs-data 缺少 ${item.key} 正文`);
-    const source = read(item.sourcePath);
-    assert(docs.files[item.key] === source, `${item.key} 正文与 ${item.sourcePath} 不一致，请运行 npm run docs:sync`);
+    const source = read(item.sourcePath).replace(/\r\n/g, "\n");
+    assert(docs.files[item.key].replace(/\r\n/g, "\n") === source, `${item.key} 正文与 ${item.sourcePath} 不一致，请运行 npm run docs:sync`);
   }
   return `${meta.length} 篇文档逐字一致`;
 });

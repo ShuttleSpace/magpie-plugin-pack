@@ -31,7 +31,7 @@ const REPO = "https://github.com/hongmaple0820/magpie-plugin-pack/blob/main/";
 const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
 const files = {};
 const meta = DOCS.map((doc) => {
-  files[doc.key] = readFileSync(join(ROOT, doc.file), "utf8");
+  files[doc.key] = readFileSync(join(ROOT, doc.file), "utf8").replace(/\r\n/g, "\n");
   return {
     key: doc.key,
     titleZh: doc.titleZh,
@@ -63,7 +63,7 @@ const json = JSON.stringify(payload, null, 2).replace(/</g, "\\u003c");
 const out = `// 由 scripts/sync-docs.mjs 从仓库 Markdown 生成，请勿手工编辑。\n// 运行 npm run docs:sync 同步；site-check 会逐字校验源文件一致性。\nwindow.MAGPIE_DOCS = ${json};\n`;
 const target = join(ROOT, "docs", "docs-data.js");
 if (checkOnly) {
-  const current = existsSync(target) ? readFileSync(target, "utf8") : "";
+  const current = existsSync(target) ? readFileSync(target, "utf8").replace(/\r\n/g, "\n") : "";
   if (current !== out) {
     console.error("docs/docs-data.js 与仓库 Markdown 不一致，请运行 npm run docs:sync");
     process.exit(1);
