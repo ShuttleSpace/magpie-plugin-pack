@@ -941,8 +941,9 @@ export async function executeUninstall({
 }
 
 /**
- * 8 维深度自检（Doctor）：排查配置损坏、桌面引擎残留失败标记、Agent 钩子漂移、
- * 通道目录过期临时文件、JSON 缓存损坏、旧版二进制缓存冗余、宿主数据对齐与待办存储完整性。
+ * 13 维深度自检（Doctor）：排查配置损坏、桌面引擎残留失败标记、Agent 钩子漂移、
+ * 通道目录过期临时文件、JSON 缓存损坏、旧版二进制缓存冗余、宿主数据对齐、待办存储、
+ * 网络画像、便签与小鹊对话记忆、语音就绪度及全局快捷键合法性。
  */
 export function runDoctor({ env = process.env, pkgDir = PLUGIN_ROOT, root = channelRoot(env) } = {}) {
   const checks = [];

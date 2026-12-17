@@ -124,16 +124,70 @@ let lastLaunch = null;
 let downloadState = { state: "idle", asset: null, tag: null, bytes: 0, error: null, at: null };
 let inflightDownload = null;
 
-/** 记下这一次拉起的结果（index.mjs 在插件装载时调）。 */
+/** 记下这一次拉起的结果（index.mjs 在插件装载时调；传 null 清空本进程记忆）。 */
 export function noteLaunch(result) {
+  if (result == null) {
+    lastLaunch = null;
+    return null;
+  }
   lastLaunch = { ...result, at: Date.now() };
   return lastLaunch;
 }
 
 /**
- * 桌面 HUD 现在到底是什么状态——面板据此渲染，不猜。
+ * 跨进程探测正在运行的原生桌面 HUD 进程 PID（供独立 CLI 的 status / doctor 使用）。
+ * Windows 走 tasklist CSV 精确按镜像名匹配（避免 PowerShell 冷启动开销，且兼容中英系统语言）；
+ * macOS / Linux 走 pgrep -f（避免 Linux /proc/comm 15 字符截断）。
  */
-export function desktopStatus() {
+export function detectExternalDesktopPids({
+  binName,
+  platform = process.platform,
+  spawnSyncImpl = spawnSync,
+} = {}) {
+  if (!binName || typeof binName !== "string") return [];
+  const pids = [];
+  try {
+    if (platform === "win32") {
+      const res = spawnSyncImpl(
+        "tasklist",
+        ["/FI", `IMAGENAME eq ${binName}`, "/FO", "CSV", "/NH"],
+        { encoding: "utf8", windowsHide: true, timeout: 3000 },
+      );
+      if (res?.status === 0 && res.stdout) {
+        const want = binName.toLowerCase();
+        for (const rawLine of String(res.stdout).split(/\r?\n/)) {
+          const m = /^"([^"]+)","(\d+)"/.exec(rawLine.trim());
+          if (!m || m[1].toLowerCase() !== want) continue;
+          const pid = Number(m[2]);
+          if (Number.isInteger(pid) && pid > 0 && pid !== process.pid && !pids.includes(pid)) {
+            pids.push(pid);
+          }
+        }
+      }
+    } else {
+      const res = spawnSyncImpl("pgrep", ["-f", binName], {
+        encoding: "utf8",
+        timeout: 2000,
+      });
+      if (res?.status === 0 && res.stdout) {
+        for (const rawLine of String(res.stdout).split(/\r?\n/)) {
+          const pid = Number(rawLine.trim());
+          if (Number.isInteger(pid) && pid > 0 && pid !== process.pid && !pids.includes(pid)) {
+            pids.push(pid);
+          }
+        }
+      }
+    }
+  } catch { /* best-effort probe */ }
+  return pids;
+}
+
+/**
+ * 桌面 HUD 现在到底是什么状态——面板据此渲染，不猜。
+ * 若当前进程未曾通过 noteLaunch 接管过桌面端（如独立 CLI 执行 doctor / status），
+ * 则回退到系统级跨进程探测，避免把宿主已拉起的 HUD 误报为未运行。
+ */
+export function desktopStatus({ probeExternal = true, spawnSyncImpl = spawnSync } = {}) {
   const resolved = resolveDesktopBinary();
   const bin = resolved?.path ?? null;
   let failMark = null;
@@ -143,7 +197,22 @@ export function desktopStatus() {
       failMark = { at: Number.isFinite(raw?.at) ? raw.at : null, code: Number.isFinite(raw?.code) ? raw.code : null };
     }
   } catch { failMark = { at: null, code: null }; }
-  const pid = lastLaunch?.pid ?? null;
+
+  let started = !!lastLaunch?.started;
+  let pid = lastLaunch?.pid ?? null;
+  let alive = pid != null && desktopAlive(pid);
+  let external = false;
+
+  if (lastLaunch == null && probeExternal && bin && process.env.MAGPIE_HUD_DESKTOP !== "0") {
+    const extPids = detectExternalDesktopPids({ binName: basename(bin), spawnSyncImpl });
+    if (extPids.length > 0) {
+      pid = extPids[0];
+      started = true;
+      alive = true;
+      external = true;
+    }
+  }
+
   return {
     wanted: lastLaunch?.wanted ?? true,
     platform: process.platform,
@@ -151,9 +220,10 @@ export function desktopStatus() {
     binary: bin ? basename(bin) : null,
     source: resolved?.source ?? null,
     download: { ...downloadState },
-    started: !!lastLaunch?.started,
+    started,
     pid,
-    alive: pid != null && desktopAlive(pid),
+    alive,
+    external,
     exitCode: lastLaunch?.exitCode ?? null,
     reason: lastLaunch?.reason ?? null,
     failMark,

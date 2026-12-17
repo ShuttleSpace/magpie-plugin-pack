@@ -1903,7 +1903,7 @@ export function renderSettingsView(body, actEl, ctx) {
     scanDocBtn.disabled = true;
     await actions.refreshDoctor?.();
     scanDocBtn.disabled = false;
-    actions.toast?.({ title: "8 维健康体检已完成", kind: "ok" });
+    actions.toast?.({ title: "13 维健康体检已完成", kind: "ok" });
   });
   const healBtn = el("button", doc?.summary?.healable > 0 ? "mh-btn primary xs" : "mh-btn xs");
   healBtn.type = "button";

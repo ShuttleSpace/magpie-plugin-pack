@@ -249,3 +249,68 @@ test("ensureDesktopBinary downloads, verifies SHA-256, falls back on 404, and re
     rmSync(home, { recursive: true, force: true });
   }
 });
+
+test("detectExternalDesktopPids parses Windows CSV and POSIX pgrep outputs", async () => {
+  const { detectExternalDesktopPids } = await import("../lib/desktop.mjs");
+
+  const winPids = detectExternalDesktopPids({
+    binName: "magpie-hud-native.exe",
+    platform: "win32",
+    spawnSyncImpl: () => ({
+      status: 0,
+      stdout: [
+        '"magpie-hud-native.exe","35724","Console","1","18,432 K"',
+        '"magpie-hud-native.exe","38152","Console","1","12,000 K"',
+        '"other.exe","9999","Console","1","1,000 K"',
+      ].join("\r\n"),
+    }),
+  });
+  assert.deepEqual(winPids, [35724, 38152]);
+
+  const winEmpty = detectExternalDesktopPids({
+    binName: "magpie-hud-native.exe",
+    platform: "win32",
+    spawnSyncImpl: () => ({
+      status: 0,
+      stdout: "信息: 没有运行的任务匹配指定标准。\r\n",
+    }),
+  });
+  assert.deepEqual(winEmpty, []);
+
+  const posixPids = detectExternalDesktopPids({
+    binName: "magpie-hud-native-darwin-arm64",
+    platform: "darwin",
+    spawnSyncImpl: () => ({
+      status: 0,
+      stdout: `41200\n${process.pid}\n41201\n`,
+    }),
+  });
+  assert.deepEqual(posixPids, [41200, 41201]);
+});
+
+test("desktopStatus probes external process only when lastLaunch is unset", async () => {
+  const { desktopBinary, desktopStatus, noteLaunch } = await import("../lib/desktop.mjs");
+  const bin = desktopBinary();
+  if (!bin) return;
+  const { basename } = await import("node:path");
+  const binName = basename(bin);
+  const fakeSpawn = () => ({
+    status: 0,
+    stdout: process.platform === "win32" ? `"${binName}","42424","Console","1","10,000 K"\r\n` : "42424\n",
+  });
+
+  noteLaunch(null);
+  const ext = desktopStatus({ spawnSyncImpl: fakeSpawn });
+  assert.equal(ext.alive, true, "独立 CLI 场景下应识别到宿主已拉起的 HUD 进程");
+  assert.equal(ext.started, true);
+  assert.equal(ext.external, true);
+  assert.equal(ext.pid, 42424);
+
+  // 一旦本进程显式记下停止/失败状态，不再被外部进程探测覆盖
+  noteLaunch({ wanted: false, started: false, reason: "已按设置关闭" });
+  const stopped = desktopStatus({ spawnSyncImpl: fakeSpawn });
+  assert.equal(stopped.alive, false);
+  assert.equal(stopped.external, false);
+  assert.equal(stopped.reason, "已按设置关闭");
+  noteLaunch(null);
+});
