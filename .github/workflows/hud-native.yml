@@ -82,7 +82,7 @@ jobs:
       - name: Stage platform-specific binary for runtime lookup
         shell: bash
         run: |
-          upload_dir="plugins/magpie-hud/desktop-rust/.upload"
+          upload_dir="staged-artifacts"
           rm -rf "$upload_dir"
           mkdir -p "$upload_dir"
           src="plugins/magpie-hud/desktop-rust/target/${{ matrix.target }}/release/${{ matrix.bin }}"
@@ -104,7 +104,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
-          path: plugins/magpie-hud/desktop-rust/.upload/*
+          path: staged-artifacts
           if-no-files-found: error
 
   release:
