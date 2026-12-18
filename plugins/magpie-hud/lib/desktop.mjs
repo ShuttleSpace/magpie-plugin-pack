@@ -16,7 +16,7 @@ const HERE = dirname(fileURLToPath(import.meta.url)); // lib/
 export const GITHUB_REPO = "hongmaple0820/magpie-plugin-pack";
 
 export function desktopAssetSpec(platform = process.platform, arch = process.arch) {
-  if (platform === "win32" && arch === "x64") {
+  if (platform === "win32" && (arch === "x64" || arch === "arm64")) {
     return { binName: "magpie-hud-native.exe", extras: ["WebView2Loader.dll"] };
   }
   if (platform === "darwin" && arch === "arm64") {
@@ -27,6 +27,9 @@ export function desktopAssetSpec(platform = process.platform, arch = process.arc
   }
   if (platform === "linux" && arch === "x64") {
     return { binName: "magpie-hud-native-linux-x64", extras: [] };
+  }
+  if (platform === "linux" && arch === "arm64") {
+    return { binName: "magpie-hud-native-linux-arm64", extras: [] };
   }
   return null;
 }
@@ -276,12 +279,19 @@ export function stopAllHudProcesses({ keepWanted = true, platform = process.plat
   const pluginRoot = resolve(HERE, "..");
   const bin = desktopBinary(platform);
   const cacheBin = desktopCacheDir(pluginVersion(pluginRoot));
+  const spec = desktopAssetSpec(platform, process.arch);
   const candidates = new Set(
     [
       bin ? resolve(bin) : null,
-      resolve(cacheBin, "magpie-hud-native.exe"),
-      resolve(pluginRoot, "desktop-rust", "magpie-hud-native.exe"),
-      resolve(pluginRoot, "desktop-native", "magpie-hud-native.exe"),
+      spec?.binName ? resolve(cacheBin, spec.binName) : null,
+      spec?.binName ? resolve(pluginRoot, "desktop-rust", spec.binName) : null,
+      ...(platform === "win32"
+        ? [
+            resolve(cacheBin, "magpie-hud-native.exe"),
+            resolve(pluginRoot, "desktop-rust", "magpie-hud-native.exe"),
+            resolve(pluginRoot, "desktop-native", "magpie-hud-native.exe"),
+          ]
+        : []),
     ].filter(Boolean),
   );
 
@@ -386,6 +396,13 @@ export function verifyFileSha256(filePath, expectedHex) {
   return actual === expectedHex.trim().toLowerCase();
 }
 
+function releaseAssetUrl(tagOrLatest, fname) {
+  if (tagOrLatest === "latest") {
+    return `https://github.com/${GITHUB_REPO}/releases/latest/download/${fname}`;
+  }
+  return `https://github.com/${GITHUB_REPO}/releases/download/${encodeURIComponent(tagOrLatest)}/${fname}`;
+}
+
 function mirrorCandidates(url, env = process.env) {
   const rawMirror = String(env.MAGPIE_HUD_GITHUB_MIRROR || "").trim();
   if (!rawMirror) return [url];
@@ -393,7 +410,7 @@ function mirrorCandidates(url, env = process.env) {
   return [`${prefix}${url}`, url];
 }
 
-async function fetchWithCandidates(urls, fetchFn, timeoutMs = 15_000) {
+async function fetchWithCandidates(urls, fetchFn, timeoutMs = 15_000, { method = "GET" } = {}) {
   let lastErr = null;
   for (const url of urls) {
     const ac = new AbortController();
@@ -401,6 +418,7 @@ async function fetchWithCandidates(urls, fetchFn, timeoutMs = 15_000) {
     timer.unref?.();
     try {
       const res = await fetchFn(url, {
+        method,
         signal: ac.signal,
         headers: { "user-agent": "magpie-hud-downloader/1.0" },
         redirect: "follow",
@@ -454,20 +472,22 @@ export async function ensureDesktopBinary({
       return { ok: false, offline: true, reason: "offline" };
     }
 
-    downloadState = { state: "downloading", asset: spec.binName, tag: `hud-v${ver}`, bytes: 0, error: null, at: Date.now() };
+    const exactTag = `hud-v${ver}`;
+    let tag = exactTag;
+    downloadState = { state: "downloading", asset: spec.binName, tag, bytes: 0, error: null, at: Date.now() };
 
     try {
-      // 1) 解析目标 Release tag 与 SHA256SUMS.txt（若精确版本尚未出 Release，回落最近 hud-v*）
-      let tag = `hud-v${ver}`;
+      // 1) 解析目标 Release tag 与 SHA256SUMS.txt（若精确版本尚未出 Release，回落最近 hud-v* 或 /releases/latest/download/）
       let sums = new Map();
-      const exactSumUrl = `https://github.com/${GITHUB_REPO}/releases/download/${encodeURIComponent(tag)}/SHA256SUMS.txt`;
+      const exactSumUrl = releaseAssetUrl(tag, "SHA256SUMS.txt");
       let sumResp = await fetchWithCandidates(mirrorCandidates(exactSumUrl, env), fetchFn, 10_000);
 
       if (!sumResp.ok) {
         const probeExact = await fetchWithCandidates(
-          mirrorCandidates(`https://github.com/${GITHUB_REPO}/releases/download/${encodeURIComponent(tag)}/${spec.binName}`, env),
+          mirrorCandidates(releaseAssetUrl(tag, spec.binName), env),
           fetchFn,
           8_000,
+          { method: "HEAD" },
         );
         if (!probeExact.ok) {
           const apiRes = await fetchWithCandidates(
@@ -478,13 +498,26 @@ export async function ensureDesktopBinary({
           if (apiRes.ok) {
             const list = await apiRes.res.json();
             const rel = Array.isArray(list)
-              ? list.find((r) => !r.draft && typeof r.tag_name === "string" && r.tag_name.startsWith("hud-v"))
+              ? list.find(
+                  (r) =>
+                    !r.draft &&
+                    typeof r.tag_name === "string" &&
+                    r.tag_name.startsWith("hud-v") &&
+                    (!Array.isArray(r.assets) || r.assets.some((a) => a?.name === spec.binName)),
+                )
               : null;
             if (rel?.tag_name) {
               tag = rel.tag_name;
-              const fbSumUrl = `https://github.com/${GITHUB_REPO}/releases/download/${encodeURIComponent(tag)}/SHA256SUMS.txt`;
+              downloadState.tag = tag;
+              const fbSumUrl = releaseAssetUrl(tag, "SHA256SUMS.txt");
               sumResp = await fetchWithCandidates(mirrorCandidates(fbSumUrl, env), fetchFn, 10_000);
             }
+          }
+          if (tag === exactTag) {
+            tag = "latest";
+            downloadState.tag = tag;
+            const latestSumUrl = releaseAssetUrl("latest", "SHA256SUMS.txt");
+            sumResp = await fetchWithCandidates(mirrorCandidates(latestSumUrl, env), fetchFn, 10_000);
           }
         }
       }
@@ -500,7 +533,7 @@ export async function ensureDesktopBinary({
       let mainBytes = 0;
 
       for (const fname of files) {
-        const assetUrl = `https://github.com/${GITHUB_REPO}/releases/download/${encodeURIComponent(tag)}/${fname}`;
+        const assetUrl = releaseAssetUrl(tag, fname);
         const dl = await fetchWithCandidates(mirrorCandidates(assetUrl, env), fetchFn, 45_000);
         if (!dl.ok) {
           throw new Error(`下载 ${fname} 失败 (${dl.error})`);
@@ -531,7 +564,7 @@ export async function ensureDesktopBinary({
       return { ok: true, bin: binPath, downloaded: true, tag, bytes: mainBytes, verified: sums.has(spec.binName), source: "cache" };
     } catch (error) {
       const msg = String(error?.message ?? error);
-      downloadState = { state: "error", asset: spec.binName, tag: downloadState.tag, bytes: 0, error: msg, at: Date.now() };
+      downloadState = { state: "error", asset: spec.binName, tag, bytes: 0, error: msg, at: Date.now() };
       return { ok: false, error: msg };
     }
   };

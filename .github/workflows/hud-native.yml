@@ -1,43 +1,62 @@
-# 构建鹊楼桌面 HUD 的三平台产物（Windows x64 / macOS arm64+x64 / Linux x64）。
+# 构建鹊楼桌面 HUD 的三平台五架构产物（Windows x64/ARM64 / macOS arm64+x64 / Linux x64+arm64）。
 #
-# 命名与 lib/desktop.mjs 的 desktopBinary(platform, arch) 对齐：
-#   - Windows : magpie-hud-native.exe
-#   - macOS   : magpie-hud-native-darwin-arm64 / magpie-hud-native-darwin-x64
-#   - Linux   : magpie-hud-native-linux-x64
-# 四个二进制互不重名，可共存于 plugins/magpie-hud/desktop-rust/ 目录中。
+# 命名与 lib/desktop.mjs 的 desktopAssetSpec(platform, arch) 对齐：
+#   - Windows x64/ARM64 : magpie-hud-native.exe (+ WebView2Loader.dll)
+#   - macOS             : magpie-hud-native-darwin-arm64 / magpie-hud-native-darwin-x64
+#   - Linux             : magpie-hud-native-linux-x64 / magpie-hud-native-linux-arm64
+# 产物互不重名，可共存于 plugins/magpie-hud/desktop-rust/ 目录中。
 name: hud-native
 
 on:
   push:
     tags: ["hud-v*"]
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional existing hud-v* tag to publish/repair Release (leave empty for build-only)"
+        required: false
+        default: ""
+        type: string
 
 jobs:
   build:
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: windows-latest
             target: x86_64-pc-windows-msvc
+            extra_target: ""
             bin: magpie-hud-native.exe
             staged: magpie-hud-native.exe
+            extra_staged: ""
             run_tests: true
+            artifact: hud-win32-x64
           - os: macos-15
             target: aarch64-apple-darwin
+            extra_target: x86_64-apple-darwin
             bin: magpie-hud-native
             staged: magpie-hud-native-darwin-arm64
+            extra_staged: magpie-hud-native-darwin-x64
             run_tests: true
-          - os: macos-15
-            target: x86_64-apple-darwin
-            bin: magpie-hud-native
-            staged: magpie-hud-native-darwin-x64
-            run_tests: false
+            artifact: hud-darwin
           - os: ubuntu-24.04
             target: x86_64-unknown-linux-gnu
+            extra_target: ""
             bin: magpie-hud-native
             staged: magpie-hud-native-linux-x64
+            extra_staged: ""
             run_tests: true
+            artifact: hud-linux-x64
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            extra_target: ""
+            bin: magpie-hud-native
+            staged: magpie-hud-native-linux-arm64
+            extra_staged: ""
+            run_tests: true
+            artifact: hud-linux-arm64
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -48,7 +67,7 @@ jobs:
           sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev pkg-config
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.target }}
+          targets: ${{ matrix.extra_target != '' && format('{0},{1}', matrix.target, matrix.extra_target) || matrix.target }}
       - name: Run Rust unit tests
         if: matrix.run_tests
         working-directory: plugins/magpie-hud/desktop-rust
@@ -56,24 +75,41 @@ jobs:
       - name: Build release binary
         working-directory: plugins/magpie-hud/desktop-rust
         run: cargo build --release --target ${{ matrix.target }}
+      - name: Build secondary architecture release binary
+        if: matrix.extra_target != ''
+        working-directory: plugins/magpie-hud/desktop-rust
+        run: cargo build --release --target ${{ matrix.extra_target }}
       - name: Stage platform-specific binary for runtime lookup
         shell: bash
         run: |
+          upload_dir="plugins/magpie-hud/desktop-rust/.upload"
+          rm -rf "$upload_dir"
+          mkdir -p "$upload_dir"
           src="plugins/magpie-hud/desktop-rust/target/${{ matrix.target }}/release/${{ matrix.bin }}"
           dst="plugins/magpie-hud/desktop-rust/${{ matrix.staged }}"
           test -f "$src"
           cp "$src" "$dst"
           chmod +x "$dst" || true
+          cp "$dst" "$upload_dir/${{ matrix.staged }}"
           ls -lh "$dst"
+          if [ -n "${{ matrix.extra_target }}" ]; then
+            src2="plugins/magpie-hud/desktop-rust/target/${{ matrix.extra_target }}/release/${{ matrix.bin }}"
+            dst2="plugins/magpie-hud/desktop-rust/${{ matrix.extra_staged }}"
+            test -f "$src2"
+            cp "$src2" "$dst2"
+            chmod +x "$dst2" || true
+            cp "$dst2" "$upload_dir/${{ matrix.extra_staged }}"
+            ls -lh "$dst2"
+          fi
       - uses: actions/upload-artifact@v4
         with:
-          name: hud-${{ matrix.target }}
-          path: plugins/magpie-hud/desktop-rust/${{ matrix.staged }}
+          name: ${{ matrix.artifact }}
+          path: plugins/magpie-hud/desktop-rust/.upload/*
           if-no-files-found: error
 
   release:
     needs: build
-    if: startsWith(github.ref, 'refs/tags/hud-v')
+    if: startsWith(github.ref, 'refs/tags/hud-v') || inputs.release_tag != ''
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -89,36 +125,49 @@ jobs:
         with:
           path: artifacts
       - name: Assemble binaries, offline bundles & generate SHA256SUMS.txt
+        env:
+          INPUT_TAG: ${{ inputs.release_tag }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
+          RELEASE_TAG="${INPUT_TAG:-$REF_NAME}"
+          if [[ "$RELEASE_TAG" != hud-v* ]]; then
+            echo "Invalid release tag: $RELEASE_TAG (must start with hud-v)" >&2
+            exit 1
+          fi
+          echo "RELEASE_TAG=$RELEASE_TAG" >> "$GITHUB_ENV"
+
           mkdir -p release-assets
-          cp artifacts/hud-x86_64-pc-windows-msvc/magpie-hud-native.exe release-assets/magpie-hud-native.exe
-          cp artifacts/hud-aarch64-apple-darwin/magpie-hud-native-darwin-arm64 release-assets/magpie-hud-native-darwin-arm64
-          cp artifacts/hud-x86_64-apple-darwin/magpie-hud-native-darwin-x64 release-assets/magpie-hud-native-darwin-x64
-          cp artifacts/hud-x86_64-unknown-linux-gnu/magpie-hud-native-linux-x64 release-assets/magpie-hud-native-linux-x64
+          cp artifacts/hud-win32-x64/magpie-hud-native.exe release-assets/magpie-hud-native.exe
+          cp artifacts/hud-darwin/magpie-hud-native-darwin-arm64 release-assets/magpie-hud-native-darwin-arm64
+          cp artifacts/hud-darwin/magpie-hud-native-darwin-x64 release-assets/magpie-hud-native-darwin-x64
+          cp artifacts/hud-linux-x64/magpie-hud-native-linux-x64 release-assets/magpie-hud-native-linux-x64
+          cp artifacts/hud-linux-arm64/magpie-hud-native-linux-arm64 release-assets/magpie-hud-native-linux-arm64
           cp plugins/magpie-hud/desktop-rust/WebView2Loader.dll release-assets/WebView2Loader.dll
           chmod +x release-assets/magpie-hud-native-darwin-* release-assets/magpie-hud-native-linux-*
 
-          TAG_VER="${GITHUB_REF_NAME#hud-v}"
+          TAG_VER="${RELEASE_TAG#hud-v}"
           node scripts/pack-offline.mjs --version "$TAG_VER" --binaries-dir release-assets --out-dir release-assets
           cat release-assets/SHA256SUMS.txt
           ls -lh release-assets/
       - uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ env.RELEASE_TAG }}
           body: |
             ## 鹊巢 (`magpie-nest`) + 鹊楼 (`magpie-hud`) 纯 GitHub 离线发行 & 原生 HUD 二进制
 
             ### 1. 开箱即用离线整包（彻底零联网，内置 `fzstd` 依赖 + 原生桌面 HUD）
             下载对应系统压缩包并解压，运行根目录 `.\install.ps1`（Windows）或 `./install.sh`（macOS / Linux）即可完成离线安装：
-            - **Windows x64**：`magpie-plugin-pack-*-win32-x64.zip`
+            - **Windows x64 / ARM64**：`magpie-plugin-pack-*-win32-x64.zip`
             - **macOS Apple Silicon (M1/M2/M3/M4)**：`magpie-plugin-pack-*-darwin-arm64.tar.gz`
             - **macOS Intel x64**：`magpie-plugin-pack-*-darwin-x64.tar.gz`
             - **Linux x64**：`magpie-plugin-pack-*-linux-x64.tar.gz`
+            - **Linux ARM64 (aarch64)**：`magpie-plugin-pack-*-linux-arm64.tar.gz`
 
             ### 2. 离线 npm tarball（供 `npm install ./xxx.tgz` 离线导入）
             - `magpie-nest-*.tgz` / `magpie-hud-*.tgz`
 
             ### 3. 在线按需拉取单平台二进制（由轻量 npm 版 `magpie-hud` 自动下载并校验）
-            - `magpie-hud-native.exe` + `WebView2Loader.dll` / `magpie-hud-native-darwin-*` / `magpie-hud-native-linux-x64`
+            - `magpie-hud-native.exe` + `WebView2Loader.dll` / `magpie-hud-native-darwin-*` / `magpie-hud-native-linux-*`
             - 校验文件：`SHA256SUMS.txt`
           files: |
             release-assets/*

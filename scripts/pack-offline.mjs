@@ -1,9 +1,9 @@
 /**
  * 纯 GitHub Releases 离线整包构建器：
- * 为 Windows (x64)、macOS (arm64 / x64)、Linux (x64) 各打包一份「解压即用、彻底零联网」的全功能整包：
+ * 为 Windows (x64/ARM64)、macOS (arm64 / x64)、Linux (x64 / arm64) 各打包一份「解压即用、彻底零联网」的全功能整包：
  *   - plugins/magpie-nest/（27 渠道合订，零依赖）
  *   - plugins/magpie-hud/（已内嵌 node_modules/fzstd 等全部 prod 运行时依赖 + 对应平台原生 Rust 二进制 + Windows WebView2Loader.dll）
- *   - install.ps1 / uninstall.ps1 / install.sh / uninstall.sh / README / LICENSE / OFFLINE-README.txt
+ *   - scripts/magpie-pack.mjs / scripts/cli-ui.mjs / package.json / install.ps1 / uninstall.ps1 / install.sh / uninstall.sh / README / LICENSE / OFFLINE-README.txt
  * 同时将两个独立 .tgz 包与统一 SHA256SUMS.txt 一起写入输出目录。
  *
  * 用法:
@@ -62,6 +62,14 @@ export const OFFLINE_PLATFORMS = Object.freeze({
     arch: "x64",
     format: "tar.gz",
     binName: "magpie-hud-native-linux-x64",
+    extras: [],
+  }),
+  "linux-arm64": Object.freeze({
+    id: "linux-arm64",
+    platform: "linux",
+    arch: "arm64",
+    format: "tar.gz",
+    binName: "magpie-hud-native-linux-arm64",
     extras: [],
   }),
 });
@@ -247,7 +255,14 @@ function verifyBundledOfflineInstall(bundleDir, spec) {
   if (parsed.nestExports < 27 || parsed.hudPlugin !== "function" || parsed.resolvedSource !== "local" || !parsed.resolvedExists) {
     throw new Error(`离线整包独立自检失败 (${spec.id}): ${raw}`);
   }
-  return parsed;
+  const cliVer = execFileSync(process.execPath, ["scripts/magpie-pack.mjs", "--version"], {
+    cwd: bundleDir,
+    encoding: "utf8",
+  }).trim();
+  if (!cliVer) {
+    throw new Error(`离线整包 CLI 自检失败 (${spec.id}): magpie-pack.mjs --version 返回空`);
+  }
+  return { ...parsed, cliVer };
 }
 
 function createArchive(stageParentDir, bundleFolderName, outFilePath, format) {
@@ -343,7 +358,7 @@ export async function packOfflineBundles({
 
       mkdirSync(join(stageDir, "plugins"), { recursive: true });
 
-      for (const rootFile of ["README.md", "README.en.md", "LICENSE", "install.ps1", "uninstall.ps1", "install.sh", "uninstall.sh"]) {
+      for (const rootFile of ["package.json", "README.md", "README.en.md", "LICENSE", "install.ps1", "uninstall.ps1", "install.sh", "uninstall.sh"]) {
         const src = join(root, rootFile);
         if (!existsSync(src)) continue;
         const dst = join(stageDir, rootFile);
@@ -351,6 +366,12 @@ export async function packOfflineBundles({
         if (rootFile.endsWith(".sh") && process.platform !== "win32") {
           try { chmodSync(dst, 0o755); } catch { /* ignore */ }
         }
+      }
+      const scriptsDstDir = join(stageDir, "scripts");
+      mkdirSync(scriptsDstDir, { recursive: true });
+      for (const scriptFile of ["magpie-pack.mjs", "cli-ui.mjs"]) {
+        const src = join(root, "scripts", scriptFile);
+        if (existsSync(src)) cpSync(src, join(scriptsDstDir, scriptFile));
       }
       writeFileSync(join(stageDir, "OFFLINE-README.txt"), buildOfflineReadme(resolvedVer, spec), "utf8");
 
@@ -418,7 +439,7 @@ function main() {
     console.log(`
 用法: node scripts/pack-offline.mjs [选项]
   --version <ver>        发行版本号 (默认读取根 package.json)
-  --binaries-dir <dir>   4 平台 Rust 原生产物所在目录
+  --binaries-dir <dir>   5 平台 Rust 原生产物所在目录
   --out-dir <dir>        离线整包、.tgz 与 SHA256SUMS.txt 输出目录
   --platforms <csv>      目标平台子集 (默认全部: ${Object.keys(OFFLINE_PLATFORMS).join(",")})
   --skip-tarballs        不在输出目录保留单独 .tgz 包

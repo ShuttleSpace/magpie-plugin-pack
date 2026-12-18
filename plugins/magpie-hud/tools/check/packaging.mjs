@@ -51,7 +51,7 @@ try {
     ? ok(`npm 包体轻量（${Math.round(info.size / 1024)} KB < 1 MB）`)
     : bad(`npm 包体过大（${info.size} 字节 >= 1 MB）`);
 
-  const prebuiltInTar = names.filter((n) => /\.(exe|dll)$/.test(n) || /\/magpie-hud-native(?:-darwin|-linux)?$/.test(n));
+  const prebuiltInTar = names.filter((n) => /\.(exe|dll)$/.test(n) || /\/magpie-hud-native(?:-[a-z0-9-]+)?$/.test(n));
   prebuiltInTar.length
     ? bad(`tarball 不应包含预编译二进制：${prebuiltInTar.join(", ")}`)
     : ok("tarball 不含预编译桌面二进制（Rust 交由 GitHub Releases 分发）");
