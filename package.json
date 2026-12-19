@@ -38,6 +38,16 @@
     "release:npm": "node scripts/release.mjs --mode npm-only",
     "release:rust": "node scripts/release.mjs --mode github",
     "release:pack": "node scripts/release.mjs --mode pack",
-    "release:dry": "node scripts/release.mjs --dry-run"
+    "release:dry": "node scripts/release.mjs --dry-run",
+    "standalone:dry": "node scripts/build-standalone.mjs --dry-run --json",
+    "standalone:build": "node scripts/build-standalone.mjs",
+    "deploy:site": "node scripts/deploy-site.mjs",
+    "deploy:github": "node scripts/deploy-site.mjs --target github-pages",
+    "deploy:cloudflare": "node scripts/deploy-site.mjs --target cloudflare",
+    "deploy:both": "node scripts/deploy-site.mjs --target both",
+    "deploy:dry": "node scripts/deploy-site.mjs --target both --dry-run --json",
+    "secrets": "node scripts/setup-secrets.mjs",
+    "secrets:dry": "node scripts/setup-secrets.mjs --dry-run --json",
+    "test:deploy": "node --test scripts/deploy-site.test.mjs scripts/setup-secrets.test.mjs scripts/dual-deploy-gate.test.mjs"
   }
 }

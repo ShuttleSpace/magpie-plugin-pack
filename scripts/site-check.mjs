@@ -14,6 +14,7 @@ import { spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
+import { checkDualDeploy } from "./dual-deploy-gate.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const jsonMode = process.argv.includes("--json");
@@ -581,12 +582,19 @@ check("Pages 工作流在部署前同步文档与发版数据并跑门禁", () =
   return "sync → check → deploy";
 });
 
-check("开源规范包含 §9 / §10 / §11 / §12 与 CLI 入口约定", () => {
+check("dual-deploy 契约（GitHub Pages + Cloudflare 自定义域名 + Secrets + CI-First）", () => {
+  const issues = checkDualDeploy(root);
+  assert(issues.length === 0, `dual-deploy 门禁失败：${issues.join("; ")}`);
+  return "deploy-site.mjs / setup-secrets.mjs / deploy-cloudflare-pages.yml / release.mjs / package.json";
+});
+
+check("开源规范包含 §9 / §10 / §11 / §12 / §13 与 CLI 入口约定", () => {
   const doc = read("docs/OPEN_SOURCE_GUIDELINES.md");
   assert(/^## 9\. /m.test(doc), "缺少 §9 章节");
   assert(/^## 10\. /m.test(doc), "缺少 §10 章节");
   assert(/^## 11\. /m.test(doc), "缺少 §11 章节");
   assert(/^## 12\. /m.test(doc), "缺少 §12 章节");
+  assert(/^## 13\. /m.test(doc), "缺少 §13 章节");
   assert(doc.includes("docs/releases.js"), "§9 未约定 docs/releases.js 单一数据源");
   assert(doc.includes("docs/guides.js"), "§11 未约定 docs/guides.js 单一数据源");
   assert(doc.includes("docs/docs-data.js"), "§12 未约定 docs/docs-data.js 站内文档数据");
@@ -594,8 +602,11 @@ check("开源规范包含 §9 / §10 / §11 / §12 与 CLI 入口约定", () => 
   assert(doc.includes("sync-receipt.mjs"), "§12 未约定主项目小票模块同步脚本");
   assert(doc.includes("全站检索"), "§12 未约定官网全站检索");
   assert(doc.includes("快速上到顶") && doc.includes("快速下到底"), "§12 未约定官网快速上到顶 / 快速下到底导航");
+  assert(doc.includes("deploy-site.mjs") && doc.includes("setup-secrets.mjs"), "§13 未约定双托管部署与 Secrets 脚本");
+  assert(doc.includes("Cloudflare") && doc.includes("CLOUDFLARE_PAGES_DOMAIN"), "§13 未约定 Cloudflare 部署与域名变量");
+  assert(doc.includes("v2.7"), "开源规范版本历史缺少 v2.7");
   assert(doc.includes("magpie-pack"), "§10 未约定统一 CLI");
-  return "v2.6";
+  return "v2.7";
 });
 
 // ── 平台说明文档（各大 Agent 市场清单 + 双语 LISTING）门禁 ──

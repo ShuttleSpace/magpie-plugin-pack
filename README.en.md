@@ -43,6 +43,13 @@ npm test                            # Run cross-platform test suite for both plu
 - **Changelog**: [`CHANGELOG.md`](./CHANGELOG.md) (Keep a Changelog, bilingual, latest version aligned with `package.json`) · site [`#changelog`](https://hongmaple0820.github.io/magpie-plugin-pack/#changelog)
 - **Roadmap**: [`ROADMAP.md`](./ROADMAP.md) (Now / Next / Later — a direction, not a contract) · site [`#roadmap`](https://hongmaple0820.github.io/magpie-plugin-pack/#roadmap)
 
+## Release & Dual-Host Deployment
+
+- **CI-First release**: `scripts/release.mjs` waits for GitHub Actions, verifies every `REQUIRED_RELEASE_ASSETS` entry in the Release `SHA256SUMS.txt`, and only then publishes the lightweight npm packages; missing `gh` CLI refuses to publish blind by default.
+- **GitHub Pages + Cloudflare Pages / custom domain**: `node <project-root>/scripts/deploy-site.mjs --target both --domain <main-domain> --pages-domain <mirror-domain> --dry-run --json` previews the plan; without a Wrangler config the script uses the `cf` CLI and only switches to `wrangler` when a config exists.
+- **Secrets**: `node <project-root>/scripts/setup-secrets.mjs --dry-run --json` validates GitHub admin rights, the Actions public key and PyNaCl SealedBox encryption without uploading anything; run without `--dry-run` to store `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` and dispatch the Cloudflare workflow.
+- **One-click release + deploy**: `powershell -NoProfile -ExecutionPolicy Bypass -File "<project-root>\release-and-deploy.ps1" -Mode split -Domain <main-domain>`; full guide in [`docs/RELEASE.md`](./docs/RELEASE.md) section 8 (Chinese).
+
 ## Tutorial & FAQ
 
 - **Tutorial**: [`TUTORIAL.md`](./TUTORIAL.md) (prerequisites → install → sign-in verification → HUD → update / uninstall → developer checks, bilingual) · site [`#tutorial`](https://hongmaple0820.github.io/magpie-plugin-pack/#tutorial)

@@ -224,7 +224,8 @@ magpie plugin                         # 看插件 / 账号 / 模型列表
 - **纯 GitHub 开箱离线整包**：每次推送 `hud-v<ver>` 标签，GitHub Actions 会并行编译 4 平台 Rust，并在 Release 自动附带内置 `node_modules/fzstd` 与原生桌面二进制的 4 平台离线压缩包（`magpie-plugin-pack-v<ver>-win32-x64.zip` / `darwin-arm64.tar.gz` / `darwin-x64.tar.gz` / `linux-x64.tar.gz`）和离线 `.tgz`，断网解压运行 `.\install.ps1` 或 `./install.sh` 即可直接使用。
 - **npm 包体积轻量化**：`magpie-hud` 的 npm 包只含纯 JS/WebApp/MCP，用户在线安装后首次运行会自动从 GitHub Releases 按需拉取自己平台的单一 Rust 二进制并校验 SHA-256 存入 `~/.magpie-agents/bin/v<ver>/`（彻底消除 Windows 文件锁）。
 - 发版脚本强制使用 `--registry=https://registry.npmjs.org/`，未登录或开启 2FA 时会自动引导跳转浏览器 Web 授权。
-- 完整发版流程、离线包验收、浏览器一键授权与故障排查请见 **[部署与双轨发版手册（docs/RELEASE.md）](./docs/RELEASE.md)**。
+- **双托管部署（GitHub Pages + Cloudflare Pages / 自定义域名）**：`node <project-root>/scripts/deploy-site.mjs --target both --domain <自定义主域名> --pages-domain <GitHub Pages 镜像域名> --dry-run --json` 可预演双端计划；Secrets 初始化用 `node <project-root>/scripts/setup-secrets.mjs --dry-run --json`（正式运行去掉 `--dry-run` 隐藏输入 Token）；一键「发版 + 双端部署」用 `powershell -NoProfile -ExecutionPolicy Bypass -File "<project-root>\release-and-deploy.ps1" -Mode split -Domain <自定义主域名>`。Cloudflare Actions 缺 Secrets 会硬失败，自定义域名通过仓库变量 `CLOUDFLARE_PAGES_DOMAIN` 绑定；详见 [docs/RELEASE.md 第 8 节](./docs/RELEASE.md#8-双托管部署github-pages--cloudflare-pages--自定义域名与-ci-first-防线)。
+- 完整发版流程、CI-First 防线、双托管部署、离线包验收、浏览器一键授权与故障排查请见 **[部署与双轨发版手册（docs/RELEASE.md）](./docs/RELEASE.md)**。
 
 ---
 
@@ -233,7 +234,7 @@ magpie plugin                         # 看插件 / 账号 / 模型列表
 - **GitHub Pages 官网**：[https://hongmaple0820.github.io/magpie-plugin-pack/](https://hongmaple0820.github.io/magpie-plugin-pack/)
 - **源码位置**：[`docs/index.html`](./docs/index.html) / [`docs/site.css`](./docs/site.css) / [`docs/site.js`](./docs/site.js)（零构建「工程手册」视觉：纸质方格底、衬线 § 标题、文档印章、mono 元信息条与 VERIFIED 终端块；默认英文、支持 `中文 / EN` 与暗/亮色切换、27 渠道目录检索与筛选、交互式安装命令生成器、更新路线图、版本更新说明、社区区）。
 - **路线图与更新日志**：[官网 `#roadmap`](https://hongmaple0820.github.io/magpie-plugin-pack/#roadmap) / [官网 `#changelog`](https://hongmaple0820.github.io/magpie-plugin-pack/#changelog)，数据由 [`docs/releases.js`](./docs/releases.js) 单一维护，与根目录 [`ROADMAP.md`](./ROADMAP.md) / [`CHANGELOG.md`](./CHANGELOG.md) 同步。
-- **自动部署**：通过 [`.github/workflows/pages.yml`](./.github/workflows/pages.yml) 自动托管至 GitHub Pages。
+- **自动部署**：通过 [`.github/workflows/pages.yml`](./.github/workflows/pages.yml) 自动托管至 GitHub Pages，并可通过 [`.github/workflows/deploy-cloudflare-pages.yml`](./.github/workflows/deploy-cloudflare-pages.yml) 直接部署到 Cloudflare Pages（支持自定义域名，见 [docs/RELEASE.md 第 8 节](./docs/RELEASE.md#8-双托管部署github-pages--cloudflare-pages--自定义域名与-ci-first-防线)）。
 - **本地直开预览**：直接用浏览器打开 `docs/index.html`，或运行 `npx serve docs`。
 
 ---

@@ -57,8 +57,9 @@
 3. **运行时二进制解析优先级（[`plugins/magpie-hud/lib/desktop.mjs`](../plugins/magpie-hud/lib/desktop.mjs)）**：
    - **1)** 插件目录 `desktop-rust/`（**离线整包与本地开发命中此层，全程 0 联网**） → **2)** 用户缓存 `~/.magpie-agents/bin/v<ver>/`（在线 npm 安装自动拉取单一平台二进制并验证 SHA-256 原子落盘，彻底避免 `node_modules` 文件锁，可通过 `MAGPIE_AGENTS_HOME` 重定向） → **3)** 历史兜底 `desktop-native/`。
    - 若对应 `hud-v<ver>` 返回 404，自动回退查询最新 `hud-v*` Release；国内网络可配置 `MAGPIE_HUD_GITHUB_MIRROR` 加速下载。
-4. **静态官网自动部署（[`.github/workflows/pages.yml`](../.github/workflows/pages.yml)）**：
-   - 推送 `main` 且改动 `docs/**` 时，自动部署 GitHub Pages 文档站点（含本手册与官网前端页面）。
+4. **静态官网自动部署（[`.github/workflows/pages.yml`](../.github/workflows/pages.yml) 与 [`.github/workflows/deploy-cloudflare-pages.yml`](../.github/workflows/deploy-cloudflare-pages.yml)）**：
+   - 推送 `main` 且改动 `docs/**` 时，自动部署 GitHub Pages 文档站点（含本手册与官网前端页面）；同一批改动也会触发 Cloudflare Pages 直接部署（含自定义域名绑定）。
+   - 双托管脚本、CI-First 发版防线与自定义域名配置见第 8 节。
 
 ---
 
@@ -553,3 +554,69 @@ Select-String -Path "$env:LOCALAPPDATA\magpie\logs\app.log" -Pattern "didn't loa
 
 - `release.mjs` 的 `stopRepoHudProcess` 会精确停止从仓库 `desktop-rust/` 拉起的旧进程以释放文件锁，**绝不触碰宿主 `magpie.exe` / `magpie-bun.exe`**。
 - 终端用户通过 npm 安装运行时固定落盘在独立版本目录 `~/.magpie-agents/bin/v<ver>/`，更新或卸载时零文件锁冲突。
+
+---
+
+## 8. 双托管部署（GitHub Pages + Cloudflare Pages / 自定义域名）与 CI-First 防线
+
+遵循开源规范 §13（v2.7）：静态官网同时支持 **GitHub Pages 托管** 与 **Cloudflare Pages 直接部署 + 自定义域名**，并由同一套脚本联动；npm 发布必须晚于云端 Release 资产核验。
+
+### 8.1 前置条件
+
+- Node.js >= 22、`git`、`gh` CLI（已 `gh auth login`，且对仓库拥有 admin 权限，用于写入 Actions Secrets 与触发工作流）。
+- Cloudflare 侧需先在控制台创建一次 Custom API Token：
+  - 必需：`Account → Cloudflare Pages → Edit`、`Account → Account Settings → Read`；
+  - 可选（脚本管理子域名 DNS / 绑定）：`Zone → DNS → Edit`、`Zone → Zone → Read`。
+- 初始化 Secrets 需要本机 Python 带 PyNaCl（`py -3.12 -m pip install pynacl` 或 `python -m pip install pynacl`）。
+
+### 8.2 一次性初始化 Cloudflare Secrets
+
+```powershell
+# 演练：只读校验 GitHub 权限 / 公钥 / PyNaCl 双项加密，不上传任何 Secret、不触发工作流
+node <project-root>/scripts/setup-secrets.mjs --dry-run --json
+
+# 正式初始化：终端隐藏输入 Cloudflare API Token，自动写入两项 Secrets 并触发部署工作流
+node <project-root>/scripts/setup-secrets.mjs
+```
+
+- 脚本会从本机 Git Credential Manager（`git credential fill`，回退 `gh auth token`）取授权并校验 repo `admin` 权限，校验 Token 后自动获取 Account ID；多账号时用 `--account-id <id>` 指定。
+- 写入的 Secrets：`CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`；写入后自动 `workflow_dispatch` 触发 `.github/workflows/deploy-cloudflare-pages.yml`。
+
+### 8.3 部署命令（GitHub Pages / Cloudflare / 双端）
+
+```powershell
+# 预演双端部署计划（不执行任何外部命令、不发网络请求）
+node <project-root>/scripts/deploy-site.mjs --target both --domain <自定义主域名> --pages-domain <GitHub Pages 镜像域名> --dry-run --json
+
+# 只部署 GitHub Pages（pages.yml 自动同步 docs:sync + site:check 后发布）
+node <project-root>/scripts/deploy-site.mjs --target github-pages
+
+# 只部署 Cloudflare Pages（绑定自定义域名）
+node <project-root>/scripts/deploy-site.mjs --target cloudflare --domain <自定义主域名>
+
+# 双端一起部署：Cloudflare 绑定 --domain，GitHub Pages 镜像写 docs/CNAME 为 --pages-domain
+node <project-root>/scripts/deploy-site.mjs --target both --domain <自定义主域名> --pages-domain <GitHub Pages 镜像域名>
+```
+
+- `--target github-pages|cloudflare|both`：通道选择；双端部署时 `--domain` 专指 Cloudflare 主站，GitHub Pages 镜像用 `--pages-domain` 单独指定，**不要把同一个域名同时绑到两端**。
+- **Cloudflare 工具红线**：项目根无 `wrangler.toml` / `wrangler.jsonc` 时脚本使用 `cf` CLI；只有存在 Wrangler 配置时才使用 `wrangler`。
+- 实发后脚本会对目标 URL 做 HTTPS 200 核验（最多重试 10 次）；`--skip-verify` 仅用于应急。
+- 包装入口（支持任意目录绝对路径调用）：
+  - Windows PowerShell：`powershell -NoProfile -ExecutionPolicy Bypass -File "<project-root>\deploy-site.ps1" -Target both -Domain <自定义主域名> -PagesDomain <镜像域名>`
+  - cmd：`<project-root>\deploy-site.cmd -Target both -Domain <自定义主域名>`
+  - macOS / Linux / Git Bash：`sh <project-root>/deploy-site.sh --target both --domain <自定义主域名>`
+  - 仅双端部署：`<project-root>\scripts\release-both.cmd --domain <自定义主域名>`
+
+### 8.4 一键「发版 + 双托管部署」
+
+```powershell
+# 先按 CI-First 发版（默认 split），成功后自动双端部署并做 HTTPS 200 核验；任一步失败即中止
+powershell -NoProfile -ExecutionPolicy Bypass -File "<project-root>\release-and-deploy.ps1" -Mode split -Domain <自定义主域名>
+```
+
+### 8.5 Cloudflare Actions 与 CI-First 规则
+
+- `.github/workflows/deploy-cloudflare-pages.yml` 部署前运行 `npm run docs:sync` 与 `npm run site:check`；缺少 `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` 时会输出 `::error::` 并 `exit 1`，**不会静默跳过**。
+- 自定义域名通过仓库变量 `CLOUDFLARE_PAGES_DOMAIN` 绑定（Actions 中执行 `pages domain add`）；DNS 要求 CNAME 指向 Cloudflare Pages 项目、Proxy On、SSL `Full (strict)`。
+- `scripts/release.mjs` 默认 `waitCi`：`split` / `github` 模式缺少 `gh` CLI 时拒绝盲发 npm；云端绿灯后必须通过 `verifyGithubReleaseAssets` 拉取 Release 的 `SHA256SUMS.txt`，核验 `REQUIRED_RELEASE_ASSETS` 全部在列且可下载，缺项或 404 立即阻断 `npm publish`。应急开关仅限 `--no-wait-ci` / `--skip-release-verify`（`release.ps1` 对应 `-NoWaitCi` / `-SkipReleaseVerify`）。
+- 仓库根 `package.json` 提供 `deploy:site` / `deploy:github` / `deploy:cloudflare` / `deploy:both` / `deploy:dry` / `secrets` / `secrets:dry` / `test:deploy` 快捷脚本；`scripts/site-check.mjs` 的 `dual-deploy` 门禁与 `scripts/dual-deploy-gate.test.mjs` 负向测试守护上述契约。
