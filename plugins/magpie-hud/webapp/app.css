@@ -356,14 +356,38 @@ h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: -0.015em; }
   padding: 8px 9px;
   border-radius: var(--r-md);
   border: 1px solid transparent;
+  border-left: 3px solid transparent;
   cursor: pointer;
   transition: background 120ms ease, border-color 120ms ease;
 }
+.s-row.is-running { border-left-color: var(--ok); background: color-mix(in srgb, var(--ok) 5%, transparent); }
+.s-row.is-waiting { border-left-color: var(--warn); background: color-mix(in srgb, var(--warn) 7%, transparent); }
 .s-row:hover { background: var(--card-2); }
 .s-row.selected { background: var(--primary-soft); border-color: rgba(59, 130, 246, 0.35); }
-.s-row-title { font-size: 12.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.s-row-sub { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.s-row-title-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.s-plat-pill {
+  flex: none;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.25;
+  padding: 1px 6px;
+  border-radius: 5px;
+  color: var(--eng-color, var(--primary));
+  background: color-mix(in srgb, var(--eng-color, var(--primary)) 15%, transparent);
+  border: 1px solid color-mix(in srgb, var(--eng-color, var(--primary)) 34%, transparent);
+  white-space: nowrap;
+}
+.s-row-title { font-size: 12.5px; font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.s-row-sub { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
 .s-row-end { display: flex; align-items: center; gap: 6px; flex: none; }
+.chip-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  display: inline-block;
+  margin-right: 4px;
+  vertical-align: middle;
+}
 
 .s-pager {
   display: flex;
@@ -615,6 +639,15 @@ h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: -0.015em; }
   border-top-color: transparent;
   background: rgba(9, 11, 16, 0.96);
   padding: 4px 10px;
+}
+.hp-pill.mode-notch.is-floating {
+  border-radius: 999px;
+  border-top-color: rgba(255, 255, 255, 0.16);
+}
+.hp-pill.is-vertical {
+  flex-direction: column;
+  padding: 6px 5px;
+  border-radius: 12px;
 }
 .hp-wing { display: flex; align-items: center; gap: 4px; }
 .hp-notch-cut { width: 42px; height: 12px; border-radius: 0 0 6px 6px; background: #000; }
@@ -1747,4 +1780,77 @@ html.embedded body { max-height: var(--panel-max, 680px); overflow-y: auto; }
   }
   .s-nav-item { flex: none; padding: 6px 10px; }
   .s-nav-item span { display: none; }
+}
+
+/* ── 工作区与多 Bot 群聊协作中心 ─────────────────────────── */
+.collab-grid {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 12px;
+  min-height: calc(100vh - 110px);
+}
+.collab-grid.with-drawer { grid-template-columns: 260px minmax(0, 1fr) 230px; }
+.collab-rail, .collab-stage, .collab-drawer {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.collab-sec-hdr { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; color: var(--fg-2); }
+.collab-list { display: flex; flex-direction: column; gap: 4px; max-height: 220px; overflow-y: auto; }
+.collab-item, .collab-file, .collab-host-sel {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+}
+.collab-item:hover, .collab-file:hover, .collab-host-sel:hover { background: var(--card-2); }
+.collab-item.on, .collab-host-sel.on { background: var(--primary-soft); color: var(--primary); border-color: color-mix(in srgb, var(--primary) 30%, transparent); }
+.collab-item-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.collab-bot-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 6px; border-radius: var(--r-sm); background: var(--card-2); }
+.collab-bot-info { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1 1 auto; font-size: 12px; }
+.collab-bot-ops { display: flex; align-items: center; gap: 4px; flex: none; }
+.collab-form { display: grid; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card-2); }
+.collab-input, .collab-textarea {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-size: 12px;
+  padding: 6px 8px;
+}
+.collab-checks { display: grid; gap: 4px; max-height: 110px; overflow-y: auto; }
+.collab-check { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--fg-2); }
+.collab-empty { font-size: 11.5px; padding: 6px; }
+.collab-stage-hdr { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.collab-stage-title { display: grid; gap: 2px; min-width: 0; }
+.collab-timeline { flex: 1 1 auto; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; max-height: 55vh; padding-right: 4px; }
+.collab-msg { padding: 9px 11px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--card-2); display: grid; gap: 6px; }
+.collab-msg.mine { background: var(--primary-soft); border-color: color-mix(in srgb, var(--primary) 28%, transparent); }
+.collab-msg-top { display: flex; align-items: center; gap: 7px; font-size: 12px; }
+.collab-msg-top .muted { margin-left: auto; font-size: 11px; }
+.collab-msg-body { margin: 0; white-space: pre-wrap; word-break: break-word; font: 12.5px/1.5 var(--font); color: var(--fg); }
+.collab-chips, .collab-mentions { display: flex; flex-wrap: wrap; gap: 5px; }
+.collab-composer { border-top: 1px solid var(--line); padding-top: 8px; display: grid; gap: 7px; }
+.collab-composer-tools { display: flex; align-items: center; gap: 8px; }
+.collab-composer-tools .collab-input { max-width: 220px; }
+.new-session-bar { grid-template-columns: 160px minmax(0, 1fr) minmax(0, 1.2fr) auto; align-items: center; margin-bottom: 10px; }
+@media (max-width: 1060px) {
+  .collab-grid, .collab-grid.with-drawer { grid-template-columns: minmax(0, 1fr); }
+  .new-session-bar { grid-template-columns: minmax(0, 1fr); }
 }

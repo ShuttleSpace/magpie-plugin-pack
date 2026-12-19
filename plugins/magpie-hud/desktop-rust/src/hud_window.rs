@@ -62,7 +62,7 @@ pub fn run_selftest_chrome() -> ! {
         .with_always_on_top(true)
         .with_transparent(true)
         .with_visible(false)
-        .with_min_inner_size(LogicalSize::new(56.0, 40.0))
+        .with_min_inner_size(LogicalSize::new(52.0, 34.0))
         .with_inner_size(LogicalSize::new(220.0, 64.0));
     #[cfg(windows)]
     {
@@ -148,7 +148,7 @@ pub fn build_hud_window(
         .with_always_on_top(cfg.always_on_top)
         .with_transparent(true)
         .with_visible(false)
-        .with_min_inner_size(LogicalSize::new(56.0, 40.0))
+        .with_min_inner_size(LogicalSize::new(52.0, 34.0))
         .with_inner_size(LogicalSize::new(width, init_h))
         .with_position(top_center(width));
     #[cfg(windows)]
@@ -212,6 +212,7 @@ pub fn build_hud_webview(
                     st.drag_request.set(Some(Instant::now()));
                 }
                 Ipc::Resize { w, h: want_h, mode: ipc_mode, position: ipc_pos } => {
+                    let is_vbar_req = ipc_mode.as_deref() == Some("bar-vertical");
                     if let Some(m) = ipc_mode {
                         *st.current_mode.borrow_mut() = settings::normalize_mode(&m).to_string();
                     }
@@ -221,11 +222,17 @@ pub fn build_hud_webview(
                         }
                     }
                     let old_w = logical_width(&win);
+                    let old_h = logical_height(&win);
                     let raw_w = w.unwrap_or(old_w);
                     let (mon, work) = mon_work_for_window(&win);
                     let mode_str = st.current_mode.borrow().clone();
                     let pos_str = st.current_position.borrow().clone();
-                    let (width, want_h) = settings::clamp_size_for_work(work, raw_w, want_h, &mode_str);
+                    let clamp_mode = if is_vbar_req || (mode_str == "bar" && matches!(pos_str.as_str(), "left" | "right")) {
+                        "bar-vertical"
+                    } else {
+                        mode_str.as_str()
+                    };
+                    let (width, want_h) = settings::clamp_size_for_work(work, raw_w, want_h, clamp_mode);
                     st.height.set(want_h);
                     if w.is_some() {
                         st.dyn_width.set(width);
@@ -239,7 +246,7 @@ pub fn build_hud_webview(
                             "right" | "top-right" | "bottom-right" => work.right() - width - settings::MARGIN,
                             "top-center" | "bottom-center" => work.x + (work.w - width) / 2.0,
                             _ => {
-                                if (width - old_w).abs() > 2.0 {
+                                if (width - old_w).abs() > 1.0 {
                                     cur_x - (width - old_w) / 2.0
                                 } else {
                                     cur_x
@@ -251,12 +258,27 @@ pub fn build_hud_webview(
                         } else {
                             work.x
                         };
-                        let ny = if mode_str == "notch" {
+                        let ny = if mode_str == "notch"
+                            && (pos_str.starts_with("top") || (pos_str == "custom" && cur_y <= mon.y + 4.0))
+                        {
                             mon.y
                         } else if pos_str.starts_with("bottom") {
                             work.bottom() - want_h - settings::MARGIN
                         } else if pos_str.starts_with("top") {
                             work.y + settings::MARGIN
+                        } else if matches!(pos_str.as_str(), "left" | "right") {
+                            let cur_cy = cur_y + old_h / 2.0;
+                            let work_cy = work.y + work.h / 2.0;
+                            let target_y = if (cur_cy - work_cy).abs() <= settings::CENTER_SNAP_RADIUS {
+                                work_cy - want_h / 2.0
+                            } else {
+                                cur_cy - want_h / 2.0
+                            };
+                            if want_h + 2.0 * settings::MARGIN <= work.h {
+                                target_y.clamp(work.y + settings::MARGIN, work.bottom() - want_h - settings::MARGIN)
+                            } else {
+                                work.y
+                            }
                         } else if want_h + 2.0 * settings::MARGIN <= work.h {
                             cur_y.clamp(work.y + settings::MARGIN, work.bottom() - want_h - settings::MARGIN)
                         } else {
@@ -317,6 +339,12 @@ pub fn spawn_native_notify(port: u16, title: String, body: String) {
 pub fn logical_width(window: &Window) -> f64 {
     let scale = window.scale_factor();
     window.inner_size().width as f64 / scale
+}
+
+/// 窗口当前高度（逻辑像素）
+pub fn logical_height(window: &Window) -> f64 {
+    let scale = window.scale_factor();
+    window.inner_size().height as f64 / scale
 }
 
 /// HUD 拖动落点观察器。
@@ -451,7 +479,8 @@ pub fn apply_geometry(window: &Window, cfg: &settings::Settings, dyn_width: f64,
             settings::Rect { x: 0.0, y: 0.0, w: 1920.0, h: 1080.0 },
         ),
     };
-    let (w, h) = settings::clamp_size_for_work(work, raw_w, raw_h, eff_mode);
+    let clamp_mode = if cfg.is_vertical_bar() { "bar-vertical" } else { eff_mode };
+    let (w, h) = settings::clamp_size_for_work(work, raw_w, raw_h, clamp_mode);
     let (x, y) = cfg.place_with_size(mon, work, w, h);
     platform::set_window_bounds(window, x, y, w, h);
 }
@@ -560,6 +589,7 @@ pub fn commit_drag_placed(
     port: u16,
 ) {
     let mode_changed = placed.snap.hud_mode != cfg.hud_mode;
+    let pos_changed = placed.snap.position != cfg.position;
     cfg.position = placed.snap.position.clone();
     cfg.hud_mode = placed.snap.hud_mode.clone();
     cfg.notch = placed.snap.notch;
@@ -570,11 +600,13 @@ pub fn commit_drag_placed(
     cfg.height = (placed.snap.h.round() as i32).clamp(120, 900);
     *hud_st.current_mode.borrow_mut() = cfg.effective_mode().to_string();
     *hud_st.current_position.borrow_mut() = cfg.position.clone();
-    if placed.snap.snapped || mode_changed {
+    if placed.snap.snapped || mode_changed || placed.snap.orientation_changed || pos_changed {
         let patch = serde_json::json!({
             "hudMode": placed.snap.hud_mode,
             "position": placed.snap.position,
             "notch": placed.snap.notch,
+            "x": cfg.x,
+            "y": cfg.y,
         });
         if let Some(wv) = webview {
             let _ = wv.evaluate_script(&format!(

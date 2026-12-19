@@ -5,12 +5,12 @@
 
 use crate::mouse_lease::{MAX_LEASE_MS, MIN_LEASE_MS};
 
-/// 收起态高度：一条状态栏。页面脚本量到真实高度后会立刻报一次，覆盖这个值。
-pub const BAR_H: f64 = 56.0;
+/// 收起态高度：超薄横条。页面脚本量到真实高度后会立刻报一次，覆盖这个值。
+pub const BAR_H: f64 = 40.0;
 /// 尺寸上下限：小于它窗口就点不中，大于它一定超出任何工作区
-pub const MIN_W: f64 = 64.0;
+pub const MIN_W: f64 = 52.0;
 pub const MAX_W: f64 = 900.0;
-pub const MIN_H: f64 = 40.0;
+pub const MIN_H: f64 = 34.0;
 pub const MAX_H: f64 = 900.0;
 
 /// 页面发来的一条 IPC 指令（已校验过来源与范围）。

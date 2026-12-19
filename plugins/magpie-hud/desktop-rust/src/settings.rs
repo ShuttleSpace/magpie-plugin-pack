@@ -57,7 +57,7 @@ impl Default for Settings {
             always_on_top: true,
             edge_snap: true,
             edge_snap_threshold: 28,
-            edge_auto_orient: false,
+            edge_auto_orient: true,
             snap_left: true,
             snap_right: true,
             snap_top: true,
@@ -102,7 +102,7 @@ pub fn parse_settings(body: &str) -> Option<Settings> {
     if let Some(th) = v.get("edgeSnapThreshold").and_then(|x| x.as_i64()) {
         s.edge_snap_threshold = (th as i32).clamp(8, 96);
     }
-    s.edge_auto_orient = v.get("edgeAutoOrient").and_then(|x| x.as_bool()).unwrap_or(false);
+    s.edge_auto_orient = v.get("edgeAutoOrient").and_then(|x| x.as_bool()).unwrap_or(true);
     if let Some(edges) = v.get("edgeSnapEdges").and_then(|x| x.as_object()) {
         s.snap_left = edges.get("left").and_then(|x| x.as_bool()).unwrap_or(true);
         s.snap_right = edges.get("right").and_then(|x| x.as_bool()).unwrap_or(true);
@@ -237,13 +237,22 @@ impl Settings {
         }
     }
 
+    pub fn is_vertical_bar(&self) -> bool {
+        self.effective_mode() == "bar"
+            && self.edge_auto_orient
+            && matches!(self.position.as_str(), "left" | "right")
+    }
+
     pub fn initial_size_f(&self) -> (f64, f64) {
         if !self.auto_shape && self.width > 0 && self.height > 0 {
             return self.size_f();
         }
+        if self.is_vertical_bar() {
+            return (62.0, 220.0);
+        }
         match self.effective_mode() {
-            "notch" => (540.0, 50.0),
-            _ => (380.0, 52.0),
+            "notch" => (280.0, 38.0),
+            _ => (340.0, 40.0),
         }
     }
 
@@ -293,9 +302,12 @@ impl Settings {
         } else {
             x = work.x; // 窗口比工作区还宽：贴左，宁可右边出血也不留负边距
         }
-        // 刘海模式贴物理顶端（任务栏在底部/侧边时它才是真正的「顶」），不走 margin
+        // 刘海模式在顶部停靠或紧贴顶部拖放时贴物理顶端，其余位置（自由悬浮/底部/左右）正常留在工作区内
         let is_notch = self.notch || self.hud_mode == "notch";
-        if is_notch && !matches!(self.position.as_str(), "custom" | "left" | "right" | "bottom-left" | "bottom-center" | "bottom-right") {
+        if is_notch
+            && (matches!(self.position.as_str(), "top-center" | "top-left" | "top-right")
+                || (self.position == "custom" && (self.y as f64) <= mon.y + 4.0))
+        {
             y = mon.y;
         } else if h + 2.0 * MARGIN <= work.h {
             y = y.clamp(work.y + MARGIN, work.bottom() - h - MARGIN);
@@ -332,25 +344,34 @@ impl Rect {
 
 /// 贴边留白。8px 让 HUD 不贴着屏幕边缘（Windows 贴边会触发贴靠手势/圆角裁切）。
 pub const MARGIN: f64 = 8.0;
+/// 上下左右四条边框中心点磁吸归位半径（逻辑 px，约 5px 触发精准居中）。
+pub const CENTER_SNAP_RADIUS: f64 = 6.0;
 
 /// 按当前所在显示器的工作区（逻辑像素）和 HUD 形态做尺寸自适应封顶，
 /// 确保小屏/高 DPI 缩放、竖屏、多屏环境下不超长、侧边不过高、且不溢出屏幕。
 pub fn clamp_size_for_work(work: Rect, w: f64, h: f64, mode: &str) -> (f64, f64) {
-    let max_work_w = (work.w - 2.0 * MARGIN).max(64.0);
-    let max_work_h = (work.h - 2.0 * MARGIN).max(40.0);
-    let (cap_w, cap_h) = match normalize_mode(mode) {
-        "notch" => (
-            (work.w * 0.56).clamp(440.0, 700.0),
-            (work.h * 0.72).clamp(240.0, 600.0),
-        ),
-        _ => (
-            (work.w * 0.50).clamp(320.0, 640.0),
-            (work.h * 0.72).clamp(240.0, 600.0),
-        ),
+    let max_work_w = (work.w - 2.0 * MARGIN).max(52.0);
+    let max_work_h = (work.h - 2.0 * MARGIN).max(34.0);
+    let (cap_w, cap_h) = if mode == "bar-vertical" {
+        (
+            (work.w * 0.48).clamp(320.0, 520.0),
+            (work.h * 0.78).clamp(240.0, 680.0),
+        )
+    } else {
+        match normalize_mode(mode) {
+            "notch" => (
+                (work.w * 0.56).clamp(380.0, 700.0),
+                (work.h * 0.72).clamp(240.0, 600.0),
+            ),
+            _ => (
+                (work.w * 0.50).clamp(320.0, 640.0),
+                (work.h * 0.72).clamp(240.0, 600.0),
+            ),
+        }
     };
     (
-        w.clamp(64.0, cap_w.min(max_work_w)),
-        h.clamp(40.0, cap_h.min(max_work_h)),
+        w.clamp(52.0, cap_w.min(max_work_w)),
+        h.clamp(34.0, cap_h.min(max_work_h)),
     )
 }
 
@@ -364,6 +385,7 @@ pub struct SnapOutcome {
     pub w: f64,
     pub h: f64,
     pub snapped: bool,
+    pub orientation_changed: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -374,11 +396,10 @@ enum SnapEdge {
     Bottom,
 }
 
-/// 拖动松手后计算四边磁吸（v8 严格双形态收敛：始终保持常规屏 bar 或刘海屏 notch，绝不强转竖条 dock）：
-///   - 靠近上边缘 → 贴顶吸附（若原为刘海则保留 notch 居中贴物理顶，否则按横向位置吸 top-left/center/right）；
-///   - 靠近下边缘 → 贴底吸附为 bottom-left/center/right（常规屏 bar）；
-///   - 靠近左/右边缘 → 贴左/贴右对齐但保持横向胶囊尺寸（bar）；
-///   - 停在中间区域 → custom（常规屏 bar）。
+/// 拖动松手后计算定位与形态变化：
+///   1. 全形态（常规屏 bar / 竖状屏 / 刘海屏 notch）均支持随意拖放至任意位置，不强降级形态；
+///   2. 当窗口对应边中点距离屏幕上/下/左/右四条边框的中心点 ≤ CENTER_SNAP_RADIUS（~5-6px）时，自动归位居中；
+///   3. 常规屏（bar 且开启 edge_auto_orient）触碰左/右边框时自动变为竖状屏（62px 宽），拖离左/右边框自动恢复薄横屏（40px 高）。
 pub fn snap_after_drag(
     mon: Rect,
     work: Rect,
@@ -388,100 +409,150 @@ pub fn snap_after_drag(
     h: f64,
     cfg: &Settings,
 ) -> SnapOutcome {
-    let thresh = cfg.edge_snap_threshold.clamp(8, 96) as f64;
-    let dist_left = placed_x - work.x;
-    let dist_right = work.right() - (placed_x + w);
-    let dist_top = placed_y - work.y;
-    let dist_bottom = work.bottom() - (placed_y + h);
+    let keep_notch = cfg.hud_mode == "notch" || cfg.notch;
+    let mode_str = if keep_notch { "notch" } else { "bar" }.to_string();
+    let was_vertical = cfg.is_vertical_bar();
 
-    let mut chosen: Option<(SnapEdge, f64)> = None;
+    let work_cx = work.x + work.w / 2.0;
+    let work_cy = work.y + work.h / 2.0;
+    let win_cx = placed_x + w / 2.0;
+    let win_cy = placed_y + h / 2.0;
+
+    // 1. 检测四条边框的中心点（距中心点 ~5-6px 自动精准归位居中）
+    let mut center_hit: Option<(SnapEdge, f64)> = None;
     if cfg.edge_snap {
-        let candidates = [
-            (cfg.snap_top, SnapEdge::Top, dist_top),
-            (cfg.snap_bottom, SnapEdge::Bottom, dist_bottom),
-            (cfg.snap_left, SnapEdge::Left, dist_left),
-            (cfg.snap_right, SnapEdge::Right, dist_right),
+        let top_anchor = if keep_notch { mon.y } else { work.y + MARGIN };
+        let d_top = (win_cx - work_cx)
+            .hypot((placed_y - work.y).max(0.0))
+            .min((win_cx - work_cx).hypot(placed_y - top_anchor));
+
+        let win_bot = placed_y + h;
+        let d_bottom = (win_cx - work_cx)
+            .hypot((work.bottom() - win_bot).max(0.0))
+            .min((win_cx - work_cx).hypot(win_bot - (work.bottom() - MARGIN)));
+
+        let d_left = (placed_x - work.x)
+            .max(0.0)
+            .hypot(win_cy - work_cy)
+            .min((placed_x - (work.x + MARGIN)).hypot(win_cy - work_cy));
+
+        let win_right = placed_x + w;
+        let d_right = (work.right() - win_right)
+            .max(0.0)
+            .hypot(win_cy - work_cy)
+            .min((win_right - (work.right() - MARGIN)).hypot(win_cy - work_cy));
+
+        let center_candidates = [
+            (cfg.snap_top, SnapEdge::Top, d_top),
+            (cfg.snap_bottom, SnapEdge::Bottom, d_bottom),
+            (cfg.snap_left, SnapEdge::Left, d_left),
+            (cfg.snap_right, SnapEdge::Right, d_right),
         ];
-        for (enabled, edge, dist) in candidates {
-            if !enabled || dist > thresh {
+        for (enabled, edge, dist) in center_candidates {
+            if !enabled || dist > CENTER_SNAP_RADIUS {
                 continue;
             }
-            if chosen.map(|(_, best)| dist < best).unwrap_or(true) {
-                chosen = Some((edge, dist));
+            if center_hit.map(|(_, best)| dist < best).unwrap_or(true) {
+                center_hit = Some((edge, dist));
             }
         }
     }
 
-    let cx = placed_x + w / 2.0;
-    let cy = placed_y + h / 2.0;
-    let rel_x = ((cx - work.x) / work.w.max(1.0)).clamp(0.0, 1.0);
+    let horizontal_restore_w = if was_vertical { 340.0 } else { w };
+    let horizontal_restore_h = if was_vertical { 40.0 } else { h };
+    let vertical_w = 62.0;
+    let vertical_h = if was_vertical { h } else { 220.0 };
 
-    let (position, hud_mode, notch, raw_w, raw_h, raw_x, raw_y, snapped) = match chosen {
-        Some((SnapEdge::Left, _)) => {
-            let ny = cy - h / 2.0;
-            ("left".to_string(), "bar".to_string(), false, w, h, work.x + MARGIN, ny, true)
-        }
-        Some((SnapEdge::Right, _)) => {
-            let ny = cy - h / 2.0;
-            (
-                "right".to_string(),
-                "bar".to_string(),
-                false,
-                w,
-                h,
-                work.right() - w - MARGIN,
-                ny,
-                true,
-            )
-        }
+    let (position, will_be_vertical, raw_w, raw_h, raw_x, raw_y, snapped) = match center_hit {
         Some((SnapEdge::Top, _)) => {
-            let keep_notch = cfg.hud_mode == "notch" || cfg.notch;
-            let next_mode = if keep_notch { "notch" } else { "bar" }.to_string();
-            let pos = if keep_notch {
-                "top-center"
-            } else if rel_x < 0.28 {
-                "top-left"
-            } else if rel_x > 0.72 {
-                "top-right"
-            } else {
-                "top-center"
-            };
-            let nx = match pos {
-                "top-left" => work.x + MARGIN,
-                "top-right" => work.right() - w - MARGIN,
-                _ => work.x + (work.w - w) / 2.0,
-            };
+            let (tw, th) = (horizontal_restore_w, horizontal_restore_h);
+            let nx = work_cx - tw / 2.0;
             let ny = if keep_notch { mon.y } else { work.y + MARGIN };
-            (pos.to_string(), next_mode, keep_notch, w, h, nx, ny, true)
+            ("top-center".to_string(), false, tw, th, nx, ny, true)
         }
         Some((SnapEdge::Bottom, _)) => {
-            let pos = if rel_x < 0.28 {
-                "bottom-left"
-            } else if rel_x > 0.72 {
-                "bottom-right"
-            } else {
-                "bottom-center"
-            };
-            let nx = match pos {
-                "bottom-left" => work.x + MARGIN,
-                "bottom-right" => work.right() - w - MARGIN,
-                _ => work.x + (work.w - w) / 2.0,
-            };
-            let ny = work.bottom() - h - MARGIN;
-            (pos.to_string(), "bar".to_string(), false, w, h, nx, ny, true)
+            let (tw, th) = (horizontal_restore_w, horizontal_restore_h);
+            let nx = work_cx - tw / 2.0;
+            let ny = work.bottom() - th - MARGIN;
+            ("bottom-center".to_string(), false, tw, th, nx, ny, true)
+        }
+        Some((SnapEdge::Left, _)) => {
+            let vert = !keep_notch && cfg.edge_auto_orient;
+            let (tw, th) = if vert { (vertical_w, vertical_h) } else { (w, h) };
+            let nx = work.x + MARGIN;
+            let ny = work_cy - th / 2.0;
+            ("left".to_string(), vert, tw, th, nx, ny, true)
+        }
+        Some((SnapEdge::Right, _)) => {
+            let vert = !keep_notch && cfg.edge_auto_orient;
+            let (tw, th) = if vert { (vertical_w, vertical_h) } else { (w, h) };
+            let nx = work.right() - tw - MARGIN;
+            let ny = work_cy - th / 2.0;
+            ("right".to_string(), vert, tw, th, nx, ny, true)
         }
         None => {
-            ("custom".to_string(), "bar".to_string(), false, w, h, placed_x, placed_y, false)
+            // 2. 常规屏触碰左/右边框 → 自动变为竖状屏（若垂直距中点也在 6px 内则同步居中）
+            let thresh = cfg.edge_snap_threshold.clamp(8, 96) as f64;
+            let dist_left = placed_x - work.x;
+            let dist_right = work.right() - (placed_x + w);
+            if cfg.edge_snap && !keep_notch && cfg.edge_auto_orient {
+                let hit_left = cfg.snap_left && dist_left <= thresh;
+                let hit_right = cfg.snap_right && dist_right <= thresh;
+                if hit_left && (!hit_right || dist_left <= dist_right) {
+                    let ny = if (win_cy - work_cy).abs() <= CENTER_SNAP_RADIUS {
+                        work_cy - vertical_h / 2.0
+                    } else {
+                        win_cy - vertical_h / 2.0
+                    };
+                    (
+                        "left".to_string(),
+                        true,
+                        vertical_w,
+                        vertical_h,
+                        work.x + MARGIN,
+                        ny,
+                        true,
+                    )
+                } else if hit_right {
+                    let ny = if (win_cy - work_cy).abs() <= CENTER_SNAP_RADIUS {
+                        work_cy - vertical_h / 2.0
+                    } else {
+                        win_cy - vertical_h / 2.0
+                    };
+                    (
+                        "right".to_string(),
+                        true,
+                        vertical_w,
+                        vertical_h,
+                        work.right() - vertical_w - MARGIN,
+                        ny,
+                        true,
+                    )
+                } else {
+                    // 3. 自由停放：若刚从竖状屏拖离边框，自动恢复薄横屏
+                    let (tw, th) = (horizontal_restore_w, horizontal_restore_h);
+                    let nx = if was_vertical { win_cx - tw / 2.0 } else { placed_x };
+                    let ny = if was_vertical { win_cy - th / 2.0 } else { placed_y };
+                    ("custom".to_string(), false, tw, th, nx, ny, false)
+                }
+            } else {
+                // 3. 刘海屏或关闭自动转向：全屏自由移动停放，保留原形态
+                let (tw, th) = (horizontal_restore_w, horizontal_restore_h);
+                let nx = if was_vertical { win_cx - tw / 2.0 } else { placed_x };
+                let ny = if was_vertical { win_cy - th / 2.0 } else { placed_y };
+                ("custom".to_string(), false, tw, th, nx, ny, false)
+            }
         }
     };
 
-    let (cw, ch) = clamp_size_for_work(work, raw_w, raw_h, &hud_mode);
+    let clamp_mode = if will_be_vertical { "bar-vertical" } else { mode_str.as_str() };
+    let (cw, ch) = clamp_size_for_work(work, raw_w, raw_h, clamp_mode);
     let final_x = if cw + 2.0 * MARGIN <= work.w {
         raw_x.clamp(work.x + MARGIN, work.right() - cw - MARGIN)
     } else {
         work.x
     };
-    let final_y = if notch && position == "top-center" {
+    let final_y = if keep_notch && (position == "top-center" || (position == "custom" && raw_y <= mon.y + 4.0)) {
         mon.y
     } else if ch + 2.0 * MARGIN <= work.h {
         raw_y.clamp(work.y + MARGIN, work.bottom() - ch - MARGIN)
@@ -491,13 +562,14 @@ pub fn snap_after_drag(
 
     SnapOutcome {
         position,
-        hud_mode,
-        notch,
+        hud_mode: mode_str,
+        notch: keep_notch,
         x: final_x,
         y: final_y,
         w: cw,
         h: ch,
         snapped,
+        orientation_changed: will_be_vertical != was_vertical,
     }
 }
 
@@ -642,54 +714,105 @@ mod placement_tests {
         assert_eq!(by, 1040.0 - 160.0 - 8.0);
 
         let cfg = Settings::default();
-        // 拖出左边界 → 自动吸附左侧并始终保持常规屏横向 bar（不再强转竖条 dock）
-        let s_left = snap_after_drag(mon, work, -35.0, 320.0, 380.0, 52.0, &cfg);
+        // 1) 常规屏拖出左边界 → 自动吸附左侧并变为竖状屏（62×220）
+        let s_left = snap_after_drag(mon, work, -10.0, 320.0, 340.0, 40.0, &cfg);
         assert!(s_left.snapped);
+        assert!(s_left.orientation_changed);
         assert_eq!(s_left.position, "left");
         assert_eq!(s_left.hud_mode, "bar");
         assert_eq!(s_left.x, 8.0);
-        assert_eq!(s_left.w, 380.0);
+        assert_eq!(s_left.w, 62.0);
+        assert_eq!(s_left.h, 220.0);
 
-        // 拖出右边界 → 自动吸附右侧并保持常规屏 bar
-        let s_right = snap_after_drag(mon, work, 1580.0, 300.0, 380.0, 52.0, &cfg);
+        // 2) 常规屏拖出右边界 → 自动吸附右侧并变为竖状屏（62×220）
+        let s_right = snap_after_drag(mon, work, 1600.0, 300.0, 340.0, 40.0, &cfg);
         assert!(s_right.snapped);
+        assert!(s_right.orientation_changed);
         assert_eq!(s_right.position, "right");
         assert_eq!(s_right.hud_mode, "bar");
-        assert_eq!(s_right.x, 1920.0 - s_right.w - 8.0);
+        assert_eq!(s_right.x, 1920.0 - 62.0 - 8.0);
+        assert_eq!(s_right.w, 62.0);
 
-        // 拖到底部边界 → 自动吸附 bottom-center + 常规屏 bar
-        let s_bot = snap_after_drag(mon, work, 770.0, 976.0, 380.0, 52.0, &cfg);
-        assert!(s_bot.snapped);
-        assert_eq!(s_bot.position, "bottom-center");
-        assert_eq!(s_bot.hud_mode, "bar");
-        assert_eq!(s_bot.y, 1040.0 - s_bot.h - 8.0);
+        // 3) 竖状屏拖回屏幕中间 → 自动恢复超薄横屏（340×40）并自由定位
+        let left_cfg = Settings { position: "left".into(), ..Settings::default() };
+        let s_restore = snap_after_drag(mon, work, 520.0, 300.0, 62.0, 220.0, &left_cfg);
+        assert!(!s_restore.snapped);
+        assert!(s_restore.orientation_changed);
+        assert_eq!(s_restore.position, "custom");
+        assert_eq!(s_restore.w, 340.0);
+        assert_eq!(s_restore.h, 40.0);
 
-        // 刘海模式拖到顶部中央 → 保留 notch 并紧贴物理顶
+        // 4) 四边中心点 ~5px 磁吸居中（上/下/左/右四中心点全覆盖）
+        // 上边中心：work_cx=960, 窗口中心 964 (dx=4px), y=5 -> 自动归位 top-center
+        let s_top_c = snap_after_drag(mon, work, 964.0 - 170.0, 5.0, 340.0, 40.0, &cfg);
+        assert!(s_top_c.snapped);
+        assert_eq!(s_top_c.position, "top-center");
+        assert_eq!(s_top_c.x, (1920.0 - 340.0) / 2.0);
+        assert_eq!(s_top_c.y, 8.0);
+
+        // 下边中心：work_cx=960, 窗口中心 956 (dx=4px), bottom 距底边 4px -> 自动归位 bottom-center
+        let s_bot_c = snap_after_drag(mon, work, 956.0 - 170.0, 1040.0 - 40.0 - 4.0, 340.0, 40.0, &cfg);
+        assert!(s_bot_c.snapped);
+        assert_eq!(s_bot_c.position, "bottom-center");
+        assert_eq!(s_bot_c.x, (1920.0 - 340.0) / 2.0);
+        assert_eq!(s_bot_c.y, 1040.0 - 40.0 - 8.0);
+
+        // 左边中心：work_cy=520, 窗口中心 524 (dy=4px), x=4 -> 自动归位左侧垂直居中
+        let s_left_c = snap_after_drag(mon, work, 4.0, 524.0 - 20.0, 340.0, 40.0, &cfg);
+        assert!(s_left_c.snapped);
+        assert_eq!(s_left_c.position, "left");
+        assert_eq!(s_left_c.x, 8.0);
+        assert_eq!(s_left_c.y, 520.0 - 220.0 / 2.0);
+
+        // 右边中心：work_cy=520, 窗口中心 517 (dy=3px), right 距右边 3px -> 自动归位右侧垂直居中
+        let s_right_c = snap_after_drag(mon, work, 1920.0 - 340.0 - 3.0, 517.0 - 20.0, 340.0, 40.0, &cfg);
+        assert!(s_right_c.snapped);
+        assert_eq!(s_right_c.position, "right");
+        assert_eq!(s_right_c.x, 1920.0 - 62.0 - 8.0);
+        assert_eq!(s_right_c.y, 520.0 - 220.0 / 2.0);
+
+        // 5) 距离中心点超过 6px（如 dx=40px 在顶部非中心）→ 自由停放，不强拉角落也不乱吸附
+        let s_top_free = snap_after_drag(mon, work, 300.0, 12.0, 340.0, 40.0, &cfg);
+        assert!(!s_top_free.snapped);
+        assert_eq!(s_top_free.position, "custom");
+        assert_eq!(s_top_free.x, 300.0);
+        assert_eq!(s_top_free.y, 12.0);
+
+        // 6) 刘海屏支持全屏随意移动且不降级为 bar；拖至四边中心 ~5px 自动归位居中
         let notch_cfg = Settings { hud_mode: "notch".into(), notch: true, ..Settings::default() };
-        let s_notch_top = snap_after_drag(mon, work, 690.0, 6.0, 540.0, 50.0, &notch_cfg);
+        let s_notch_top = snap_after_drag(mon, work, 963.0 - 140.0, 3.0, 280.0, 38.0, &notch_cfg);
         assert!(s_notch_top.snapped);
         assert_eq!(s_notch_top.position, "top-center");
         assert_eq!(s_notch_top.hud_mode, "notch");
         assert!(s_notch_top.notch);
         assert_eq!(s_notch_top.y, 0.0);
 
-        // 拖回屏幕中央 → custom + 常规屏 bar
-        let s_mid = snap_after_drag(mon, work, 760.0, 360.0, 380.0, 52.0, &notch_cfg);
-        assert!(!s_mid.snapped);
-        assert_eq!(s_mid.position, "custom");
-        assert_eq!(s_mid.hud_mode, "bar");
-        assert!(!s_mid.notch);
+        // 刘海屏拖到屏幕中央任意位置 → 保持 notch 自由悬浮，绝不强转 bar
+        let s_notch_mid = snap_after_drag(mon, work, 620.0, 360.0, 280.0, 38.0, &notch_cfg);
+        assert!(!s_notch_mid.snapped);
+        assert_eq!(s_notch_mid.position, "custom");
+        assert_eq!(s_notch_mid.hud_mode, "notch");
+        assert!(s_notch_mid.notch);
+        assert_eq!(s_notch_mid.x, 620.0);
+        assert_eq!(s_notch_mid.y, 360.0);
+
+        // 刘海屏拖到底部中心 ~5px → 保持 notch 并归位 bottom-center
+        let s_notch_bot = snap_after_drag(mon, work, 962.0 - 140.0, 1040.0 - 38.0 - 4.0, 280.0, 38.0, &notch_cfg);
+        assert!(s_notch_bot.snapped);
+        assert_eq!(s_notch_bot.position, "bottom-center");
+        assert_eq!(s_notch_bot.hud_mode, "notch");
+        assert!(s_notch_bot.notch);
 
         // 禁用左边缘吸附时不再吸左
         let mut no_left_cfg = Settings { snap_left: false, ..Settings::default() };
         no_left_cfg.hud_mode = "bar".into();
-        let s_no_left = snap_after_drag(mon, work, -20.0, 400.0, 380.0, 52.0, &no_left_cfg);
+        let s_no_left = snap_after_drag(mon, work, -20.0, 400.0, 340.0, 40.0, &no_left_cfg);
         assert_eq!(s_no_left.position, "custom");
         assert_eq!(s_no_left.hud_mode, "bar");
 
         // 总开关关闭时完全不吸附
         let off_cfg = Settings { edge_snap: false, ..Settings::default() };
-        let s_off = snap_after_drag(mon, work, 1600.0, 300.0, 380.0, 52.0, &off_cfg);
+        let s_off = snap_after_drag(mon, work, 1600.0, 300.0, 340.0, 40.0, &off_cfg);
         assert!(!s_off.snapped);
         assert_eq!(s_off.position, "custom");
         assert_eq!(s_off.hud_mode, "bar");
@@ -698,22 +821,27 @@ mod placement_tests {
     #[test]
     fn effective_mode_strictly_converges_to_bar_and_notch() {
         let (mon, work) = screen();
-        // 即使停靠左右，v8 双形态也保持 bar，绝不变成 dock
+        // 停靠左右且开启 edge_auto_orient → 保持 bar 形态但进入竖状屏尺寸 (62×220)
         let left_bar = Settings { position: "left".into(), hud_mode: "bar".into(), ..Settings::default() };
         assert_eq!(left_bar.effective_mode(), "bar");
-        assert_eq!(left_bar.initial_size_f(), (380.0, 52.0));
+        assert!(left_bar.is_vertical_bar());
+        assert_eq!(left_bar.initial_size_f(), (62.0, 220.0));
 
-        let (px, py) = left_bar.place_with_size(mon, work, 380.0, 52.0);
+        let (px, py) = left_bar.place_with_size(mon, work, 62.0, 220.0);
         assert_eq!(px, 8.0);
-        assert_eq!(py, (1040.0 - 52.0) / 2.0);
+        assert_eq!(py, (1040.0 - 220.0) / 2.0);
 
         let right_bar = Settings { position: "right".into(), hud_mode: "bar".into(), ..Settings::default() };
-        let (rx, _) = right_bar.place_with_size(mon, work, 380.0, 52.0);
-        assert_eq!(rx, 1920.0 - 380.0 - 8.0);
+        let (rx, _) = right_bar.place_with_size(mon, work, 62.0, 220.0);
+        assert_eq!(rx, 1920.0 - 62.0 - 8.0);
+
+        let top_bar = Settings { position: "top-center".into(), hud_mode: "bar".into(), ..Settings::default() };
+        assert!(!top_bar.is_vertical_bar());
+        assert_eq!(top_bar.initial_size_f(), (340.0, 40.0));
 
         let notch = Settings { hud_mode: "notch".into(), notch: true, ..Settings::default() };
         assert_eq!(notch.effective_mode(), "notch");
-        assert_eq!(notch.initial_size_f(), (540.0, 50.0));
+        assert_eq!(notch.initial_size_f(), (280.0, 38.0));
     }
 
     #[test]

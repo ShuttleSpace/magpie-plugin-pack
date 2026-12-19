@@ -1,6 +1,6 @@
-// 多 Engine 状态聚合与圆形徽标组件：供常规屏悬浮条、刘海屏双翼与互动桌宠共用。
+// 多 Engine 状态聚合与圆形徽标组件：供常规屏悬浮条、竖状侧边屏、刘海屏双翼与互动桌宠共用。
 import { attachTooltip, el, equalizer } from "../shared/components.mjs";
-import { brandSvg, clientMeta } from "../shared/icons.mjs";
+import { brandSvg, clientBadgeText, clientMeta } from "../shared/icons.mjs";
 import { bindGestures } from "./interaction.mjs";
 
 const STATUS_RANK = { waiting: 0, working: 1, done: 2, online: 3, idle: 4, offline: 5 };
@@ -269,45 +269,97 @@ export function statusLabel(status) {
   if (status === "waiting") return "等你处理";
   if (status === "working") return "工作中";
   if (status === "done") return "刚完成";
-  if (status === "online") return "已开·空闲";
+  if (status === "online") return "已开·待命";
   if (status === "idle") return "空闲";
   return "未启动";
 }
 
+export function compactStatusText(engine) {
+  if (!engine) return "";
+  if (engine.waitingCount > 0) return `待批${engine.waitingCount}`;
+  if (engine.status === "working") {
+    const stage = engine.proof?.stage || "";
+    if (stage.includes("思考")) return "思考";
+    if (stage.includes("调工具")) return "工具";
+    return engine.runningSessions > 1 ? `跑${engine.runningSessions}` : "运行";
+  }
+  if (engine.status === "done") return "完成";
+  if (engine.status === "online") return "待命";
+  if (engine.status === "idle") return "空闲";
+  return "";
+}
+
 /**
  * 渲染单个多 Engine 芯片（支持单击聚焦 / 双击前置启动 / 长按快捷直发 / 右键专属菜单）。
+ * 强平台区分：所有形态均展示专属品牌配色微标 + 清晰平台短名 + 鲜明状态指示。
  */
-export function buildEngineChip(engine, { selected = false, size = 30, showLabel = false, onSelect, onLaunch, onHold, onContextMenu } = {}) {
-  const btn = el("button", `eng-chip st-${engine.status}${selected ? " selected" : ""}${showLabel ? " labeled" : ""}${engine.pinned ? " pinned" : ""}`);
+export function buildEngineChip(engine, {
+  selected = false,
+  size = 24,
+  showLabel = false,
+  vertical = false,
+  compact = false,
+  onSelect,
+  onLaunch,
+  onHold,
+  onContextMenu,
+} = {}) {
+  const cls = [
+    "eng-chip",
+    `st-${engine.status}`,
+    selected ? "selected" : "",
+    showLabel && !vertical ? "labeled" : "",
+    vertical ? "vertical" : "",
+    compact ? "compact" : "",
+    engine.pinned ? "pinned" : "",
+  ].filter(Boolean).join(" ");
+
+  const btn = el("button", cls);
   btn.type = "button";
   btn.style.setProperty("--eng-color", engine.color);
   btn.style.setProperty("--eng-size", `${size}px`);
   btn.dataset.engine = engine.id;
+  btn.dataset.status = engine.status;
 
+  const avatarWrap = el("span", "eng-avatar-wrap");
   const halo = el("span", "eng-halo");
   const core = el("span", "eng-core");
-  const icon = brandSvg(engine.id, Math.round(size * 0.56));
+  const icon = brandSvg(engine.id, Math.round(size * (showLabel || vertical ? 0.6 : 0.58)));
   core.append(icon);
-  btn.append(halo, core);
-
-  if (showLabel) {
-    const lbl = el("span", "eng-lbl", engine.short);
-    btn.append(lbl);
-  }
+  avatarWrap.append(halo, core);
 
   // 状态微标：待办数 / 工作律动 / 刚完成蓝点 / 已开待命空心环 / 空闲灰点
   if (engine.waitingCount > 0) {
-    btn.append(el("span", "eng-badge warn", String(engine.waitingCount)));
+    avatarWrap.append(el("span", "eng-badge warn", String(engine.waitingCount)));
   } else if (engine.status === "working") {
     const b = el("span", "eng-badge live");
-    b.append(equalizer("#06130f"));
-    btn.append(b);
+    if (engine.runningSessions > 1) {
+      b.append(el("span", "eng-run-cnt", String(engine.runningSessions)));
+    } else {
+      b.append(equalizer("#05140e"));
+    }
+    avatarWrap.append(b);
   } else if (engine.status === "done") {
-    btn.append(el("span", "eng-dot done"));
+    avatarWrap.append(el("span", "eng-dot done"));
   } else if (engine.status === "online") {
-    btn.append(el("span", "eng-dot online"));
+    avatarWrap.append(el("span", "eng-dot online"));
   } else if (engine.status === "idle") {
-    btn.append(el("span", "eng-dot idle"));
+    avatarWrap.append(el("span", "eng-dot idle"));
+  }
+
+  btn.append(avatarWrap);
+
+  const badgeName = clientBadgeText(engine.id, vertical ? 6 : (compact ? 6 : 8));
+  if (vertical) {
+    btn.append(el("span", "eng-vlbl", badgeName));
+  } else if (showLabel) {
+    btn.append(el("span", "eng-lbl", badgeName));
+    if (!compact) {
+      const stTxt = compactStatusText(engine);
+      if (stTxt && (engine.status === "waiting" || engine.status === "working" || engine.status === "done")) {
+        btn.append(el("span", `eng-st-tag st-${engine.status}`, stTxt));
+      }
+    }
   }
 
   bindGestures(btn, {

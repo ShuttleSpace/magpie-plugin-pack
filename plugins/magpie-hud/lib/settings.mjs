@@ -85,12 +85,12 @@ export const DEFAULTS = {
   width: 560,
   height: 160,
   opacity: 0.94,          // 0.25 – 1
-  notch: false,           // 刘海屏：贴顶、上方直角下方圆角、双翼避让刘海
-  notchWidth: 180,        // 物理刘海安全区宽度（px，用于刘海双翼避让）
+  notch: false,           // 刘海屏：顶部灵动岛 / 物理刘海双翼，全屏支持自由移动
+  notchWidth: 0,          // 刘海避让安全区宽度（0 = 自适应紧凑灵动岛无空旷留白；>0 = 物理刘海避让宽度 px）
   edgeAutoHide: false,    // 标准屏吸边半隐藏（鼠标移入自动滑出）
-  edgeSnap: true,         // 拖拽靠近或超出屏幕边缘时自动吸附到对应边缘
-  edgeSnapThreshold: 28,  // 吸附触发距离阈值（逻辑 px，8..96）
-  edgeAutoOrient: false,  // v8 双形态收敛：常规屏保持横向悬浮胶囊，不再吸附左右强转竖条
+  edgeSnap: true,         // 拖拽靠近四边中心(~5px)自动居中归位，常规屏触碰左右边框自动变竖状屏
+  edgeSnapThreshold: 28,  // 左右边框触碰变竖屏的触发距离阈值（逻辑 px，8..96）
+  edgeAutoOrient: true,   // 常规屏触碰左/右边框自动变为竖状屏，拖离后自动恢复超薄横屏
   edgeSnapEdges: {
     left: true,
     right: true,
@@ -296,7 +296,7 @@ export function sanitize(raw) {
     height: int(r.height, DEFAULTS.height, 120, 900),
     opacity: typeof r.opacity === "number" && Number.isFinite(r.opacity) ? clamp(r.opacity, 0.25, 1) : DEFAULTS.opacity,
     notch: typeof r.notch === "boolean" ? r.notch : DEFAULTS.notch,
-    notchWidth: int(r.notchWidth, DEFAULTS.notchWidth, 120, 360),
+    notchWidth: int(r.notchWidth, DEFAULTS.notchWidth, 0, 360),
     edgeAutoHide: typeof r.edgeAutoHide === "boolean" ? r.edgeAutoHide : DEFAULTS.edgeAutoHide,
     edgeSnap: typeof r.edgeSnap === "boolean" ? r.edgeSnap : DEFAULTS.edgeSnap,
     edgeSnapThreshold: int(r.edgeSnapThreshold, DEFAULTS.edgeSnapThreshold, 8, 96),
@@ -554,6 +554,7 @@ export function diagnoseSettingsPatch(raw, { allowedKeys = null } = {}) {
       case "showAllProviders":
       case "edgeAutoHide":
       case "edgeSnap":
+      case "edgeAutoOrient":
       case "autoShape":
       case "hudShowOnlyActive":
       case "hudShowBackgroundProcs":

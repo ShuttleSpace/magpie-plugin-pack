@@ -14,10 +14,11 @@ import { playSound } from "../shared/sound.mjs";
 import { dispatchAlert } from "../shared/notify-center.mjs";
 import { resolveHudEngines, statusLabel } from "../hud/engine-bar.mjs";
 import { buildPetSvg, PET_SKIN_META } from "../pet/skins.mjs";
+import { renderRemoteHubSection } from "./view-remote-card.mjs";
 
 const SETTINGS_TABS = [
   { id: "hud", label: "HUD 浮窗", desc: "形态、遥测密度与双屏停靠", secs: ["sec-hud"] },
-  { id: "agents", label: "Agent 与监控", desc: "引擎编排、通道与审批钩子", secs: ["sec-engines", "sec-channels"] },
+  { id: "agents", label: "Agent 与监控", desc: "引擎编排、通道、审批钩子与手机远控", secs: ["sec-engines", "sec-channels", "sec-remote"] },
   { id: "pet", label: "小鹊桌宠与语音", desc: "皮肤、自由飞、TTS 与聊天模型", secs: ["sec-pet"] },
   { id: "prefs", label: "通知与外观", desc: "提醒音效、主题货币与隐私", secs: ["sec-notify", "sec-appearance"] },
   { id: "system", label: "情报、网络与自愈", desc: "情报雷达、诊断自愈与卸载", secs: ["sec-intel", "sec-lifecycle"] },
@@ -258,11 +259,11 @@ async function openUninstallWizard(actions, store) {
 
 const POSITIONS = [
   ["top-center", "顶部居中"],
+  ["bottom-center", "底部居中"],
+  ["left", "左侧竖屏"],
+  ["right", "右侧竖屏"],
   ["top-left", "左上"],
   ["top-right", "右上"],
-  ["bottom-center", "底部居中"],
-  ["bottom-left", "左下"],
-  ["bottom-right", "右下"],
   ["custom", "自由悬浮"],
 ];
 
@@ -313,9 +314,13 @@ function makeRow(title, desc, ...controls) {
 function makeLivePreview(s, engines) {
   const stage = el("div", "hud-preview v3");
   const mode = s.hudMode === "notch" || s.notch === true ? "notch" : "bar";
+  const pos = s.position || "top-center";
+  const isVert = mode === "bar" && s.edgeAutoOrient !== false && (pos === "left" || pos === "right");
+  const isFloatingNotch = mode === "notch" && !pos.startsWith("top");
+  const hasBridge = mode === "notch" && !isFloatingNotch && Number(s.notchWidth ?? 0) > 0;
 
   const shown = (engines?.shown ?? []).slice(0, 6);
-  const pill = el("div", `hp-pill mode-${mode}`);
+  const pill = el("div", `hp-pill mode-${mode}${isVert ? " is-vertical" : ""}${isFloatingNotch ? " is-floating" : ""}`);
   pill.style.opacity = String(s.opacity ?? 0.94);
 
   if (mode === "notch") {
@@ -325,12 +330,12 @@ function makeLivePreview(s, engines) {
       dot.style.background = e.color;
       lw.append(dot);
     }
-    const notch = el("div", "hp-notch-cut");
     const rw = el("div", "hp-wing right");
     rw.append(el("span", "hp-bar-mini ok"));
-    pill.append(lw, notch, rw);
+    if (hasBridge) pill.append(lw, el("div", "hp-notch-cut"), rw);
+    else pill.append(lw, rw);
   } else {
-    for (const e of shown.slice(0, 5)) {
+    for (const e of shown.slice(0, isVert ? 4 : 5)) {
       const dot = el("span", "hp-eng");
       dot.style.background = e.color;
       pill.append(dot);
@@ -338,7 +343,6 @@ function makeLivePreview(s, engines) {
     pill.append(el("span", "hp-bar-mini ok"));
   }
 
-  const pos = mode === "notch" ? "top-center" : (s.position || "top-center");
   if (pos === "top-left") { pill.style.left = "12px"; pill.style.top = mode === "notch" ? "0" : "10px"; }
   else if (pos === "top-right") { pill.style.right = "12px"; pill.style.top = mode === "notch" ? "0" : "10px"; }
   else if (pos === "bottom-left") { pill.style.left = "12px"; pill.style.bottom = "12px"; }
@@ -367,7 +371,12 @@ function makeLivePreview(s, engines) {
     stage.append(petBadge);
   }
 
-  stage.append(el("span", "hp-caption", `${mode === "notch" ? "刘海屏双翼模式" : "常规屏悬浮胶囊"} · ${shown.length} 个 Engine 上屏${s.pet?.enabled !== false ? " + 小鹊桌宠" : ""}`));
+  const modeCaption = mode === "notch"
+    ? (isFloatingNotch ? "刘海屏（自由悬浮灵动岛）" : hasBridge ? "刘海屏（物理双翼避让）" : "刘海屏（自适应紧凑灵动岛）")
+    : isVert
+      ? "常规屏（侧边竖状屏）"
+      : "常规屏（超薄悬浮胶囊）";
+  stage.append(el("span", "hp-caption", `${modeCaption} · ${shown.length} 个 Engine 上屏${s.pet?.enabled !== false ? " + 小鹊桌宠" : ""}`));
   return stage;
 }
 
@@ -510,25 +519,29 @@ export function renderSettingsView(body, actEl, ctx) {
   }
   g1.append(makeRow("HUD 右侧微环遥测", "收起态仅保留 ≤90px 微环单胶囊；滚轮切换 额度/Token/花费/重置，长按临时隐私脱敏", teleSeg));
 
-  // 停靠位置
+  // 停靠位置（所有形态均支持自由移动与四边居中停靠）
   const posSeg = el("div", "seg");
   for (const [val, lbl] of POSITIONS) {
     const b = el("button", s.position === val ? "on" : "", lbl);
     b.type = "button";
     b.addEventListener("click", () => {
-      const patch = val === "top-center"
-        ? { position: val }
-        : { position: val, ...(curMode === "notch" ? { hudMode: "bar", notch: false } : {}) };
-      actions.updateSettings(patch, true);
+      actions.updateSettings({ position: val }, true);
     });
     posSeg.append(b);
   }
-  g1.append(makeRow("常规屏停靠位置", "支持顶部/底部横条与自由悬浮；拖拽靠近边缘松手自动对齐不飞出屏幕", posSeg));
+  g1.append(makeRow("HUD 停靠与悬浮位置", "所有形态均支持随意拖动；离四边中心约 5px 自动居中归位，常规屏贴左右边自动变竖状屏", posSeg));
+
+  // 贴左右边框自动变竖状屏
+  g1.append(makeRow(
+    "触碰左右边框自动变竖状屏",
+    "常规屏拖至屏幕左/右边框时自动变为 62px 精致竖状屏，拖离边框自动恢复超薄横屏",
+    makeToggle(s.edgeAutoOrient !== false, (v) => actions.updateSettings({ edgeAutoOrient: v }, true)),
+  ));
 
   // 四边磁吸配置
   g1.append(makeRow(
-    "拖拽贴边自动吸附",
-    "拖动常规屏 HUD 靠近屏幕四边时，松手自动贴边对齐并始终保持横向优雅形态",
+    "四边中心点磁吸归位",
+    "拖动任意形态 HUD 靠近上下左右四边中心（~5px）时自动居中对齐",
     makeToggle(s.edgeSnap !== false, (v) => actions.updateSettings({ edgeSnap: v }, true)),
   ));
 
@@ -568,17 +581,18 @@ export function renderSettingsView(body, actEl, ctx) {
   }
   g1.append(makeRow("贴边吸附触发距离", "窗口边缘距离屏幕边小于该阈值（或拖出屏外）即触发磁吸", snapThRange, stVal, snapPreset));
 
-  // 刘海安全区宽度（刘海模式显示）
+  // 刘海安全区宽度（0 = 自适应紧凑灵动岛无空旷；>0 = 物理刘海避让宽度）
   const notchRange = document.createElement("input");
   notchRange.type = "range";
-  notchRange.min = "120";
+  notchRange.min = "0";
   notchRange.max = "340";
   notchRange.step = "10";
-  notchRange.value = String(s.notchWidth ?? 180);
-  const nwVal = el("span", "tabular", notchRange.value + "px");
-  notchRange.addEventListener("input", () => { nwVal.textContent = notchRange.value + "px"; });
+  notchRange.value = String(s.notchWidth ?? 0);
+  const fmtNotchW = (v) => Number(v) <= 0 ? "自适应" : `${v}px`;
+  const nwVal = el("span", "tabular", fmtNotchW(notchRange.value));
+  notchRange.addEventListener("input", () => { nwVal.textContent = fmtNotchW(notchRange.value); });
   notchRange.addEventListener("change", () => actions.updateSettings({ notchWidth: Number(notchRange.value) }, true));
-  g1.append(makeRow("刘海避让安全区宽度", "调节左右翼之间的物理刘海留白宽度（刘海双翼模式生效）", notchRange, nwVal));
+  g1.append(makeRow("刘海避让安全区宽度", "默认 0（自适应紧凑灵动岛，零空旷）；若屏幕带物理刘海可拉大避让宽度", notchRange, nwVal));
 
   // 多显示器
   const screens = store.displays?.screens ?? [];
@@ -772,6 +786,8 @@ export function renderSettingsView(body, actEl, ctx) {
   engGridWrap.append(engGrid);
   g2.append(engGridWrap);
   stack.append(g2);
+
+  stack.append(renderRemoteHubSection({ actions }));
 
   // ═══════════════════════════════════════════════════════════
   // 组 3：互动桌宠「小鹊（Pip）」工坊

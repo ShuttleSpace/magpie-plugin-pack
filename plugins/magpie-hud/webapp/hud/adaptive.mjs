@@ -21,10 +21,10 @@ export function computeAdaptiveBudget(availW = 1440, availH = 900) {
     barMaxW: Math.round(clamp(w * 0.54, 420, 720)),
     barExpandedW: Math.round(clamp(w * 0.48, 400, 580)),
     notchMaxW: Math.round(clamp(w * 0.50, 440, 660)),
-    dockWidth: tier === "compact" ? 76 : 84,
+    dockWidth: 62,
     dockMaxH,
     dockScrollMaxH,
-    dockExpandedW: Math.round(clamp(w * 0.30, 320, 390)),
+    dockExpandedW: Math.round(clamp(w * 0.32, 360, 440)),
     orbStageSize: tier === "compact" ? 186 : 212,
     orbRadius: tier === "compact" ? 62 : 72,
     orbNodeSize: tier === "compact" ? 28 : 32,
@@ -171,6 +171,120 @@ export function measureBarNaturalWidth(head, { rootPadX = 12, minW = 240, maxW =
 
   if (!visibleCount) return null;
   return Math.round(clamp(total, minW, Math.max(minW, maxW)));
+}
+
+function ownHeight(node) {
+  if (!node || node.hidden || node.style?.display === "none") return 0;
+  const rectH = typeof node.getBoundingClientRect === "function" ? Number(node.getBoundingClientRect()?.height) : 0;
+  const offH = Number(node.offsetHeight);
+  return Math.max(Number.isFinite(offH) ? offH : 0, Number.isFinite(rectH) ? Math.ceil(rectH) : 0);
+}
+
+/**
+ * 计算刘海屏双翼（`.notch-bar`）的真实固有宽度，避免被空洞占位或固定 440px 下限撑宽导致太空旷。
+ */
+export function measureNotchNaturalWidth(wingBar, { rootPadX = 12, minW = 168, maxW = 660 } = {}) {
+  if (!wingBar) return null;
+  const children = Array.from(wingBar.children ?? []).filter((ch) => ch && !ch.hidden && ch.style?.display !== "none");
+  if (!children.length) return null;
+
+  const padL = cssPx(wingBar, "paddingLeft", 8);
+  const padR = cssPx(wingBar, "paddingRight", 8);
+  const barGap = cssPx(wingBar, "columnGap", cssPx(wingBar, "gap", 6));
+
+  let total = padL + padR + rootPadX + 4;
+  let visibleCount = 0;
+
+  for (const ch of children) {
+    const cls = String(ch.className || "");
+    let w = 0;
+    if (cls.includes("notch-wing")) {
+      const wingKids = Array.from(ch.children ?? []).filter((x) => x && !x.hidden && x.style?.display !== "none");
+      const wingGap = cssPx(ch, "columnGap", cssPx(ch, "gap", 5));
+      let wingVis = 0;
+      for (const wk of wingKids) {
+        const wcls = String(wk.className || "");
+        let ww = 0;
+        if (wcls.includes("eng-strip")) {
+          const chips = Array.from(wk.children ?? []).filter((x) => x && !x.hidden && x.style?.display !== "none");
+          const sPadL = cssPx(wk, "paddingLeft", 2);
+          const sPadR = cssPx(wk, "paddingRight", 2);
+          const sGap = cssPx(wk, "columnGap", cssPx(wk, "gap", 5));
+          let sw = sPadL + sPadR;
+          let chipCount = 0;
+          for (const chip of chips) {
+            const cw = ownWidth(chip);
+            if (cw > 0) {
+              sw += cw + (chipCount > 0 ? sGap : 0);
+              chipCount++;
+            }
+          }
+          ww = chipCount > 0 ? sw : 0;
+        } else {
+          ww = ownWidth(wk);
+        }
+        if (ww > 0) {
+          w += ww + (wingVis > 0 ? wingGap : 0);
+          wingVis++;
+        }
+      }
+    } else if (cls.includes("notch-gap")) {
+      const inlineW = Number.parseFloat(ch.style?.width);
+      w = Number.isFinite(inlineW) && inlineW >= 0 ? inlineW : ownWidth(ch);
+    } else {
+      w = ownWidth(ch);
+    }
+    if (w > 0) {
+      total += w + (visibleCount > 0 ? barGap : 0);
+      visibleCount++;
+    }
+  }
+
+  if (!visibleCount) return null;
+  return Math.round(clamp(total, minW, Math.max(minW, maxW)));
+}
+
+/**
+ * 计算竖状屏（`.vbar-rail`）收起态的自然高度，随活跃 Agent 数量平滑伸缩。
+ */
+export function measureVerticalBarNaturalHeight(rail, { rootPadY = 8, minH = 116, maxH = 480 } = {}) {
+  if (!rail) return null;
+  const children = Array.from(rail.children ?? []).filter((ch) => ch && !ch.hidden && ch.style?.display !== "none");
+  if (!children.length) return null;
+
+  const padT = cssPx(rail, "paddingTop", 7);
+  const padB = cssPx(rail, "paddingBottom", 7);
+  const gap = cssPx(rail, "rowGap", cssPx(rail, "gap", 6));
+
+  let total = padT + padB + rootPadY + 4;
+  let visibleCount = 0;
+  for (const ch of children) {
+    const cls = String(ch.className || "");
+    let h = 0;
+    if (cls.includes("vbar-strip")) {
+      const items = Array.from(ch.children ?? []).filter((x) => x && !x.hidden && x.style?.display !== "none");
+      const sGap = cssPx(ch, "rowGap", cssPx(ch, "gap", 5));
+      let sh = 0;
+      let cnt = 0;
+      for (const it of items) {
+        const ih = ownHeight(it);
+        if (ih > 0) {
+          sh += ih + (cnt > 0 ? sGap : 0);
+          cnt++;
+        }
+      }
+      h = cnt > 0 ? Math.min(sh + 4, Math.max(88, maxH - 120)) : 0;
+    } else {
+      h = ownHeight(ch);
+    }
+    if (h > 0) {
+      total += h + (visibleCount > 0 ? gap : 0);
+      visibleCount++;
+    }
+  }
+
+  if (!visibleCount) return null;
+  return Math.round(clamp(total, minH, Math.max(minH, maxH)));
 }
 
 const carouselRegistry = new Map();

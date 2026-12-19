@@ -16,8 +16,10 @@ const { DEFAULTS, HUD_MODES, HUD_TELEMETRY_STYLES, sanitize } = await import("..
 const { createHoverMachine, bindGestures, buildHudContextMenu } = await import("../webapp/hud/interaction.mjs");
 const { buildMicroTelemetry, getTelemetryViewIndex, resetTelemetryViewIndex, resolveMicroTelemetryModel, TELEMETRY_VIEWS } = await import("../webapp/hud/telemetry.mjs");
 const { renderBarMode } = await import("../webapp/hud/mode-bar.mjs");
-const { renderNotchMode } = await import("../webapp/hud/mode-notch.mjs");
-const { computeAdaptiveBudget } = await import("../webapp/hud/adaptive.mjs");
+const { isNotchFloating, renderNotchMode } = await import("../webapp/hud/mode-notch.mjs");
+const { isVerticalBar, renderVerticalBar } = await import("../webapp/hud/mode-dock.mjs");
+const { computeAdaptiveBudget, measureNotchNaturalWidth, measureVerticalBarNaturalHeight } = await import("../webapp/hud/adaptive.mjs");
+const { clientBadgeText, clientMeta } = await import("../webapp/shared/icons.mjs");
 
 function withMiniDom(fn) {
   return async () => {
@@ -154,13 +156,15 @@ function withMiniDom(fn) {
 test("v8 Phase 1 strictly converges HUD modes to bar & notch and migrates legacy settings", () => {
   assert.deepEqual(HUD_MODES, ["bar", "notch"]);
   assert.deepEqual(HUD_TELEMETRY_STYLES, ["minimal", "compact"]);
-  assert.equal(DEFAULTS.edgeAutoOrient, false);
+  assert.equal(DEFAULTS.edgeAutoOrient, true);
+  assert.equal(DEFAULTS.notchWidth, 0);
 
   assert.equal(sanitize({ hudMode: "bar" }).hudMode, "bar");
   assert.equal(sanitize({ hudMode: "standard" }).hudMode, "bar");
   assert.equal(sanitize({ hudMode: "orb" }).hudMode, "bar");
   assert.equal(sanitize({ hudMode: "dock" }).hudMode, "bar");
   assert.equal(sanitize({ hudMode: "notch" }).hudMode, "notch");
+  assert.equal(sanitize({ notchWidth: 0 }).notchWidth, 0);
   assert.equal(sanitize({ hudTelemetryStyle: "full" }).hudTelemetryStyle, "compact");
   assert.equal(sanitize({ hudTelemetryStyle: "minimal" }).hudTelemetryStyle, "minimal");
 
@@ -351,4 +355,52 @@ test("Bar and Notch modes render inline context menu & strictly 2 mode buttons i
   assert.ok(root.querySelector(".hud-ctx-menu"), "刘海屏支持内联右键菜单");
   const menuDirect = buildHudContextMenu({ kind: "telemetry", ctx, onClose: () => {} });
   assert.ok(menuDirect.querySelectorAll(".hud-ctx-item").length >= 4);
+
+  // 紧凑自适应刘海屏（notchWidth=0）收起态宽度随 Agent 数量收缩，绝不撑出 440px 空旷黑条
+  const notchCollapsed1 = renderNotchMode(root, {
+    ...ctx,
+    mode: "notch",
+    expanded: false,
+    contextMenu: null,
+    settings: { ...ctx.settings, notchWidth: 0, position: "top-center" },
+  });
+  assert.ok(notchCollapsed1.w < 340, `单 Agent 紧凑刘海屏宽度应 < 340px，实际 ${notchCollapsed1.w}`);
+  assert.ok(root.querySelector(".notch-shell").classList.contains("is-compact-island"));
+
+  // 刘海屏自由拖离顶部进入悬浮灵动岛态
+  assert.equal(isNotchFloating({ position: "top-center" }), false);
+  assert.equal(isNotchFloating({ position: "custom", y: 240 }), true);
+  assert.equal(isNotchFloating({ position: "bottom-center" }), true);
+  renderNotchMode(root, {
+    ...ctx,
+    mode: "notch",
+    expanded: false,
+    contextMenu: null,
+    settings: { ...ctx.settings, notchWidth: 0, position: "custom", y: 240 },
+  });
+  assert.ok(root.querySelector(".notch-shell").classList.contains("is-floating"));
+
+  // 常规屏触碰左右边框进入竖状屏（62px 宽，贴右向左展开）
+  assert.equal(isVerticalBar({ position: "left", edgeAutoOrient: true }, "bar"), true);
+  assert.equal(isVerticalBar({ position: "right", edgeAutoOrient: true }, "bar"), true);
+  assert.equal(isVerticalBar({ position: "top-center", edgeAutoOrient: true }, "bar"), false);
+  assert.equal(isVerticalBar({ position: "left", edgeAutoOrient: true }, "notch"), false);
+
+  const vHint = renderVerticalBar(root, {
+    ...ctx,
+    expanded: false,
+    contextMenu: null,
+    settings: { ...ctx.settings, position: "right", edgeAutoOrient: true },
+  });
+  assert.equal(vHint.vertical, true);
+  assert.ok(vHint.w <= 64, `竖状屏收起宽度应 <= 64px，实际 ${vHint.w}`);
+  assert.ok(root.querySelector(".vbar-shell").classList.contains("side-right"));
+  assert.ok(root.querySelector(".eng-vlbl"), "竖状屏应展示清晰平台短名");
+
+  // 平台独立图形区分与宽度/高度自适应测算函数
+  const glyphs = new Set(["claude", "codex", "deepseek", "gemini", "opencode", "mimocode", "glm", "trae", "windsurf", "cline", "roo", "zed", "vscode"].map((id) => clientMeta(id).glyph));
+  assert.equal(glyphs.size, 13, "13 个主流 Agent 平台应全部拥有互不重复的专属矢量图标");
+  assert.equal(clientBadgeText("antigravity", 6), "AGY");
+  assert.ok(typeof measureNotchNaturalWidth === "function");
+  assert.ok(typeof measureVerticalBarNaturalHeight === "function");
 }));
