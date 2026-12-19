@@ -2,9 +2,11 @@
 import { readSettings } from "../settings.mjs";
 import {
   adaptiveTimeoutMs,
+  clearAutoOfflineProbe,
   getCircuitState,
   getNetworkSnapshot,
   isCircuitOpen,
+  probeNetworkEnvironment,
   recordNetworkFailure,
   recordNetworkSuccess,
 } from "../network.mjs";
@@ -53,9 +55,14 @@ export function resetIntelCache() {
   providerHealth = new Map();
 }
 
-function isOfflineEnv(settings = null) {
+function isExplicitOffline(settings = null) {
   if (process.env.MAGPIE_HUD_INTEL_OFFLINE === "1" || process.env.MAGPIE_HUD_OFFLINE === "1") return true;
   if (settings?.network?.offlineMode || settings?.network?.profile === "offline") return true;
+  return false;
+}
+
+function isOfflineEnv(settings = null) {
+  if (isExplicitOffline(settings)) return true;
   return getNetworkSnapshot({ settings }).profile === "offline";
 }
 
@@ -236,7 +243,10 @@ async function loadResets(settings, { force = false, fetchImpl } = {}) {
         enabled: true,
         ...fuseResets({ aihot, siReset, vendorStatus }),
       };
-      sectionCache.resets = { at: Date.now(), value };
+      // 仅在非离线且至少一个源返回数据时写入长效缓存，避免冷启动超时或假离线锁死空数据 10 分钟
+      if (!isOfflineEnv(settings) && Boolean(aihot || siReset || vendorStatus)) {
+        sectionCache.resets = { at: Date.now(), value };
+      }
       return value;
     } finally {
       inflightSections.resets = null;
@@ -277,7 +287,9 @@ async function loadBriefing(settings, { force = false, fetchImpl } = {}) {
           hf: hf ?? [],
         }),
       };
-      sectionCache.briefing = { at: Date.now(), value };
+      if (!isOfflineEnv(settings) && Boolean(aiBrief || hn || hf)) {
+        sectionCache.briefing = { at: Date.now(), value };
+      }
       return value;
     } finally {
       inflightSections.briefing = null;
@@ -310,7 +322,9 @@ async function loadDeals(settings, { force = false, fetchImpl } = {}) {
           localChannels: readLocalFreeChannels(),
         }),
       };
-      sectionCache.deals = { at: Date.now(), value };
+      if (!isOfflineEnv(settings) && Boolean(openrouter || aihotDeals)) {
+        sectionCache.deals = { at: Date.now(), value };
+      }
       return value;
     } finally {
       inflightSections.deals = null;
@@ -324,6 +338,12 @@ async function loadDeals(settings, { force = false, fetchImpl } = {}) {
  */
 export async function getIntelSnapshot({ settings = readSettings(), section = "all", force = false, fetchImpl, governor = budgetGovernor } = {}) {
   const sec = ["all", "resets", "briefing", "deals"].includes(section) ? section : "all";
+  if (force && !isExplicitOffline(settings)) {
+    clearAutoOfflineProbe();
+    if (typeof fetchImpl !== "function") {
+      probeNetworkEnvironment({ force: true, settings }).catch(() => {});
+    }
+  }
   const needResets = sec === "all" || sec === "resets";
   const needBriefing = sec === "all" || sec === "briefing";
   const needDeals = sec === "all" || sec === "deals";

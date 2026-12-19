@@ -26,8 +26,8 @@ function hookScriptPath(root = channelRoot()) {
 
 function buildHookScript(root) {
   const rootJson = JSON.stringify(root);
-  return `// ${MARKER}: Claude Code → 鹊楼通道事件桥（由 magpie-hud 自动托管）
-import { appendFileSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
+  return `// ${MARKER}: Claude Code → 鹊楼通道事件桥（支持阻塞式双向审批与 fail-open 保护）
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOT = ${rootJson};
@@ -48,6 +48,20 @@ function writeAtomic(file, obj) {
   const tmp = file + "." + process.pid + ".tmp";
   writeFileSync(tmp, JSON.stringify(obj));
   renameSync(tmp, file);
+}
+
+function isHudLive(maxAgeMs = 30_000) {
+  if (process.env.MAGPIE_HUD_BLOCKING_CLAUDE_HOOK === "0") return false;
+  if (process.env.MAGPIE_HUD_BLOCKING_CLAUDE_HOOK === "1") return true;
+  try {
+    const appPath = join(ROOT, "app.json");
+    if (!existsSync(appPath)) return false;
+    const app = JSON.parse(readFileSync(appPath, "utf8"));
+    const at = Number(app?.at);
+    return Number.isFinite(at) && Date.now() - at < maxAgeMs;
+  } catch {
+    return false;
+  }
 }
 
 try {
@@ -72,18 +86,69 @@ try {
 
   // 若是权限/提问类通知，在通道中登记可交互提示
   if (eventName === "PermissionRequest") {
+    const blocking = isHudLive(30_000);
     const id = "ask_cc" + now.toString(36) + Math.random().toString(36).slice(2, 6);
-    writeAtomic(join(ROOT, "asks", id + ".json"), {
+    const askFile = join(ROOT, "asks", id + ".json");
+    const ansFile = join(ROOT, "asks", id + ".answer");
+    writeAtomic(askFile, {
       id,
       kind: "approval",
+      blocking,
       sessionId: "claude:" + sid,
       host: "claude",
+      cwd,
       at: now,
       toolName: String(payload.tool_name || payload.toolName || "Claude Tool"),
       reason: String(payload.message || "Claude Code 请求工具权限"),
       displayReason: { zh: String(payload.message || "Claude Code 请求执行工具"), en: String(payload.message || "Claude Code permission request") },
       arguments: payload.tool_input ? JSON.stringify(payload.tool_input).slice(0, 600) : "",
     });
+
+    if (blocking) {
+      const explicitWait = Number(process.env.MAGPIE_HUD_HOOK_WAIT_MS);
+      const hasExplicitWait = Number.isFinite(explicitWait) && explicitWait > 0;
+      const timeoutMs = hasExplicitWait ? explicitWait : 600_000;
+      const deadline = Date.now() + timeoutMs;
+      let lastHeartbeatCheck = Date.now();
+      while (Date.now() < deadline) {
+        if (existsSync(ansFile)) {
+          let ans = null;
+          try { ans = JSON.parse(readFileSync(ansFile, "utf8")); } catch {}
+          try { unlinkSync(askFile); } catch {}
+          try { unlinkSync(ansFile); } catch {}
+          if (ans?.value === "allowed-once" || ans?.value === "allowed-always") {
+            process.stdout.write(JSON.stringify({
+              hookSpecificOutput: {
+                hookEventName: "PermissionRequest",
+                decision: { behavior: "allow" },
+              },
+            }));
+          } else if (ans?.value === "rejected") {
+            const msg = typeof ans.feedback === "string" && ans.feedback.trim()
+              ? ans.feedback.trim()
+              : "Denied by user via Magpie HUD";
+            process.stdout.write(JSON.stringify({
+              hookSpecificOutput: {
+                hookEventName: "PermissionRequest",
+                decision: { behavior: "deny", message: msg },
+              },
+            }));
+          }
+          break;
+        }
+        if (!hasExplicitWait && Date.now() - lastHeartbeatCheck >= 5000) {
+          lastHeartbeatCheck = Date.now();
+          if (!isHudLive(45_000)) {
+            try { unlinkSync(askFile); } catch {}
+            break;
+          }
+        }
+        await new Promise((r) => setTimeout(r, 120));
+      }
+      if (!existsSync(ansFile)) {
+        try { unlinkSync(askFile); } catch {}
+      }
+    }
   }
 } catch { /* never block Claude Code */ }
 `;

@@ -8,11 +8,12 @@
 // 会进到 DSH 的进程里，用户有权先看到它。
 import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, isAbsolute, join } from "node:path";
+import { basename, dirname, isAbsolute, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { resolvePluginAssetRoot } from "./asset-root.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-export const SOURCE = join(HERE, "..", "dsh", "magpie-hud.mjs");
+export const SOURCE = join(resolvePluginAssetRoot(join(HERE, "..")), "dsh", "magpie-hud.mjs");
 export const START_MARK = "# --- magpie-hud managed (auto-generated; do not edit) ---";
 export const END_MARK = "# --- end magpie-hud managed ---";
 export const PLUGIN_ID = "magpie-hud-plugin";
@@ -148,7 +149,7 @@ export function uninstall(env = process.env) {
 }
 
 // 命令行：node lib/dsh-plugin.mjs status|install|uninstall [channel]
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && basename(process.argv[1]) === "dsh-plugin.mjs" && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [, , action = "status", channelArg] = process.argv;
   const channel = channelArg || join(homedir(), ".magpie-agents", "channel");
   const out =

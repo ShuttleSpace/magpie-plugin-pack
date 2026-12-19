@@ -11,11 +11,15 @@
   "bugs": "https://github.com/hongmaple0820/magpie-plugin-pack/issues",
   "type": "module",
   "main": "./index.mjs",
+  "bin": {
+    "magpie-hud": "./bin/magpie-hud.mjs"
+  },
   "exports": {
     ".": "./index.mjs"
   },
   "files": [
     "index.mjs",
+    "bin",
     "lib",
     "README.md",
     "LICENSE",

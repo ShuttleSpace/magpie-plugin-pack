@@ -3,12 +3,14 @@
 // 2. 彻底修复 Magpie 三个嵌入式面板槽位（#focus=agents | usage | settings）；
 // 3. 统一数据拉取与先写 store 再渲染（杜绝首屏卡片闪现消失竞态）。
 import { api } from "../shared/api.mjs";
+import { collabApi } from "./collab-api.mjs";
 import { el } from "../shared/components.mjs";
 import { effectiveTheme, summarizeProviders } from "../shared/format.mjs";
 import { uiIcon } from "../shared/icons.mjs";
 import { pendingReplies, quotaAlerts, STATE_TEXT } from "../shared/notify.mjs";
 import { renderOverview } from "./view-overview.mjs";
 import { renderSessionsView } from "./view-sessions.mjs";
+import { renderCollabView } from "./view-collab.mjs";
 import { renderQuotasView } from "./view-quotas.mjs";
 import { renderUsageView } from "./view-usage.mjs";
 import { renderMessagesView } from "./view-messages.mjs";
@@ -75,7 +77,8 @@ function reportHeight() {
 
 const NAV_ITEMS = [
   { id: "overview", label: "总览", sub: "全局态势与待办优先", icon: "overview" },
-  { id: "sessions", label: "会话", sub: "实时会话检视与统一回话", icon: "sessions" },
+  { id: "sessions", label: "会话", sub: "实时会话检视、新建分叉与统一回话", icon: "sessions" },
+  { id: "collab", label: "工作区群聊", sub: "多 Bot 协同、单聊、@调度、附件与多机控制", icon: "collab" },
   { id: "quotas", label: "额度", sub: "全量厂商套餐、掉速与防爆建议", icon: "quotas" },
   { id: "usage", label: "用量与性能", sub: "Token、费用估算、缓存省钱与网关延迟", icon: "usage" },
   { id: "intel", label: "情报雷达", sub: "多源重置对比、AI 日报、热点榜与免费算力羊毛", icon: "radar" },
@@ -114,6 +117,7 @@ const store = {
   lifecycle: null,
   doctor: null,
   network: null,
+  collab: null,
   loading: true,
   error: null,
 };
@@ -212,6 +216,8 @@ function applyThemeAndFlags() {
 
 function getVisibleSessions() {
   let rows = Array.isArray(store.state?.sessions) ? store.state.sessions : [];
+  const hidden = new Set(store.collab?.hiddenSessionIds ?? []);
+  if (hidden.size) rows = rows.filter((r) => !hidden.has(r.id));
   const want = Array.isArray(store.settings?.agents) ? store.settings.agents : [];
   if (want.length) rows = rows.filter((r) => want.includes(r.client));
   if (store.settings?.onlyActive) {
@@ -315,6 +321,7 @@ function renderActiveView() {
   const runners = {
     overview: renderOverview,
     sessions: renderSessionsView,
+    collab: renderCollabView,
     quotas: renderQuotasView,
     usage: renderUsageView,
     intel: renderIntelView,
@@ -339,6 +346,9 @@ const actions = {
     }
     if (viewId === "intel" && !store.intel) {
       actions.refreshIntel(false);
+    }
+    if ((viewId === "collab" || viewId === "sessions") && !store.collab) {
+      actions.refreshCollab();
     }
     if (viewId === "settings" && !store.lifecycle) {
       actions.refreshLifecycle(false);
@@ -488,6 +498,14 @@ const actions = {
     }
     return st;
   },
+  async refreshCollab() {
+    const res = await collabApi.collabState();
+    if (res) {
+      store.collab = res;
+      if (store.view === "collab" || store.view === "sessions") renderActiveView();
+    }
+    return res;
+  },
   async runHeal() {
     const res = await api.heal();
     if (res?.after) store.doctor = res.after;
@@ -514,7 +532,7 @@ async function refreshAll() {
   refreshInflight = (async () => {
     try {
       const scope = store.settings?.usageScope || "all";
-      const [state, quotas, history, quotaHistory, tokens, agents, channel, settings, displays, desktop, recommendations, network] =
+      const [state, quotas, history, quotaHistory, tokens, agents, channel, settings, displays, desktop, recommendations, network, collab] =
         await Promise.all([
           api.state(),
           api.quotas(),
@@ -528,6 +546,7 @@ async function refreshAll() {
           api.desktop(),
           api.recommendations(),
           api.network(false),
+          collabApi.collabState(),
         ]);
 
       // 先全部写入 store 再统一渲染，彻底消除「首屏 15 张卡，30 秒后消失 13 张」的竞态
@@ -543,6 +562,7 @@ async function refreshAll() {
       store.desktop = desktop;
       store.recommendations = recommendations;
       if (network) store.network = network;
+      if (collab) store.collab = collab;
       store.loading = false;
       store.error = null;
       retryCount = 0;
@@ -649,6 +669,9 @@ api.subscribeEvents((type) => {
     actions.getDesktop?.().then(() => {
       if (store.view === "settings") renderActiveView();
     });
+  } else if (type === "collab") {
+    panelSseConnected = true;
+    actions.refreshCollab();
   }
 });
 setInterval(() => { if (!panelSseConnected && document.visibilityState === "visible") actions.refreshChannel(); }, 5000);

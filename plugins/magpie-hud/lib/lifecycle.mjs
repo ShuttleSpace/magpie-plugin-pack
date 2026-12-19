@@ -19,6 +19,7 @@ import { readSettings, resetSettings, settingsPath, writeSettings } from "./sett
 import { listTodos, todosPath } from "./todos.mjs";
 import { notesPath } from "./notes.mjs";
 import { verifyManifestSignature } from "./updater-verify.mjs";
+import { resolvePluginAssetRoot } from "./asset-root.mjs";
 import {
   adaptiveTimeoutMs,
   getNetworkSnapshot,
@@ -29,7 +30,7 @@ import {
 } from "./network.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url)); // lib/
-export const PLUGIN_ROOT = resolve(HERE, "..");
+export const PLUGIN_ROOT = resolvePluginAssetRoot(resolve(HERE, ".."));
 export const GITHUB_REPO = "hongmaple0820/magpie-plugin-pack";
 export const RELEASE_TAG_PREFIX = "hud-v";
 
@@ -1479,7 +1480,7 @@ export function healSystem({
 }
 
 // CLI：node lib/lifecycle.mjs status|check|doctor|heal|sync-hooks|clean-hooks|stop-hud
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && basename(process.argv[1]) === "lifecycle.mjs" && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [, , cmd = "status", ...rest] = process.argv;
   const force = rest.includes("--force");
   if (cmd === "stop-hud") {

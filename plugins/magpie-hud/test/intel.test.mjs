@@ -322,3 +322,83 @@ test("intel resilience under partial failure, settings merge, offline pageservic
     assert.equal(out.enabled, true);
   }
 }));
+
+test("auto-probed offline does not poison intel cache and force refresh recovers immediately", async () => {
+  const { probeNetworkEnvironment, resetNetworkState } = await import("../lib/network.mjs");
+  const prevOff = process.env.MAGPIE_HUD_OFFLINE;
+  const prevIntelOff = process.env.MAGPIE_HUD_INTEL_OFFLINE;
+  delete process.env.MAGPIE_HUD_OFFLINE;
+  delete process.env.MAGPIE_HUD_INTEL_OFFLINE;
+  resetNetworkState();
+  resetIntelCache();
+  try {
+    const settings = { intel: { enabled: true }, network: { profile: "auto", offlineMode: false } };
+    // 1. Transient blackout probe marks network auto-offline
+    const black = await probeNetworkEnvironment({
+      force: true,
+      settings,
+      fetchImpl: async () => { throw new Error("transient timeout"); },
+      timeoutMs: 50,
+    });
+    assert.equal(black.profile, "offline");
+
+    // 2. Non-forced read sees offline without poisoning long-term cache
+    let callsDuringOffline = 0;
+    const offlineSnap = await getIntelSnapshot({
+      settings,
+      force: false,
+      fetchImpl: async () => { callsDuringOffline += 1; throw new Error("should not fetch"); },
+    });
+    assert.equal(offlineSnap.offline, true);
+    assert.equal(callsDuringOffline, 0);
+
+    // 3. Force refresh clears auto-offline and fetches live data immediately
+    const liveFetch = async (url) => {
+      const u = String(url);
+      if (u.includes("openrouter.ai")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: [{ id: "demo/model:free", name: "Demo Free", context_length: 128000, pricing: { prompt: "0", completion: "0" } }] }),
+          text: async () => "",
+        };
+      }
+      if (u.includes("huggingface.co")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ([{ paper: { id: "2501.00001", title: "Live Paper", summary: "ok", upvotes: 42 } }]),
+          text: async () => "",
+        };
+      }
+      if (u.includes("status.openai.com") || u.includes("status.anthropic.com")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ status: { indicator: "none", description: "All Systems Operational" } }),
+          text: async () => "",
+        };
+      }
+      return { ok: false, status: 503, json: async () => ({}), text: async () => "" };
+    };
+    const recovered = await getIntelSnapshot({ settings, force: true, fetchImpl: liveFetch });
+    assert.equal(recovered.offline, false);
+    assert.equal(recovered.deals.freeCount, 1);
+    assert.equal(recovered.briefing.hf.length, 1);
+
+    // 4. Explicit offline mode still performs zero fetches even with force: true
+    let explicitCalls = 0;
+    const explicitSnap = await getIntelSnapshot({
+      settings: { intel: { enabled: true }, network: { profile: "offline", offlineMode: true } },
+      force: true,
+      fetchImpl: async () => { explicitCalls += 1; throw new Error("must not fetch in explicit offline"); },
+    });
+    assert.equal(explicitSnap.offline, true);
+    assert.equal(explicitCalls, 0);
+  } finally {
+    resetNetworkState();
+    resetIntelCache();
+    if (prevOff !== undefined) process.env.MAGPIE_HUD_OFFLINE = prevOff;
+    if (prevIntelOff !== undefined) process.env.MAGPIE_HUD_INTEL_OFFLINE = prevIntelOff;
+  }
+});

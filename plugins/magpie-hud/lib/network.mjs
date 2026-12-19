@@ -9,6 +9,7 @@ export const NETWORK_PROFILES = ["auto", "cn-direct", "global-direct", "proxy", 
 const CIRCUIT_OPEN_MS = 10 * 60_000;
 const CIRCUIT_FAIL_THRESHOLD = 2;
 const PROBE_CACHE_MS = 5 * 60_000;
+const OFFLINE_PROBE_CACHE_MS = 30_000;
 
 const breakers = new Map(); // id -> { fails, openedUntil, lastError, lastOkAt, lastLatencyMs }
 let lastProbe = null;
@@ -88,6 +89,12 @@ export function resetNetworkState() {
   probeInflight = null;
 }
 
+export function clearAutoOfflineProbe() {
+  if (lastProbe?.profile === "offline") {
+    lastProbe = null;
+  }
+}
+
 export function listCircuitBreakers(now = Date.now()) {
   const out = [];
   for (const [id, st] of breakers.entries()) {
@@ -147,7 +154,10 @@ export function getNetworkSnapshot({ settings = null, env = process.env } = {}) 
     profile = "offline";
   } else if (explicit && explicit !== "auto" && NETWORK_PROFILES.includes(explicit)) {
     profile = explicit;
-  } else if (lastProbe?.profile) {
+  } else if (
+    lastProbe?.profile &&
+    (lastProbe.profile !== "offline" || Date.now() - lastProbe.at < OFFLINE_PROBE_CACHE_MS)
+  ) {
     profile = lastProbe.profile;
   } else if (proxy.detected) {
     profile = "proxy";
@@ -196,7 +206,7 @@ export async function probeNetworkEnvironment({
   settings = null,
   env = process.env,
   fetchImpl = fetch,
-  timeoutMs = 2600,
+  timeoutMs = 5000,
 } = {}) {
   const explicitOffline = Boolean(settings?.network?.offlineMode) || isOfflineByEnv(env) || settings?.network?.profile === "offline";
   if (explicitOffline) {
@@ -209,7 +219,8 @@ export async function probeNetworkEnvironment({
     return getNetworkSnapshot({ settings, env });
   }
 
-  if (!force && lastProbe && Date.now() - lastProbe.at < PROBE_CACHE_MS) {
+  const cacheTtl = lastProbe?.profile === "offline" ? OFFLINE_PROBE_CACHE_MS : PROBE_CACHE_MS;
+  if (!force && lastProbe && Date.now() - lastProbe.at < cacheTtl) {
     return getNetworkSnapshot({ settings, env });
   }
   if (!force && probeInflight) return probeInflight;

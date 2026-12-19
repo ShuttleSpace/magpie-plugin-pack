@@ -3,7 +3,7 @@
 // 这一侧只做三件事：签到（让插件知道面板有人在看）、读卡（审批/提问）、
 // 写答复与下发话。所有校验都在这儿做一遍——插件那边也会校验，但错在
 // 这一侧才是我的 bug，不该让用户看见「点了没用」。
-import { appendFileSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, isAbsolute } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -129,8 +129,10 @@ export function pendingAsks(root = channelRoot(), opts = {}) {
     out.push({
       id: ask.id,
       kind,
+      blocking: ask.blocking === true,
       sessionId: String(ask.sessionId ?? ""),
       host: String(ask.host ?? ""),
+      cwd: typeof ask.cwd === "string" ? ask.cwd : "",
       at: Number(ask.at) || null,
       ageMs,
       stale: ageMs != null && ageMs > ASK_STALE_MS,
@@ -153,10 +155,17 @@ export function pendingAsks(root = channelRoot(), opts = {}) {
 
 // 答复：形状必须与插件侧的 acceptAnswer 完全一致，否则它会当成没答，
 // 用户看到的是「点了同意，卡还在」。
-export function answerAsk(id, value, root = channelRoot()) {
+export function answerAsk(id, value, root = channelRoot(), opts = {}) {
   if (typeof id !== "string" || !/^ask_[A-Za-z0-9]{1,40}$/.test(id)) return { ok: false, error: "卡 id 不合法。" };
   const ask = readJson(join(root, "asks", id + ".json"));
   if (!ask) return { ok: false, error: "这张卡已经不在等回答了。" };
+  const ansPath = join(root, "asks", id + ".answer");
+  if (existsSync(ansPath)) {
+    return { ok: false, code: "ALREADY_ANSWERED", error: "该请求已被其他终端处理。" };
+  }
+  const byRaw = typeof opts?.by === "string" ? opts.by.trim().slice(0, 32) : "";
+  const by = /^[a-zA-Z0-9._:-]+$/.test(byRaw) ? byRaw : "panel";
+  const feedback = typeof opts?.feedback === "string" ? opts.feedback.trim().slice(0, 500) : "";
   if (ask.kind === "approval") {
     if (value !== "allowed-once" && value !== "allowed-always" && value !== "rejected") {
       return { ok: false, error: "审批只有同意或拒绝两种答案。" };
@@ -188,17 +197,31 @@ export function answerAsk(id, value, root = channelRoot()) {
     }
   }
   const normalized = ask.kind === "approval" && value === "allowed-always" ? "allowed-once" : value;
-  const ok = writeJson(join(root, "asks", id + ".answer"), { value: normalized, rawValue: value, at: Date.now(), by: "panel" });
+  const ok = writeJson(ansPath, {
+    value: normalized,
+    rawValue: value,
+    ...(feedback ? { feedback } : {}),
+    at: Date.now(),
+    by,
+  });
   if (!ok) return { ok: false, error: "写不进通道目录（权限或磁盘）。" };
-  // 模拟演练卡或 Claude 通道卡在用户应答后立即清理，形成即时闭环
-  if (ask.test === true || id.startsWith("ask_test") || id.startsWith("ask_cc")) {
+  // 非阻塞的模拟演练卡或旧版观察卡在用户应答后立即清理；阻塞式卡交由 Hook 侧原子读取 .answer 后清理
+  if (ask.blocking !== true && (ask.test === true || id.startsWith("ask_test") || id.startsWith("ask_cc"))) {
     try { unlinkSync(join(root, "asks", id + ".json")); } catch {}
-    try { unlinkSync(join(root, "asks", id + ".answer")); } catch {}
+    try { unlinkSync(ansPath); } catch {}
   }
   try {
     appendFileSync(
       join(root, "asks.log.jsonl"),
-      JSON.stringify({ at: Date.now(), id, kind: ask.kind, sessionId: ask.sessionId, by: "panel", value: normalized }) + "\n",
+      JSON.stringify({
+        at: Date.now(),
+        id,
+        kind: ask.kind,
+        sessionId: ask.sessionId,
+        by,
+        value: normalized,
+        ...(feedback ? { feedback } : {}),
+      }) + "\n",
     );
   } catch {}
   return { ok: true };

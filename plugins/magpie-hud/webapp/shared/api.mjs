@@ -101,6 +101,7 @@ export const api = {
         es.addEventListener("lifecycle", fire("lifecycle"));
         es.addEventListener("todos", fire("todos"));
         es.addEventListener("notes", fire("notes"));
+        es.addEventListener("collab", fire("collab"));
         es.addEventListener("snapshot", fire("snapshot"));
         // 桌面引擎下载/拉起结果：服务端在后台任务结束时广播，页面据此收尾（轮询兜底）
         es.addEventListener("desktop", fire("desktop"));
@@ -189,4 +190,7 @@ export const api = {
   voiceStop: (opts = {}) => postJSON("/api/voice/stop", opts),
   doctor: () => getJSON("/api/doctor").catch(() => null),
   heal: () => postJSON("/api/doctor/heal", {}),
+  remoteHub: () => getJSON("/api/remote-hub").catch(() => ({ ok: false, running: false })),
+  remoteHubPair: () => postJSON("/api/remote-hub/pair", {}),
+  remoteHubRevoke: (deviceId) => postJSON("/api/remote-hub/revoke", { deviceId }),
 };

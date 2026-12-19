@@ -71,6 +71,8 @@ import { addNote, deleteNote, listNotes, toggleArchiveNote, togglePinNote, unlin
 import { launchOrFocusAgent, sendNativeNotification, speakNativeText, stopNativeSpeech } from "./launcher.mjs";
 import { clearPetChatHistory, getPetChatHistory, handlePetChat } from "./pet-chat.mjs";
 import { listPetPacks } from "./pet-packs.mjs";
+import { COLLAB_POST_PATHS, handleCollabAndRemoteRoute } from "./collab-routes.mjs";
+import { resolvePluginAssetRoot } from "./asset-root.mjs";
 import { voiceService } from "./voice/index.mjs";
 import { getNetworkSnapshot, probeNetworkEnvironment, resetNetworkState } from "./network.mjs";
 import { budgetGovernor } from "./budget-governor.mjs";
@@ -80,7 +82,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url)); // lib/
-const WEBAPP = join(HERE, "..", "webapp");
+const APP_ROOT = resolvePluginAssetRoot(join(HERE, ".."));
+const WEBAPP = join(APP_ROOT, "webapp");
 const QUOTA_CACHE_MS = 60_000;
 // 会话快照的保鲜期。扫描本身已经是 stat 级（lib/sessions.mjs 有按文件
 // size+mtime 的落盘缓存），所以这里可以勤刷一点，让「在跑」不滞后。
@@ -119,6 +122,9 @@ const FILES = {
   "app/view-usage.mjs": "text/javascript; charset=utf-8",
   "app/view-messages.mjs": "text/javascript; charset=utf-8",
   "app/view-settings.mjs": "text/javascript; charset=utf-8",
+  "app/view-remote-card.mjs": "text/javascript; charset=utf-8",
+  "app/collab-api.mjs": "text/javascript; charset=utf-8",
+  "app/view-collab.mjs": "text/javascript; charset=utf-8",
   "app/view-intel.mjs": "text/javascript; charset=utf-8",
   "hud/hud.mjs": "text/javascript; charset=utf-8",
   "hud/adaptive.mjs": "text/javascript; charset=utf-8",
@@ -143,11 +149,11 @@ const FILES = {
 export function pageServicePort(options = {}) {
   let spec;
   try {
-    spec = JSON.parse(readFileSync(join(HERE, "..", "package.json"), "utf8")).magpie?.page?.service;
+    spec = JSON.parse(readFileSync(join(APP_ROOT, "package.json"), "utf8")).magpie?.page?.service;
   } catch {
-    return null;
+    spec = { port: 3477, option: "port" };
   }
-  if (!spec || typeof spec !== "object") return null;
+  if (!spec || typeof spec !== "object") return 3477;
   const portOf = (v) => {
     const n = typeof v === "string" && /^\d+$/.test(v.trim()) ? Number(v.trim()) : v;
     return Number.isInteger(n) && n >= 1 && n <= 65535 ? n : null;
@@ -477,6 +483,7 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
       "/api/lifecycle/uninstall",
       "/api/lifecycle/reset-settings",
       "/api/lifecycle/import-settings",
+      ...COLLAB_POST_PATHS,
     ]);
     if (req.method !== "GET" && req.method !== "HEAD" && !(req.method === "POST" && postPaths.has((req.url || "").split("?")[0]))) {
       send(405, "text/plain; charset=utf-8", "method not allowed");
@@ -1217,9 +1224,14 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
           return;
         }
         try {
-          const out = answerAsk(String(body.value?.id ?? ""), body.value?.value, channelRoot());
+          const opts = {
+            by: typeof body.value?.by === "string" ? body.value.by : "panel",
+            feedback: typeof body.value?.feedback === "string" ? body.value.feedback : "",
+          };
+          const out = answerAsk(String(body.value?.id ?? ""), body.value?.value, channelRoot(), opts);
           if (out.ok) broadcastEvent("channel", { action: "answered" });
-          send(out.ok ? 200 : 400, "application/json; charset=utf-8", JSON.stringify(out));
+          const status = out.ok ? 200 : out.code === "ALREADY_ANSWERED" ? 409 : 400;
+          send(status, "application/json; charset=utf-8", JSON.stringify(out));
         } catch (error) {
           send(500, "application/json; charset=utf-8", JSON.stringify({ error: String(error?.message ?? error) }));
         }
@@ -1757,6 +1769,9 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
           send(500, "application/json; charset=utf-8", JSON.stringify({ error: String(error?.message ?? error) }));
         }
       })();
+      return;
+    }
+    if (handleCollabAndRemoteRoute({ req, path, query, send, readBody, broadcastEvent })) {
       return;
     }
     send(404, "text/plain; charset=utf-8", "not found");
