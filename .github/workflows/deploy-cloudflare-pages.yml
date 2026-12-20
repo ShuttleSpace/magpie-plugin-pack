@@ -120,6 +120,48 @@ jobs:
             exit 1
           fi
 
+      # 自定义域名需要 DNS CNAME 指向 Pages 项目；Token 具备 Zone:Read + DNS:Edit 时自动创建，否则给出明确的手动指引
+      - name: Ensure DNS CNAME for custom domain
+        if: ${{ vars.CLOUDFLARE_PAGES_DOMAIN != '' }}
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_DOMAIN: ${{ vars.CLOUDFLARE_PAGES_DOMAIN }}
+          CF_ZONE_NAME: hongmaple.top
+        run: |
+          set -euo pipefail
+          zone_code=$(curl -sS -o /tmp/cf_zone.json -w '%{http_code}' \
+            -H "Authorization: Bearer $CF_TOKEN" \
+            "https://api.cloudflare.com/client/v4/zones?name=$CF_ZONE_NAME")
+          if [ "$zone_code" != "200" ]; then
+            echo "::error::无法读取 Cloudflare Zone $CF_ZONE_NAME (HTTP $zone_code)。请手动添加 CNAME: $CF_DOMAIN -> magpie-plugin-pack.pages.dev（Proxy On / SSL Full strict），然后重跑工作流。"
+            cat /tmp/cf_zone.json
+            exit 1
+          fi
+          zone_id=$(node -e '
+            const fs = require("fs");
+            const json = JSON.parse(fs.readFileSync("/tmp/cf_zone.json", "utf8"));
+            const zone = (json.result || []).find((z) => z.name === process.env.CF_ZONE_NAME);
+            if (!zone) process.exit(1);
+            process.stdout.write(zone.id);
+          ')
+          if [ -z "$zone_id" ]; then
+            echo "::error::Zone $CF_ZONE_NAME 不在当前 Token 可访问的账户中；请手动添加 CNAME $CF_DOMAIN -> magpie-plugin-pack.pages.dev。"
+            exit 1
+          fi
+          dns_code=$(curl -sS -o /tmp/cf_dns.json -w '%{http_code}' -X POST \
+            -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" \
+            --data "{\"type\":\"CNAME\",\"name\":\"$CF_DOMAIN\",\"content\":\"magpie-plugin-pack.pages.dev\",\"proxied\":true,\"ttl\":1}" \
+            "https://api.cloudflare.com/client/v4/zones/$zone_id/dns_records")
+          if [ "$dns_code" = "200" ] || [ "$dns_code" = "201" ]; then
+            echo "DNS CNAME $CF_DOMAIN -> magpie-plugin-pack.pages.dev created."
+          elif grep -Eqi 'already exists|already been added|81044|81009' /tmp/cf_dns.json; then
+            echo "DNS CNAME $CF_DOMAIN already exists, reusing."
+          else
+            echo "::error::自动创建 DNS CNAME 失败 (HTTP $dns_code)。请手动添加 CNAME $CF_DOMAIN -> magpie-plugin-pack.pages.dev（Proxy On / SSL Full strict）后重跑。"
+            cat /tmp/cf_dns.json
+            exit 1
+          fi
+
       - name: Verify HTTPS 200
         env:
           CF_DOMAIN: ${{ vars.CLOUDFLARE_PAGES_DOMAIN }}

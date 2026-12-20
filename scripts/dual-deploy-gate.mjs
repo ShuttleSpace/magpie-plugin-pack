@@ -94,6 +94,7 @@ export function validateDualDeployTexts({
       "pages/projects",
       "production_branch",
       "pages/projects/magpie-plugin-pack/domains",
+      "dns_records",
       "vars.CLOUDFLARE_PAGES_DOMAIN",
       "curl",
       "HTTP 200",
