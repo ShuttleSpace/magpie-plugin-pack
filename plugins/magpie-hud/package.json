@@ -1,6 +1,6 @@
 {
   "name": "magpie-hud",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "鹊楼 (magpie-hud) — desktop HUD for local AI coding agents: 105+ host-aligned agents, 27 session scanners, RiskGuard cooldown visibility, and ten MCP tools in one plugin.",
   "repository": {
     "type": "git",
