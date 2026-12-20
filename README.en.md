@@ -47,7 +47,7 @@ npm test                            # Run cross-platform test suite for both plu
 
 - **CI-First release**: `scripts/release.mjs` waits for GitHub Actions, verifies every `REQUIRED_RELEASE_ASSETS` entry in the Release `SHA256SUMS.txt`, and only then publishes the lightweight npm packages; missing `gh` CLI refuses to publish blind by default.
 - **GitHub Pages + Cloudflare Pages / custom domain**: `node <project-root>/scripts/deploy-site.mjs --target both --domain <main-domain> --pages-domain <mirror-domain> --dry-run --json` previews the plan; without a Wrangler config the script uses the `cf` CLI and only switches to `wrangler` when a config exists.
-- **Secrets**: `node <project-root>/scripts/setup-secrets.mjs --dry-run --json` validates GitHub admin rights, the Actions public key and PyNaCl SealedBox encryption without uploading anything; run without `--dry-run` to store `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` and dispatch the Cloudflare workflow.
+- **Secrets**: `node <project-root>/scripts/setup-secrets.mjs --dry-run --json` validates GitHub admin rights, the Actions public key and PyNaCl SealedBox encryption without uploading anything; run without `--dry-run` to store `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` and dispatch the Cloudflare workflow; it reads `CLOUDFLARE_API_TOKEN` from the current terminal environment when set (never echoed), otherwise prompts with hidden input.
 - **One-click release + deploy**: `powershell -NoProfile -ExecutionPolicy Bypass -File "<project-root>\release-and-deploy.ps1" -Mode split -Domain <main-domain>`; full guide in [`docs/RELEASE.md`](./docs/RELEASE.md) section 8 (Chinese).
 
 ## Tutorial & FAQ

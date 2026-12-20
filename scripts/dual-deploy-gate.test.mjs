@@ -59,6 +59,11 @@ test("dual-deploy gate rejects secrets / workflow non-skip violations", () => {
       i.includes("CLOUDFLARE_ACCOUNT_ID"),
     ),
   );
+  assert.ok(
+    validateDualDeployTexts({ ...base, setupSecrets: base.setupSecrets.replaceAll("process.env.CLOUDFLARE_API_TOKEN", "") }).some((i) =>
+      i.includes("process.env.CLOUDFLARE_API_TOKEN"),
+    ),
+  );
   assert.ok(validateDualDeployTexts({ ...base, cfWorkflow: "" }).some((i) => i.includes("missing: cfWorkflow")));
   assert.ok(
     validateDualDeployTexts({ ...base, cfWorkflow: base.cfWorkflow.replaceAll("exit 1", "exit 0") }).some((i) =>

@@ -293,6 +293,20 @@ export async function dispatchGithubWorkflow({
   return { workflow, ref, triggered: true };
 }
 
+/**
+ * 解析 Cloudflare Token：优先使用当前终端环境变量 CLOUDFLARE_API_TOKEN（不回显），
+ * 未设置时再隐藏输入。环境变量方式便于在已有 CI / 终端会话中非交互初始化。
+ */
+export async function resolveCloudflareToken({
+  env = process.env,
+  readHiddenInputImpl = readHiddenInput,
+} = {}) {
+  const fromEnv = String(env.CLOUDFLARE_API_TOKEN || "").trim();
+  if (fromEnv) return { token: fromEnv, source: "environment" };
+  const token = String(await readHiddenInputImpl("请粘贴 Cloudflare API Token（隐藏输入，回车确认）: ") || "").trim();
+  return { token, source: "stdin" };
+}
+
 export async function readHiddenInput(promptText) {
   if (!process.stdin.isTTY) {
     return new Promise((resolve, reject) => {
@@ -365,7 +379,7 @@ export async function runSetupSecrets(argv = process.argv.slice(2)) {
   const opts = parseArgs(argv);
   if (opts.help) {
     console.log(
-      "用法: node scripts/setup-secrets.mjs [--repo owner/name] [--workflow deploy-cloudflare-pages.yml] [--ref main] [--account-id id] [--dry-run] [--json]",
+      "用法: node scripts/setup-secrets.mjs [--repo owner/name] [--workflow deploy-cloudflare-pages.yml] [--ref main] [--account-id id] [--dry-run] [--json]\nCloudflare Token 来源：优先当前终端环境变量 CLOUDFLARE_API_TOKEN（不回显），未设置时隐藏输入；账号 ID 可用 --account-id 或环境变量 CLOUDFLARE_ACCOUNT_ID 指定。",
     );
     return { ok: true, help: true };
   }
@@ -413,9 +427,15 @@ export async function runSetupSecrets(argv = process.argv.slice(2)) {
     return summary;
   }
 
-  printTokenGuide();
-  const cfToken = await readHiddenInput("请粘贴 Cloudflare API Token（隐藏输入，回车确认）: ");
-  const cfInfo = await verifyCloudflareTokenAndAccount({ token: cfToken, accountId: opts.accountId });
+  const hasEnvToken = Boolean(String(process.env.CLOUDFLARE_API_TOKEN || "").trim());
+  if (!hasEnvToken) printTokenGuide();
+  const { token: cfToken, source: cfTokenSource } = await resolveCloudflareToken();
+  if (!cfToken) throw new Error("Cloudflare API Token 不能为空：请设置环境变量 CLOUDFLARE_API_TOKEN 或按提示输入");
+  if (cfTokenSource === "environment") {
+    console.log("[setup-secrets] 已使用当前终端环境变量 CLOUDFLARE_API_TOKEN（不回显）");
+  }
+  const accountId = opts.accountId || String(process.env.CLOUDFLARE_ACCOUNT_ID || "").trim() || "";
+  const cfInfo = await verifyCloudflareTokenAndAccount({ token: cfToken, accountId });
 
   const encToken = encryptSecretWithPyNaCl({ publicKeyBase64: publicKey, secretValue: cfToken, pyCmd });
   const encAccount = encryptSecretWithPyNaCl({

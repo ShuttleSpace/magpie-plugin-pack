@@ -577,9 +577,15 @@ node <project-root>/scripts/setup-secrets.mjs --dry-run --json
 
 # 正式初始化：终端隐藏输入 Cloudflare API Token，自动写入两项 Secrets 并触发部署工作流
 node <project-root>/scripts/setup-secrets.mjs
+
+# 若当前终端已设置 CLOUDFLARE_API_TOKEN，脚本会自动读取（不回显），无需再粘贴
+# Windows PowerShell: $env:CLOUDFLARE_API_TOKEN = "<token>"
+# Git Bash / macOS / Linux: export CLOUDFLARE_API_TOKEN="<token>"
+node <project-root>/scripts/setup-secrets.mjs --json
 ```
 
 - 脚本会从本机 Git Credential Manager（`git credential fill`，回退 `gh auth token`）取授权并校验 repo `admin` 权限，校验 Token 后自动获取 Account ID；多账号时用 `--account-id <id>` 指定。
+- Token 来源优先级：当前终端环境变量 `CLOUDFLARE_API_TOKEN` > 隐藏输入；账号 ID 也可用环境变量 `CLOUDFLARE_ACCOUNT_ID` 或 `--account-id` 指定。环境变量值不会出现在命令行参数、日志或输出 JSON 中。
 - 写入的 Secrets：`CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`；写入后自动 `workflow_dispatch` 触发 `.github/workflows/deploy-cloudflare-pages.yml`。
 
 ### 8.3 部署命令（GitHub Pages / Cloudflare / 双端）
@@ -616,7 +622,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "<project-root>\release-and-
 
 ### 8.5 Cloudflare Actions 与 CI-First 规则
 
-- `.github/workflows/deploy-cloudflare-pages.yml` 部署前运行 `npm run docs:sync` 与 `npm run site:check`；缺少 `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` 时会输出 `::error::` 并 `exit 1`，**不会静默跳过**。
+- `.github/workflows/deploy-cloudflare-pages.yml` 部署前运行 `npm run docs:sync` 与 `npm run site:check`；缺少 `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` 时会输出 `::error::` 并 `exit 1`，**不会静默跳过**。首次部署会幂等检查并创建 `magpie-plugin-pack` Pages 项目（`production_branch=main`），已存在则复用，避免 `Project not found (8000007)`。
 - 自定义域名通过仓库变量 `CLOUDFLARE_PAGES_DOMAIN` 绑定（Actions 中执行 `pages domain add`）；DNS 要求 CNAME 指向 Cloudflare Pages 项目、Proxy On、SSL `Full (strict)`。
 - `scripts/release.mjs` 默认 `waitCi`：`split` / `github` 模式缺少 `gh` CLI 时拒绝盲发 npm；云端绿灯后必须通过 `verifyGithubReleaseAssets` 拉取 Release 的 `SHA256SUMS.txt`，核验 `REQUIRED_RELEASE_ASSETS` 全部在列且可下载，缺项或 404 立即阻断 `npm publish`。应急开关仅限 `--no-wait-ci` / `--skip-release-verify`（`release.ps1` 对应 `-NoWaitCi` / `-SkipReleaseVerify`）。
 - 仓库根 `package.json` 提供 `deploy:site` / `deploy:github` / `deploy:cloudflare` / `deploy:both` / `deploy:dry` / `secrets` / `secrets:dry` / `test:deploy` 快捷脚本；`scripts/site-check.mjs` 的 `dual-deploy` 门禁与 `scripts/dual-deploy-gate.test.mjs` 负向测试守护上述契约。

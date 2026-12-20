@@ -9,6 +9,7 @@ import {
   parseArgs,
   parseGithubRepoFromRemote,
   putGithubRepoSecret,
+  resolveCloudflareToken,
   verifyCloudflareTokenAndAccount,
 } from "./setup-secrets.mjs";
 
@@ -31,6 +32,22 @@ test("parseArgs handles defaults, explicit flags and rejects invalid values", ()
   assert.throws(() => parseArgs(["--repo", "invalid"]), /owner\/name/);
   assert.throws(() => parseArgs(["--workflow", "../evil.yml"]), /工作流文件名/);
   assert.throws(() => parseArgs(["--unknown"]), /未知参数/);
+});
+
+test("resolveCloudflareToken prefers CLOUDFLARE_API_TOKEN from env and falls back to hidden input", async () => {
+  const fromEnv = await resolveCloudflareToken({
+    env: { CLOUDFLARE_API_TOKEN: "  env-token  " },
+    readHiddenInputImpl: async () => {
+      throw new Error("环境变量存在时不应提示输入");
+    },
+  });
+  assert.deepEqual(fromEnv, { token: "env-token", source: "environment" });
+
+  const fromStdin = await resolveCloudflareToken({
+    env: {},
+    readHiddenInputImpl: async () => " typed-token \n",
+  });
+  assert.deepEqual(fromStdin, { token: "typed-token", source: "stdin" });
 });
 
 test("parseGithubRepoFromRemote parses HTTPS and SSH remotes cleanly", () => {
