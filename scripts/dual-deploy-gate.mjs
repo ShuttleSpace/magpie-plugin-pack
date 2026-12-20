@@ -93,7 +93,7 @@ export function validateDualDeployTexts({
       "pages deploy docs --project-name=magpie-plugin-pack",
       "pages/projects",
       "production_branch",
-      "pages domain add",
+      "pages/projects/magpie-plugin-pack/domains",
       "vars.CLOUDFLARE_PAGES_DOMAIN",
       "curl",
       "HTTP 200",

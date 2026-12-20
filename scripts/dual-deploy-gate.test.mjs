@@ -76,8 +76,8 @@ test("dual-deploy gate rejects secrets / workflow non-skip violations", () => {
     ),
   );
   assert.ok(
-    validateDualDeployTexts({ ...base, cfWorkflow: base.cfWorkflow.replaceAll("pages domain add", "") }).some((i) =>
-      i.includes("pages domain add"),
+    validateDualDeployTexts({ ...base, cfWorkflow: base.cfWorkflow.replaceAll("pages/projects/magpie-plugin-pack/domains", "") }).some((i) =>
+      i.includes("pages/projects/magpie-plugin-pack/domains"),
     ),
   );
   assert.ok(

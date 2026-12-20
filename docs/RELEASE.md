@@ -623,6 +623,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "<project-root>\release-and-
 ### 8.5 Cloudflare Actions 与 CI-First 规则
 
 - `.github/workflows/deploy-cloudflare-pages.yml` 部署前运行 `npm run docs:sync` 与 `npm run site:check`；缺少 `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` 时会输出 `::error::` 并 `exit 1`，**不会静默跳过**。首次部署会幂等创建 `magpie-plugin-pack` Pages 项目（`production_branch=main`），已存在则复用，避免 `Project not found (8000007)`。
-- 自定义域名通过仓库变量 `CLOUDFLARE_PAGES_DOMAIN` 绑定（Actions 中执行 `pages domain add`）；DNS 要求 CNAME 指向 Cloudflare Pages 项目、Proxy On、SSL `Full (strict)`。
+- 自定义域名通过仓库变量 `CLOUDFLARE_PAGES_DOMAIN` 绑定（Actions 中调用 Cloudflare Pages REST API `POST /accounts/{account_id}/pages/projects/magpie-plugin-pack/domains`，不依赖 Wrangler 版本）；DNS 要求 CNAME 指向 Cloudflare Pages 项目 `magpie-plugin-pack.pages.dev`、Proxy On、SSL `Full (strict)`。
 - `scripts/release.mjs` 默认 `waitCi`：`split` / `github` 模式缺少 `gh` CLI 时拒绝盲发 npm；云端绿灯后必须通过 `verifyGithubReleaseAssets` 拉取 Release 的 `SHA256SUMS.txt`，核验 `REQUIRED_RELEASE_ASSETS` 全部在列且可下载，缺项或 404 立即阻断 `npm publish`。应急开关仅限 `--no-wait-ci` / `--skip-release-verify`（`release.ps1` 对应 `-NoWaitCi` / `-SkipReleaseVerify`）。
 - 仓库根 `package.json` 提供 `deploy:site` / `deploy:github` / `deploy:cloudflare` / `deploy:both` / `deploy:dry` / `secrets` / `secrets:dry` / `test:deploy` 快捷脚本；`scripts/site-check.mjs` 的 `dual-deploy` 门禁与 `scripts/dual-deploy-gate.test.mjs` 负向测试守护上述契约。
