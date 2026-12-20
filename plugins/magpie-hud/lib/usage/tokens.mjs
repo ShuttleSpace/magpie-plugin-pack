@@ -24,7 +24,7 @@ import { readdir as readdirAsync, readFile as readFileAsync, stat as statAsync }
 import { isAbsolute, join } from "node:path";
 import { homedir } from "node:os";
 import { agentsRoot, atomicWriteJson } from "../delivery/claude.mjs";
-import { ledgerRows, resetLedgerCache } from "./ledger.mjs";
+import { ledgerFileSignature, ledgerRows, resetLedgerCache } from "./ledger.mjs";
 import { costOf as snapshotCost, cacheSavedOf } from "./pricing.mjs";
 import { hasZstd, zstdDecompress } from "../zstd.mjs";
 
@@ -296,6 +296,7 @@ function candidates(fromMs) {
 
 const inflight = new Set(); // 正在后台暖的 period
 const results = new Map();   // `${period}:${scope}` -> { at, value }
+const gatewayCache = new Map(); // period -> { sig, at, value }（基于账簿文件与价格快照签名，生产与隔离测试均安全命中）
 let candCache = { at: 0, fromMs: 0, files: [] };
 let candInflight = null;
 
@@ -640,9 +641,19 @@ export function tokenUsage(period = "24h", options = {}) {
     }
   }
 
+  let gwSig = null;
+  if (scope === "gateway") {
+    gwSig = ledgerFileSignature();
+    const gwHit = gatewayCache.get(period);
+    if (gwHit && gwHit.sig === gwSig && Date.now() - gwHit.at < RESULT_TTL_MS) {
+      return gwHit.value;
+    }
+  }
+
   const viaLedger = fromLedger(period);
   const { _byClientBucket: _dropLB, _latestSample: ledSampleTop, ...publicLedger } = viaLedger;
   if (scope === "gateway") {
+    const nowAt = Date.now();
     const gwOut = {
       ...publicLedger,
       scope: "gateway",
@@ -658,7 +669,7 @@ export function tokenUsage(period = "24h", options = {}) {
         local: null,
       },
       reconciliation: {
-        syncedAt: Date.now(),
+        syncedAt: nowAt,
         gatewayTokens: publicLedger.totals.total,
         localTokens: 0,
         addedLocalTokens: 0,
@@ -681,7 +692,8 @@ export function tokenUsage(period = "24h", options = {}) {
         enginesCovered: Object.keys(publicLedger.byClient),
       },
     };
-    if (!isTestIsolated()) results.set(cacheKey, { at: Date.now(), value: gwOut });
+    gatewayCache.set(period, { sig: gwSig ?? ledgerFileSignature(), at: nowAt, value: gwOut });
+    if (!isTestIsolated()) results.set(cacheKey, { at: nowAt, value: gwOut });
     return gwOut;
   }
 
@@ -1120,6 +1132,7 @@ export function resetTokenCache() {
   cache = null;
   candCache = { at: 0, fromMs: 0, files: [] };
   results.clear();
+  gatewayCache.clear();
   inflight.clear();
   resetLedgerCache();
 }

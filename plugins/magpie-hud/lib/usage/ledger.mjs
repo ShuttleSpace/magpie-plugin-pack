@@ -194,6 +194,15 @@ function syncLedgerEntries(path) {
   return entries;
 }
 
+export function ledgerFileSignature() {
+  const path = ledgerPath();
+  if (!path) return "none";
+  let st;
+  try { st = statSync(path); } catch { return "none"; }
+  ensurePricing();
+  return `${path}|${st.size}|${st.mtimeMs}|${pricingSignature()}`;
+}
+
 /**
  * 账簿在窗口内的请求，带单价解析。
  * @returns {{rows: Array, priced: number, unpriced: number, unpricedModels: Array<[string, number]>, path: string}}
