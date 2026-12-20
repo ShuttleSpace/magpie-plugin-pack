@@ -112,7 +112,7 @@ jobs:
               if (!json.success) { console.error(JSON.stringify(json.errors || json)); process.exit(1); }
               console.log(`Custom domain bound: ${json.result?.name} (status=${json.result?.status})`);
             '
-          elif grep -qi 'already exists' /tmp/cf_domain_add.json; then
+          elif grep -Eqi 'already (exists|added this custom domain)|8000018' /tmp/cf_domain_add.json; then
             echo "Custom domain $CF_DOMAIN already bound, reusing."
           else
             echo "::error::Failed to bind custom domain $CF_DOMAIN (HTTP $code). Ensure DNS CNAME $CF_DOMAIN -> magpie-plugin-pack.pages.dev exists (Proxy On, SSL Full strict)."
