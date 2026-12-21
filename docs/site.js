@@ -1,5 +1,18 @@
 (() => {
-  const REPO_URL = 'https://github.com/hongmaple0820/magpie-plugin-pack'
+  // GitHub Pages 镜像 + Cloudflare Pages 自定义域名主站两个入口统一来自 docs/site-links.js。
+  // index.html 里保留静态 URL 兜底（脚本失效也能点），加载成功后按单一数据源覆盖。
+  const SITE_LINKS = (typeof window !== 'undefined' && window.MAGPIE_SITE_LINKS) || {
+    githubPages: 'https://hongmaple0820.github.io/magpie-plugin-pack/',
+    cloudflare: 'https://magpie-plugin-pack.hongmaple.top/',
+    repository: 'https://github.com/hongmaple0820/magpie-plugin-pack',
+  }
+  if (typeof document !== 'undefined') {
+    const FOOTER_LINKS = { 'github-pages': SITE_LINKS.githubPages, cloudflare: SITE_LINKS.cloudflare }
+    for (const [key, href] of Object.entries(FOOTER_LINKS)) {
+      document.querySelectorAll(`[data-site-link="${key}"]`).forEach((link) => { link.href = href })
+    }
+  }
+  const REPO_URL = SITE_LINKS.repository
   const KB_URL = 'https://my.feishu.cn/wiki/CtlXw9ZXQiDWf6kg8oVcBocfnWb'
   // 版本与路线图/更新日志都来自 docs/releases.js（单一数据源），与 package.json 对齐
   const RELEASES = (typeof window !== 'undefined' && window.MAGPIE_RELEASES) || { version: '0.4.0', updated: '', roadmap: [], changelog: [] }

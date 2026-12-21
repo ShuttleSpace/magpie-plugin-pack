@@ -1,7 +1,7 @@
 # 鸿枫开源项目规范 / Open Source Guidelines
 
 > **适用范围：** `magpie-plugin-pack`、`dsh-plugin-pack`、`memloom`、`maple-strike` 及其它由鸿枫维护的开源项目。
-> **版本：** v2.8 · 2026-12-19
+> **版本：** v2.9 · 2026-12-21
 > **协议基准：** Community License v2.0 = PolyForm Perimeter License 1.0.1 + Additional Terms（制品免费 / 源码商用付费）。
 > **效力顺序：** 单个项目仓库的 `AGENTS.md`、`README*`、`LICENSE` 与本文冲突时，以项目文件为准，并同步修订本文。旧版本项目文件尚未升级时，仍按其自身版本执行。
 
@@ -166,7 +166,8 @@
 - **CI-First 发版顺序**：`scripts/release.mjs` 必须先在本地做轻量打包与包体 / 白名单预检（早失败），再推分支与 Tag 触发 GitHub Actions 云端构建；`split` / `github` 模式默认开启 `waitCi`，缺少 `gh` CLI 时拒绝盲发 npm（仅 `--no-wait-ci` 显式跳过）；云端绿灯后必须通过 `verifyGithubReleaseAssets` 拉取 Release 的 `SHA256SUMS.txt`，确认 `REQUIRED_RELEASE_ASSETS` 全部在列且可下载，缺项或 404 立即阻断 `npm publish`（仅 `--skip-release-verify` 作为应急开关）；发版结束清理临时 `dist/`（含演练）。
 - **双托管一键部署脚本**：仓库根提供 `scripts/deploy-site.mjs`、`deploy-site.ps1`、`deploy-site.sh`（可选 `deploy-site.cmd`），支持 `--target github-pages|cloudflare|both`、`--dry-run`（零外部命令 / 零网络）、`--domain`（Cloudflare 主站自定义域名）、`--pages-domain`（GitHub Pages 镜像 `docs/CNAME`）、`--json`；无 `wrangler.toml` / `wrangler.jsonc` 时用 `cf` CLI，存在 Wrangler 配置时才用 `wrangler`；实发后对目标 URL 做 HTTPS 200 核验。双端部署时 `--domain` 与 `--pages-domain` 不得为同一域名。
 - **双端联动入口**：`scripts/release-both.cmd` 调用 `deploy-site.mjs --target both`；`release-and-deploy.ps1` / `.cmd` 先按 CI-First 发版、失败即中止，再双端部署并核验。
-- **Cloudflare Pages Actions 非跳过铁律**：`.github/workflows/deploy-cloudflare-pages.yml` 部署前运行 `docs:sync` 与 `site:check`；缺少 `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` 必须输出 `::error::` 并 `exit 1`，不得静默跳过或 `continue-on-error`；通过 `cloudflare/wrangler-action@v3` 执行 `pages deploy docs --project-name=<项目名>`，用仓库变量 `CLOUDFLARE_PAGES_DOMAIN` 执行 `pages domain add`，并用 `curl` 确认目标 HTTPS 200；自定义域名 DNS 使用 CNAME + Proxy On + SSL `Full (strict)`。
+- **Cloudflare Pages Actions 非跳过铁律**：`.github/workflows/deploy-cloudflare-pages.yml` 部署前运行 `docs:sync` 与 `site:check`；缺少 `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` 必须输出 `::error::` 并 `exit 1`，不得静默跳过或 `continue-on-error`；通过 `cloudflare/wrangler-action@v3` 执行 `pages deploy docs --project-name=<项目名>`，用仓库变量 `CLOUDFLARE_PAGES_DOMAIN` 经 Cloudflare Pages REST API 幂等绑定自定义域名（Wrangler 3.90 起不支持 `pages domain add`），并幂等创建指向 `<项目名>.pages.dev` 的 DNS CNAME（Proxy On / SSL `Full (strict)`），最后用 `curl` 确认目标 HTTPS 200。
+- **双入口统一与防失联**：GitHub Pages 镜像与 Cloudflare Pages 自定义域名主站两个入口必须同时出现在四份 README、发版手册与官网页脚；域名与入口地址由单一数据源（如 `docs/site-links.js`）维护，官网页脚静态 HTML 保留可读 URL 兜底并由脚本按数据源覆盖，`site-check` 校验数据源、页脚标记与文档引用一致，任一托管方故障时另一入口仍可达。
 - **Cloudflare Secrets 一键初始化**：`scripts/setup-secrets.mjs` / `setup-secrets.cmd` 必须支持从本机 Git Credential Manager（回退 `gh auth token`）校验 repo `admin` 权限、终端隐藏输入 Custom API Token、校验 Token 并获取 Account ID、用 PyNaCl `SealedBox` 加密两项 Secrets（`CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID`）写入仓库、触发部署工作流；`--dry-run` 完成 GitHub API、公钥获取与双项加密演练且零远端写入。
 - **门禁与负向测试**：`scripts/site-check.mjs` 必须包含 `dual-deploy` 检查（校验部署脚本三通道 / 参数 / `cf`+`wrangler` / HTTPS 200、Secrets 脚本、Cloudflare 工作流、发版脚本 CI-First 顺序、`release.ps1` 开关、`package.json` 的 `deploy:github` / `deploy:cloudflare` / `deploy:both` / `deploy:dry` / `secrets:dry` 脚本）；`scripts/dual-deploy-gate.test.mjs` 等负向测试在删改任一契约时必须失败。
 - **命令交付约定**：仓库文档与源码保持 `<project-root>` 占位符；向用户交付的一键发版 / 部署 / Secrets 初始化 / 巡检脚本命令，必须给出脚本真实、完整、可复制的绝对路径。
@@ -175,6 +176,7 @@
 
 ## 版本历史
 
+- **v2.9（2026-12-21）**：§13 新增「双入口统一与防失联」：GitHub Pages 镜像与 Cloudflare Pages 自定义域名主站须同时展示在四份 README、发版手册与官网页脚，域名由 `docs/site-links.js` 单一数据源维护并纳入 `site-check`；同时修正 Cloudflare 自定义域名改用 REST API 绑定并自动创建 DNS CNAME。
 - **v2.8（2026-12-19）**：`§1` 新增 `§1.1 多位开发者与贡献者展示（Contributors）`：当项目存在 ≥ 2 位开发者/贡献者时，三份 README 与静态官网「社区 / Community」章节均须展示贡献者列表，包含头像、名称与作者个人仓库/主页地址（官网只读拉取配本地静态兜底与头像降级，严禁伪造）。
 - **v2.7（2026-12-18）**：新增 §13「发版部署：CI-First 防线与 GitHub Pages + Cloudflare 双托管」：`release.mjs` 先云端构建并核验 Release 资产再发 npm，`deploy-site.mjs` / `deploy-site.ps1` / `deploy-site.sh` / `scripts/release-both.cmd` 支持双端部署与自定义域名，`setup-secrets.mjs` 加密写入两项 Secrets，Cloudflare Actions 缺 Secrets 硬失败，并纳入 `scripts/site-check.mjs` 的 `dual-deploy` 门禁与负向自测。
 - **v2.6（2026-12-18）**：§12 新增「快速上到顶 / 快速下到底」：官网在固定位置提供「回到顶部」与「直达底部」悬浮按钮，平滑滚动且兼容 `prefers-reduced-motion` 减动效、键盘可达、中英双语标签，到达边界弱化、移动端仅显图标、打印隐藏，并纳入 `scripts/site-check.mjs` 门禁。

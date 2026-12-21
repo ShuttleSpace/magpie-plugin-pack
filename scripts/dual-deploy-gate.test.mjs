@@ -4,7 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { checkDualDeploy, validateDualDeployTexts } from "./dual-deploy-gate.mjs";
+import {
+  checkDualDeploy,
+  checkSiteLinks,
+  validateDualDeployTexts,
+  validateSiteLinkTexts,
+} from "./dual-deploy-gate.mjs";
 
 const ROOT = join(fileURLToPath(new URL(".", import.meta.url)), "..");
 const read = (rel) => readFileSync(join(ROOT, rel), "utf8");
@@ -23,6 +28,45 @@ function baseTexts() {
 
 test("dual-deploy gate passes on current worktree", () => {
   assert.deepEqual(checkDualDeploy(ROOT), []);
+});
+
+test("site-links gate passes on current worktree", () => {
+  assert.deepEqual(checkSiteLinks(ROOT), []);
+});
+
+test("site-links gate rejects missing footer entries, wrong script order and docs drift", () => {
+  const siteLinks = {
+    githubPages: "https://hongmaple0820.github.io/magpie-plugin-pack/",
+    cloudflare: "https://magpie-plugin-pack.hongmaple.top/",
+  };
+  const html = read("docs/index.html");
+  const siteJs = read("docs/site.js");
+  const docs = { "README.md": read("README.md"), "docs/RELEASE.md": read("docs/RELEASE.md") };
+  const guidelines = read("docs/OPEN_SOURCE_GUIDELINES.md");
+  const base = { siteLinks, html, siteJs, docs, guidelines };
+
+  assert.deepEqual(validateSiteLinkTexts(base), []);
+  assert.ok(
+    validateSiteLinkTexts({ ...base, html: html.replaceAll('data-site-link="cloudflare"', "") }).some((i) =>
+      i.includes('data-site-link="cloudflare"'),
+    ),
+  );
+  assert.ok(
+    validateSiteLinkTexts({ ...base, html: html.replaceAll(siteLinks.cloudflare, "") }).some((i) =>
+      i.includes("missing fallback URL"),
+    ),
+  );
+  assert.ok(
+    validateSiteLinkTexts({ ...base, siteJs: siteJs.replaceAll("MAGPIE_SITE_LINKS", "") }).some((i) =>
+      i.includes("MAGPIE_SITE_LINKS"),
+    ),
+  );
+  assert.ok(
+    validateSiteLinkTexts({ ...base, docs: { "README.md": docs["README.md"].replaceAll(siteLinks.cloudflare, "") } }).some((i) =>
+      i.includes("missing Cloudflare entry"),
+    ),
+  );
+  assert.ok(validateSiteLinkTexts({ ...base, siteLinks: null }).some((i) => i.includes("site-links missing")));
 });
 
 test("dual-deploy gate rejects missing channels / dry-run / custom-domain flags / CNAME", () => {

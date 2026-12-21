@@ -4,12 +4,12 @@
 
 > **Author:** 鸿枫 / [hongmaple](https://scale-os.hongmaple.top/) · **Upstream:** [github.com/hongmaple0820/magpie-plugin-pack](https://github.com/hongmaple0820/magpie-plugin-pack)
 > **License:** [Magpie Plugin Pack Community License v2.0](../LICENSE) — artifacts are free for any use, commercial use included; commercial use of the source code requires a paid license
-> **Author Website:** <https://scale-os.hongmaple.top/> · **Project Website:** <https://hongmaple0820.github.io/magpie-plugin-pack/> · **Commercial Licensing:** [2496155694@qq.com](mailto:2496155694@qq.com)
+> **Author Website:** <https://scale-os.hongmaple.top/> · **GitHub Pages Site:** <https://hongmaple0820.github.io/magpie-plugin-pack/> · **Cloudflare Primary Site:** <https://magpie-plugin-pack.hongmaple.top/> · **Commercial Licensing:** [2496155694@qq.com](mailto:2496155694@qq.com)
 
 <p align="center">Two independent Magpie / OpenCode v1 plugins: <strong>27 web-session &amp; IDE AI channels (<code>magpie-nest</code>)</strong> + <strong>Desktop HUD &amp; 7 MCP tools for local AI coding agents (<code>magpie-hud</code>)</strong></p>
 
 <p align="center">
-  <strong><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a></strong> · <strong><a href="https://hongmaple0820.github.io/magpie-plugin-pack/">Live Docs Website</a></strong> · <strong><a href="../CHANGELOG.md">Changelog</a></strong> · <strong><a href="../ROADMAP.md">Roadmap</a></strong> · <strong><a href="../TUTORIAL.md">Tutorial</a></strong> · <strong><a href="../FAQ.md">FAQ</a></strong> · <strong><a href="../CONTRIBUTING.md">Contributing</a></strong>
+  <strong><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a></strong> · <strong><a href="https://hongmaple0820.github.io/magpie-plugin-pack/">GitHub Pages Site</a></strong> · <strong><a href="https://magpie-plugin-pack.hongmaple.top/">Cloudflare Primary Site</a></strong> · <strong><a href="../CHANGELOG.md">Changelog</a></strong> · <strong><a href="../ROADMAP.md">Roadmap</a></strong> · <strong><a href="../TUTORIAL.md">Tutorial</a></strong> · <strong><a href="../FAQ.md">FAQ</a></strong> · <strong><a href="../CONTRIBUTING.md">Contributing</a></strong>
 </p>
 
 > \[ ✅ **Artifacts free — any use, commercial included, no application** \] · 💼 \[ **Commercial use of the source requires a paid written license** \] · 📌 \[ **Attribution &amp; upstream link required either way** \] · [Full license](../LICENSE)
@@ -18,7 +18,8 @@
   <a href="https://github.com/hongmaple0820/magpie-plugin-pack/actions/workflows/test.yml"><img src="https://github.com/hongmaple0820/magpie-plugin-pack/actions/workflows/test.yml/badge.svg" alt="tests"/></a>
   <a href="../LICENSE"><img src="https://img.shields.io/badge/License-Community%20v2.0%20(Artifacts%20Free)-10b981.svg" alt="License"/></a>
   <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node.js-%3E%3D22-339933.svg" alt="Node.js"/></a>
-  <a href="https://hongmaple0820.github.io/magpie-plugin-pack/"><img src="https://img.shields.io/badge/Website-GitHub%20Pages-6366f1.svg" alt="Docs Website"/></a>
+  <a href="https://hongmaple0820.github.io/magpie-plugin-pack/"><img src="https://img.shields.io/badge/Website-GitHub%20Pages-6366f1.svg" alt="Docs Website (GitHub Pages)"/></a>
+  <a href="https://magpie-plugin-pack.hongmaple.top/"><img src="https://img.shields.io/badge/Website-Cloudflare%20Pages-f6821f.svg" alt="Docs Website (Cloudflare Pages)"/></a>
   <a href="../CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-f59e0b.svg" alt="PRs Welcome"/></a>
 </p>
 
@@ -187,10 +188,13 @@ The root scripts and the zero-dependency `magpie-pack` CLI (`scripts/magpie-pack
 
 ## Static Documentation Website
 
-- **Live Website (GitHub Pages)**: [https://hongmaple0820.github.io/magpie-plugin-pack/](https://hongmaple0820.github.io/magpie-plugin-pack/)
+- **Two entries (both kept online so a single provider outage cannot cut you off)**:
+  - **GitHub Pages mirror**: [https://hongmaple0820.github.io/magpie-plugin-pack/](https://hongmaple0820.github.io/magpie-plugin-pack/)
+  - **Cloudflare Pages custom-domain primary site**: [https://magpie-plugin-pack.hongmaple.top/](https://magpie-plugin-pack.hongmaple.top/) (origin: [https://magpie-plugin-pack.pages.dev/](https://magpie-plugin-pack.pages.dev/))
+- **Single source of truth**: [`docs/site-links.js`](../docs/site-links.js) — the site footer, all four READMEs, the release guide and `site-check` read from it; change the domain there first, then run `docs:sync`.
 - **Source**: [`docs/index.html`](../docs/index.html) / [`docs/site.css`](../docs/site.css) / [`docs/site.js`](../docs/site.js) (zero build step, English default with live `中文 / EN` toggle, Dark/Light theme switcher, searchable 27-channel directory, interactive install command generator, Roadmap, Changelog, and Community section).
 - **Roadmap & Changelog**: [site `#roadmap`](https://hongmaple0820.github.io/magpie-plugin-pack/#roadmap) / [site `#changelog`](https://hongmaple0820.github.io/magpie-plugin-pack/#changelog), driven by the single [`docs/releases.js`](../docs/releases.js) data file and kept in sync with [`ROADMAP.md`](../ROADMAP.md) / [`CHANGELOG.md`](../CHANGELOG.md).
-- **Auto-Deploy**: Configured via [`.github/workflows/pages.yml`](./workflows/pages.yml).
+- **Auto-Deploy**: [`.github/workflows/pages.yml`](./workflows/pages.yml) publishes the GitHub Pages mirror; [`.github/workflows/deploy-cloudflare-pages.yml`](./workflows/deploy-cloudflare-pages.yml) deploys to Cloudflare Pages and binds the custom domain (see [docs/RELEASE.md §8](../docs/RELEASE.md)).
 - **Local Preview**: Open `docs/index.html` directly in a browser or run `npx serve docs`.
 
 ---
@@ -308,7 +312,7 @@ This software is provided **"AS IS"**, without warranty or condition of any kind
 
 > This project calls the whole block — license, author, knowledge base, more products, sponsorship, community — **Community** (社区). Navigation, section headings (`06 / COMMUNITY`), README section names and all external communication use that name; the license terms themselves live in the section above.
 
-**Author:** 鸿枫 / hongmaple · WeChat: `mapleCx330` · QQ: `2496155694` · Author Website: [https://scale-os.hongmaple.top/](https://scale-os.hongmaple.top/) · Project Docs: [https://hongmaple0820.github.io/magpie-plugin-pack/](https://hongmaple0820.github.io/magpie-plugin-pack/) · Email: [2496155694@qq.com](mailto:2496155694@qq.com)
+**Author:** 鸿枫 / hongmaple · WeChat: `mapleCx330` · QQ: `2496155694` · Author Website: [https://scale-os.hongmaple.top/](https://scale-os.hongmaple.top/) · Project Docs: [GitHub Pages](https://hongmaple0820.github.io/magpie-plugin-pack/) / [Cloudflare Primary](https://magpie-plugin-pack.hongmaple.top/) · Email: [2496155694@qq.com](mailto:2496155694@qq.com)
 
 ### 🪐 Knowledge Planet · 枫琳agent社群 (¥99/year)
 
@@ -368,7 +372,8 @@ Magpie Plugin Pack ships **27 web-session & IDE AI channels (`magpie-nest`)** al
 | QQ Group | `628043364` (technical discussion & feedback; **for commercial licensing use email, website, or author WeChat/QQ**) |
 | Email | [2496155694@qq.com](mailto:2496155694@qq.com) |
 | Author Website (more products) | https://scale-os.hongmaple.top/ |
-| Project Docs Site | https://hongmaple0820.github.io/magpie-plugin-pack/ |
+| Project Docs Site (GitHub Pages) | https://hongmaple0820.github.io/magpie-plugin-pack/ |
+| Project Docs Site (Cloudflare) | https://magpie-plugin-pack.hongmaple.top/ |
 | GitHub Upstream | https://github.com/hongmaple0820/magpie-plugin-pack |
 
 <p align="center">

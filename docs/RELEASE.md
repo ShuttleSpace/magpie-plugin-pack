@@ -561,6 +561,15 @@ Select-String -Path "$env:LOCALAPPDATA\magpie\logs\app.log" -Pattern "didn't loa
 
 遵循开源规范 §13（v2.7）：静态官网同时支持 **GitHub Pages 托管** 与 **Cloudflare Pages 直接部署 + 自定义域名**，并由同一套脚本联动；npm 发布必须晚于云端 Release 资产核验。
 
+**两个公开入口（同时保留，任一托管方故障时可互相兜底，避免失联）**：
+
+| 入口 | 地址 | 说明 |
+| --- | --- | --- |
+| GitHub Pages 镜像 | <https://hongmaple0820.github.io/magpie-plugin-pack/> | 由 `.github/workflows/pages.yml` 自动部署 |
+| Cloudflare Pages 自定义域名主站 | <https://magpie-plugin-pack.hongmaple.top/> | 由 `.github/workflows/deploy-cloudflare-pages.yml` 部署，源站 <https://magpie-plugin-pack.pages.dev/> |
+
+入口地址的唯一数据源是 [`docs/site-links.js`](./site-links.js)：官网页脚、四份 README、本手册与 `site-check` 门禁均从中读取。更换域名时先改该文件，再同步文档并运行 `docs:sync`；不得只改其中一处。
+
 ### 8.1 前置条件
 
 - Node.js >= 22、`git`、`gh` CLI（已 `gh auth login`，且对仓库拥有 admin 权限，用于写入 Actions Secrets 与触发工作流）。

@@ -4,7 +4,10 @@
  * 供 scripts/site-check.mjs 调用，并由 scripts/dual-deploy-gate.test.mjs 做负向验证。
  */
 import { existsSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join } from "node:path";
+
+const require = createRequire(import.meta.url);
 
 export const REQUIRED_DUAL_DEPLOY_FILES = Object.freeze([
   "scripts/deploy-site.mjs",
@@ -161,6 +164,65 @@ export function validateDualDeployTexts({
   }
 
   return issues;
+}
+
+// ── 双托管入口单一数据源（docs/site-links.js）与官网底部双入口 ──
+export const REQUIRED_SITE_LINK_DOCS = Object.freeze([
+  "README.md",
+  "README.en.md",
+  ".github/README.md",
+  ".github/README.zh-CN.md",
+  "docs/RELEASE.md",
+]);
+
+export function validateSiteLinkTexts({ siteLinks, html, siteJs, docs, guidelines }) {
+  const issues = [];
+  if (!siteLinks || !siteLinks.githubPages || !siteLinks.cloudflare) {
+    issues.push("site-links missing: githubPages / cloudflare");
+    return issues;
+  }
+  for (const [key, url] of [
+    ["github-pages", siteLinks.githubPages],
+    ["cloudflare", siteLinks.cloudflare],
+  ]) {
+    if (!html || !html.includes(`data-site-link="${key}"`)) issues.push(`index.html missing: data-site-link="${key}"`);
+    if (!html || !html.includes(url)) issues.push(`index.html missing fallback URL: ${url}`);
+  }
+  if (html && html.indexOf("site-links.js") > html.indexOf("site.js")) {
+    issues.push("index.html must load site-links.js before site.js");
+  }
+  if (!siteJs || !siteJs.includes("MAGPIE_SITE_LINKS") || !siteJs.includes("data-site-link")) {
+    issues.push("docs/site.js must consume MAGPIE_SITE_LINKS and update data-site-link entries");
+  }
+  for (const [rel, text] of Object.entries(docs || {})) {
+    if (!text || !text.includes(siteLinks.githubPages)) issues.push(`${rel} missing GitHub Pages entry`);
+    if (!text || !text.includes(siteLinks.cloudflare)) issues.push(`${rel} missing Cloudflare entry`);
+  }
+  if (!guidelines || !guidelines.includes("docs/site-links.js") || !guidelines.includes("双入口统一")) {
+    issues.push("docs/OPEN_SOURCE_GUIDELINES.md missing dual-entry convention");
+  }
+  return issues;
+}
+
+export function checkSiteLinks(root) {
+  const linksFile = join(root, "docs/site-links.js");
+  let siteLinks = null;
+  if (existsSync(linksFile)) {
+    try {
+      siteLinks = require(linksFile);
+    } catch {
+      siteLinks = null;
+    }
+  }
+  const docs = {};
+  for (const rel of REQUIRED_SITE_LINK_DOCS) docs[rel] = readOrEmpty(root, rel);
+  return validateSiteLinkTexts({
+    siteLinks,
+    html: readOrEmpty(root, "docs/index.html"),
+    siteJs: readOrEmpty(root, "docs/site.js"),
+    docs,
+    guidelines: readOrEmpty(root, "docs/OPEN_SOURCE_GUIDELINES.md"),
+  });
 }
 
 function readOrEmpty(root, rel) {

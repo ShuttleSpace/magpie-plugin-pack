@@ -1,16 +1,18 @@
 # 更新日志 / Changelog
 
 > 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 的组织方式与语义化版本。
-> 官网同步展示：[hongmaple0820.github.io/magpie-plugin-pack/#changelog](https://hongmaple0820.github.io/magpie-plugin-pack/#changelog)
+> 官网同步展示：[GitHub Pages](https://hongmaple0820.github.io/magpie-plugin-pack/#changelog) / [Cloudflare 主站](https://magpie-plugin-pack.hongmaple.top/#changelog)
 > 规划中的版本见 [ROADMAP.md](./ROADMAP.md)。插件级详细变更见 [`plugins/magpie-hud/CHANGELOG.md`](./plugins/magpie-hud/CHANGELOG.md)。
 
 ## [Unreleased]
 
 ### 中文
+- **双托管入口统一与官网页脚防失联**：新增 `docs/site-links.js` 作为 GitHub Pages 镜像（`https://hongmaple0820.github.io/magpie-plugin-pack/`）与 Cloudflare 自定义域名主站（`https://magpie-plugin-pack.hongmaple.top/`）的唯一数据源；官网页脚同时展示两个入口（静态 URL 兜底 + 脚本覆盖），四份 README 与 `docs/RELEASE.md` 同步写明双入口，`site-check` 新增 1 项门禁及负向测试；开源规范升至 **v2.9** 并 §13 约定双入口防失联，修正自定义域名改用 REST API 绑定与自动创建 DNS CNAME。
 - **Cloudflare Pages 首次部署幂等创建项目**：`deploy-cloudflare-pages.yml` 在部署前通过 Cloudflare REST API 检查 `magpie-plugin-pack` 项目，不存在则以 `production_branch=main` 创建，已存在则复用，修复首次部署 `Project not found (8000007)`。
 - **Cloudflare Secrets 支持从终端环境变量读取**：`scripts/setup-secrets.mjs` 优先读取当前终端 `CLOUDFLARE_API_TOKEN`（不回显、不出现在 argv / JSON 输出），未设置时仍走隐藏输入；账号 ID 支持 `CLOUDFLARE_ACCOUNT_ID` 或 `--account-id`，并纳入 `dual-deploy` 门禁与负向测试。
 
 ### English
+- **Unified dual-host entries and a no-single-point-of-failure site footer**: added `docs/site-links.js` as the single source of truth for the GitHub Pages mirror (`https://hongmaple0820.github.io/magpie-plugin-pack/`) and the Cloudflare custom-domain primary site (`https://magpie-plugin-pack.hongmaple.top/`); the site footer now shows both entries (static URL fallback plus script override), all four READMEs and `docs/RELEASE.md` describe both, and `site-check` gained one gate with negative tests. Open Source Guidelines moved to **v2.9** with a §13 dual-entry rule, and the domain binding docs now reflect the REST API + automatic DNS CNAME flow.
 - **Idempotent Cloudflare Pages project creation on first deploy**: `deploy-cloudflare-pages.yml` now checks for the `magpie-plugin-pack` project via the Cloudflare REST API and creates it with `production_branch=main` when missing, reusing it otherwise; fixes first-deploy `Project not found (8000007)`.
 - **Cloudflare Secrets setup accepts token from terminal environment**: `scripts/setup-secrets.mjs` now prefers `CLOUDFLARE_API_TOKEN` from the current terminal (never echoed or exposed in argv / JSON) and falls back to hidden input; account ID can come from `CLOUDFLARE_ACCOUNT_ID` or `--account-id`, guarded by the `dual-deploy` gate and negative tests.
 

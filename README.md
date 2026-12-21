@@ -4,12 +4,12 @@
 
 > **作者：** 鸿枫 / [hongmaple](https://scale-os.hongmaple.top/) · **上游仓库：** [github.com/hongmaple0820/magpie-plugin-pack](https://github.com/hongmaple0820/magpie-plugin-pack)
 > **许可证：** [Magpie Plugin Pack 社区许可协议 v2.0](LICENSE)（使用发布的制品免费，含商业使用；源码商用需付费授权）
-> **作者官网：** <https://scale-os.hongmaple.top/> · **项目官网：** <https://hongmaple0820.github.io/magpie-plugin-pack/> · **商业授权：** [2496155694@qq.com](mailto:2496155694@qq.com)
+> **作者官网：** <https://scale-os.hongmaple.top/> · **GitHub Pages 官网：** <https://hongmaple0820.github.io/magpie-plugin-pack/> · **Cloudflare 主站：** <https://magpie-plugin-pack.hongmaple.top/> · **商业授权：** [2496155694@qq.com](mailto:2496155694@qq.com)
 
 <p align="center">两个独立插件：<strong>27 家网页版 / IDE AI 渠道（<code>magpie-nest</code>）</strong> + <strong>本机 AI coding agent 桌面 HUD 与 7 个 MCP 工具（<code>magpie-hud</code>）</strong></p>
 
 <p align="center">
-  <strong><a href=".github/README.md">English</a> · <a href="README.md">简体中文</a></strong> · <strong><a href="https://hongmaple0820.github.io/magpie-plugin-pack/">在线静态官网</a></strong> · <strong><a href="CHANGELOG.md">更新日志</a></strong> · <strong><a href="ROADMAP.md">路线图</a></strong> · <strong><a href="TUTORIAL.md">使用教程</a></strong> · <strong><a href="FAQ.md">常见问题</a></strong> · <strong><a href="CONTRIBUTING.zh-CN.md">参与开源贡献</a></strong>
+  <strong><a href=".github/README.md">English</a> · <a href="README.md">简体中文</a></strong> · <strong><a href="https://hongmaple0820.github.io/magpie-plugin-pack/">GitHub Pages 官网</a></strong> · <strong><a href="https://magpie-plugin-pack.hongmaple.top/">Cloudflare 主站</a></strong> · <strong><a href="CHANGELOG.md">更新日志</a></strong> · <strong><a href="ROADMAP.md">路线图</a></strong> · <strong><a href="TUTORIAL.md">使用教程</a></strong> · <strong><a href="FAQ.md">常见问题</a></strong> · <strong><a href="CONTRIBUTING.zh-CN.md">参与开源贡献</a></strong>
 </p>
 
 > \[ ✅ **制品免费（含商业使用，无需申请）** \] · 💼 \[ **源码商用需付费书面授权** \] · 📌 \[ **两种情形都必须署名与上游链接** \] · [完整协议](LICENSE)
@@ -18,7 +18,8 @@
   <a href="https://github.com/hongmaple0820/magpie-plugin-pack/actions/workflows/test.yml"><img src="https://github.com/hongmaple0820/magpie-plugin-pack/actions/workflows/test.yml/badge.svg" alt="tests"/></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Community%20v2.0%20(%E5%88%B6%E5%93%81%E5%85%8D%E8%B4%B9)-10b981.svg" alt="License"/></a>
   <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node.js-%3E%3D22-339933.svg" alt="Node.js"/></a>
-  <a href="https://hongmaple0820.github.io/magpie-plugin-pack/"><img src="https://img.shields.io/badge/Website-GitHub%20Pages-6366f1.svg" alt="Docs Website"/></a>
+  <a href="https://hongmaple0820.github.io/magpie-plugin-pack/"><img src="https://img.shields.io/badge/Website-GitHub%20Pages-6366f1.svg" alt="Docs Website (GitHub Pages)"/></a>
+  <a href="https://magpie-plugin-pack.hongmaple.top/"><img src="https://img.shields.io/badge/Website-Cloudflare%20Pages-f6821f.svg" alt="Docs Website (Cloudflare Pages)"/></a>
   <a href="CONTRIBUTING.zh-CN.md"><img src="https://img.shields.io/badge/PRs-welcome-f59e0b.svg" alt="PRs Welcome"/></a>
 </p>
 
@@ -231,7 +232,10 @@ magpie plugin                         # 看插件 / 账号 / 模型列表
 
 ## 在线静态官网
 
-- **GitHub Pages 官网**：[https://hongmaple0820.github.io/magpie-plugin-pack/](https://hongmaple0820.github.io/magpie-plugin-pack/)
+- **两个入口（同时保留，避免失联）**：
+  - **GitHub Pages 镜像**：[https://hongmaple0820.github.io/magpie-plugin-pack/](https://hongmaple0820.github.io/magpie-plugin-pack/)
+  - **Cloudflare Pages 自定义域名主站**：[https://magpie-plugin-pack.hongmaple.top/](https://magpie-plugin-pack.hongmaple.top/)（源站 [https://magpie-plugin-pack.pages.dev/](https://magpie-plugin-pack.pages.dev/)）
+- **入口统一数据源**：[`docs/site-links.js`](./docs/site-links.js)。官网页脚、README 中英双语、发版手册与 `site-check` 门禁均以此为准；更换域名时先改这里，再同步文档并运行 `docs:sync`。
 - **源码位置**：[`docs/index.html`](./docs/index.html) / [`docs/site.css`](./docs/site.css) / [`docs/site.js`](./docs/site.js)（零构建「工程手册」视觉：纸质方格底、衬线 § 标题、文档印章、mono 元信息条与 VERIFIED 终端块；默认英文、支持 `中文 / EN` 与暗/亮色切换、27 渠道目录检索与筛选、交互式安装命令生成器、更新路线图、版本更新说明、社区区）。
 - **路线图与更新日志**：[官网 `#roadmap`](https://hongmaple0820.github.io/magpie-plugin-pack/#roadmap) / [官网 `#changelog`](https://hongmaple0820.github.io/magpie-plugin-pack/#changelog)，数据由 [`docs/releases.js`](./docs/releases.js) 单一维护，与根目录 [`ROADMAP.md`](./ROADMAP.md) / [`CHANGELOG.md`](./CHANGELOG.md) 同步。
 - **自动部署**：通过 [`.github/workflows/pages.yml`](./.github/workflows/pages.yml) 自动托管至 GitHub Pages，并可通过 [`.github/workflows/deploy-cloudflare-pages.yml`](./.github/workflows/deploy-cloudflare-pages.yml) 直接部署到 Cloudflare Pages（支持自定义域名，见 [docs/RELEASE.md 第 8 节](./docs/RELEASE.md#8-双托管部署github-pages--cloudflare-pages--自定义域名与-ci-first-防线)）。
@@ -359,7 +363,7 @@ npm 包（`magpie-nest` / `magpie-hud`）、GitHub Release 四平台离线整包
 
 > 本项目把「协议、作者、知识库、更多产品、赞赏、社群」这一块统一称为 **社区 / Community** —— 官网导航、章节标题、README 章节名与对外沟通一律用这个名称（协议条款本身见上一节）。
 
-**作者：** 鸿枫 / hongmaple · 微信：`mapleCx330` · QQ：`2496155694` · 作者官网：[https://scale-os.hongmaple.top/](https://scale-os.hongmaple.top/) · 项目官网：[https://hongmaple0820.github.io/magpie-plugin-pack/](https://hongmaple0820.github.io/magpie-plugin-pack/) · 邮箱：[2496155694@qq.com](mailto:2496155694@qq.com)
+**作者：** 鸿枫 / hongmaple · 微信：`mapleCx330` · QQ：`2496155694` · 作者官网：[https://scale-os.hongmaple.top/](https://scale-os.hongmaple.top/) · 项目官网：[GitHub Pages](https://hongmaple0820.github.io/magpie-plugin-pack/) / [Cloudflare 主站](https://magpie-plugin-pack.hongmaple.top/) · 邮箱：[2496155694@qq.com](mailto:2496155694@qq.com)
 
 ### 🪐 知识星球 · 枫琳agent社群（¥99/年）
 
@@ -419,7 +423,8 @@ npm 包（`magpie-nest` / `magpie-hud`）、GitHub Release 四平台离线整包
 | QQ 群 | `628043364`（技术交流、问题反馈；**商业授权请走邮箱、官网或联系作者微信/QQ**） |
 | 邮箱 | [2496155694@qq.com](mailto:2496155694@qq.com) |
 | 作者官网（更多产品） | https://scale-os.hongmaple.top/ |
-| 项目官网 | https://hongmaple0820.github.io/magpie-plugin-pack/ |
+| 项目官网（GitHub Pages） | https://hongmaple0820.github.io/magpie-plugin-pack/ |
+| 项目官网（Cloudflare 主站） | https://magpie-plugin-pack.hongmaple.top/ |
 | GitHub 上游 | https://github.com/hongmaple0820/magpie-plugin-pack |
 
 <p align="center">
