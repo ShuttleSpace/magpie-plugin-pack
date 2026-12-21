@@ -9,6 +9,7 @@ import {
   buildDeployPlan,
   detectCloudflareTool,
   parseArgs,
+  resolveCommandInvocation,
   verifyHttps200,
 } from "./deploy-site.mjs";
 
@@ -213,4 +214,87 @@ test("verifyHttps200 retries until HTTP 200 and fails loudly on persistent error
       ),
     /fetch failed/,
   );
+});
+
+test("resolveCommandInvocation unwraps Windows npm .cmd shims (cf/npx) without shell:true", () => {
+  const work = mkdtempSync(join(tmpdir(), "magpie-win-shim-"));
+  try {
+    const npmDir = join(work, "npm");
+    const nodeDir = join(work, "nodejs");
+    const binDir = join(work, "bin");
+    mkdirSync(join(npmDir, "node_modules", "cf", "bin"), { recursive: true });
+    mkdirSync(join(nodeDir, "node_modules", "npm", "bin"), { recursive: true });
+    mkdirSync(binDir, { recursive: true });
+
+    const cfEntry = join(npmDir, "node_modules", "cf", "bin", "cf");
+    writeFileSync(cfEntry, "// cf cli\n");
+    writeFileSync(
+      join(npmDir, "cf.cmd"),
+      '@ECHO off\n"%_prog%"  "%dp0%\\node_modules\\cf\\bin\\cf" %*\n',
+    );
+
+    const npxEntry = join(nodeDir, "node_modules", "npm", "bin", "npx-cli.js");
+    writeFileSync(npxEntry, "// npx cli\n");
+    writeFileSync(
+      join(nodeDir, "npx.cmd"),
+      '@ECHO OFF\nSET "NPX_CLI_JS=%~dp0\\node_modules\\npm\\bin\\npx-cli.js"\n"%NODE_EXE%" "%NPX_CLI_JS%" %*\n',
+    );
+
+    const ghExe = join(binDir, "gh.exe");
+    writeFileSync(ghExe, "MZ");
+
+    const plainBat = join(binDir, "custom.bat");
+    writeFileSync(plainBat, "@echo off\r\necho ok\r\n");
+
+    const env = {
+      PATH: `${npmDir};${nodeDir};${binDir}`,
+      PATHEXT: ".COM;.EXE;.CMD;.BAT",
+      ComSpec: "C:\\Windows\\System32\\cmd.exe",
+    };
+
+    const cfInv = resolveCommandInvocation("cf", ["pages", "deploy", "docs"], {
+      platform: "win32",
+      env,
+      nodeExecPath: "C:\\node\\node.exe",
+    });
+    assert.equal(cfInv.file, "C:\\node\\node.exe");
+    assert.deepEqual(cfInv.args, [cfEntry, "pages", "deploy", "docs"]);
+
+    const npxInv = resolveCommandInvocation("npx", ["wrangler", "pages", "deploy", "docs"], {
+      platform: "win32",
+      env,
+      nodeExecPath: "C:\\node\\node.exe",
+    });
+    assert.equal(npxInv.file, "C:\\node\\node.exe");
+    assert.deepEqual(npxInv.args, [npxEntry, "wrangler", "pages", "deploy", "docs"]);
+
+    const ghInv = resolveCommandInvocation("gh", ["workflow", "run", "pages.yml"], {
+      platform: "win32",
+      env,
+      nodeExecPath: "C:\\node\\node.exe",
+    });
+    assert.equal(ghInv.file, ghExe);
+    assert.deepEqual(ghInv.args, ["workflow", "run", "pages.yml"]);
+
+    const batInv = resolveCommandInvocation("custom", ["--flag", "ok"], {
+      platform: "win32",
+      env,
+      nodeExecPath: "C:\\node\\node.exe",
+    });
+    assert.equal(batInv.file, "C:\\Windows\\System32\\cmd.exe");
+    assert.deepEqual(batInv.args, ["/d", "/s", "/c", plainBat, "--flag", "ok"]);
+
+    assert.throws(
+      () => resolveCommandInvocation("custom", ["a&calc"], { platform: "win32", env }),
+      /不安全字符/,
+    );
+
+    const posixInv = resolveCommandInvocation("cf", ["pages", "deploy", "docs"], {
+      platform: "linux",
+      env,
+    });
+    assert.deepEqual(posixInv, { file: "cf", args: ["pages", "deploy", "docs"] });
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
 });

@@ -153,8 +153,110 @@ export function buildDeployPlan(opts, root = REPO_ROOT) {
   };
 }
 
-function runCmd({ cmd, args }) {
-  execFileSync(cmd, args, { cwd: REPO_ROOT, stdio: "inherit", shell: false });
+const WIN_CMD_UNSAFE_RE = /[\r\n\0&|<>^%!]/;
+
+function findWindowsCommand(cmd, env, existsSync) {
+  const hasExt = /\.[a-z0-9]+$/i.test(cmd);
+  const pathRaw = env?.PATH || env?.Path || "";
+  const pathDirs = pathRaw.split(";").map((d) => d.trim().replace(/^"|"$/g, "")).filter(Boolean);
+  const rawExts = (env?.PATHEXT || ".COM;.EXE;.CMD;.BAT")
+    .split(";")
+    .map((e) => e.trim().toLowerCase())
+    .filter((e) => [".com", ".exe", ".cmd", ".bat"].includes(e));
+  const exts = rawExts.length ? rawExts : [".com", ".exe", ".cmd", ".bat"];
+
+  if (cmd.includes("\\") || cmd.includes("/")) {
+    if (existsSync(cmd)) return cmd;
+    if (!hasExt) {
+      for (const ext of exts) {
+        const cand = `${cmd}${ext}`;
+        if (existsSync(cand)) return cand;
+      }
+    }
+    return null;
+  }
+
+  for (const dir of pathDirs) {
+    if (hasExt) {
+      const cand = path.win32.join(dir, cmd);
+      if (existsSync(cand)) return cand;
+    } else {
+      for (const ext of exts) {
+        const cand = path.win32.join(dir, `${cmd}${ext}`);
+        if (existsSync(cand)) return cand;
+      }
+    }
+  }
+  return null;
+}
+
+function resolveNodeShimEntry(cmdPath, existsSync, readFileSync) {
+  let content = "";
+  try {
+    content = readFileSync(cmdPath, "utf8");
+  } catch {
+    return null;
+  }
+  const baseDir = path.win32.dirname(cmdPath);
+
+  // 标准 npm CLI .cmd shim: "%_prog%"  "%dp0%\node_modules\..." %*
+  const npmShim = /"%_prog%"\s+"%dp0%\\([^"]+)"\s+%\*/i.exec(content);
+  if (npmShim) {
+    const entry = path.win32.join(baseDir, npmShim[1]);
+    if (existsSync(entry)) return entry;
+  }
+
+  // Node.js 自带 npx.cmd / npm.cmd shim: SET "NPX_CLI_JS=%~dp0\node_modules\npm\bin\npx-cli.js"
+  const cliVar = /SET\s+"(?:NPX_CLI_JS|NPM_CLI_JS)=%~dp0\\([^"]+)"/i.exec(content);
+  if (cliVar) {
+    const entry = path.win32.join(baseDir, cliVar[1]);
+    if (existsSync(entry)) return entry;
+  }
+
+  return null;
+}
+
+export function resolveCommandInvocation(
+  cmd,
+  args = [],
+  {
+    platform = process.platform,
+    env = process.env,
+    existsSync = fs.existsSync,
+    readFileSync = fs.readFileSync,
+    nodeExecPath = process.execPath,
+  } = {},
+) {
+  const safeArgs = Array.isArray(args) ? args.map(String) : [];
+  if (platform !== "win32") {
+    return { file: cmd, args: safeArgs };
+  }
+
+  const resolved = findWindowsCommand(cmd, env, existsSync);
+  if (!resolved) {
+    return { file: cmd, args: safeArgs };
+  }
+
+  if (/\.(cmd|bat)$/i.test(resolved)) {
+    const nodeEntry = resolveNodeShimEntry(resolved, existsSync, readFileSync);
+    if (nodeEntry) {
+      return { file: nodeExecPath, args: [nodeEntry, ...safeArgs] };
+    }
+    for (const a of safeArgs) {
+      if (WIN_CMD_UNSAFE_RE.test(a)) {
+        throw new Error(`Windows 批处理参数包含不安全字符: ${a}`);
+      }
+    }
+    const comspec = env?.ComSpec || env?.COMSPEC || "cmd.exe";
+    return { file: comspec, args: ["/d", "/s", "/c", resolved, ...safeArgs] };
+  }
+
+  return { file: resolved, args: safeArgs };
+}
+
+function runCmd({ cmd, args }, execImpl = execFileSync) {
+  const inv = resolveCommandInvocation(cmd, args);
+  execImpl(inv.file, inv.args, { cwd: REPO_ROOT, stdio: "inherit", shell: false });
 }
 
 export async function verifyHttps200(url, fetchImpl = globalThis.fetch, attempts = 10, delayMs = 3000) {
