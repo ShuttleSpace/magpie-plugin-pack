@@ -75,19 +75,24 @@ function buildBotForm(collab, ctx) {
   const saveBtn = el("button", "mh-btn primary xs", "创建 Bot");
   saveBtn.type = "button";
   saveBtn.addEventListener("click", async () => {
+    if (saveBtn.disabled) return;
+    const name = nameIn.value.trim();
+    if (!name) { ctx.actions.toast?.({ title: "请输入 Bot 名称", kind: "warn" }); return; }
+    saveBtn.disabled = true;
     const out = await collabApi.collabBot({
       action: "create",
-      name: nameIn.value.trim(),
+      name,
       engine,
       modelId,
       defaultWorkspace: wsIn.value.trim(),
       systemPrompt: sysIn.value.trim(),
       privateIsolated: privCb.checked,
     });
-    if (!out?.ok) { ctx.actions.toast?.({ title: "创建 Bot 失败", detail: out?.error || "", kind: "bad" }); return; }
+    saveBtn.disabled = false;
+    if (!out?.ok) { ctx.actions.toast?.({ title: "创建失败", detail: out?.error || "", kind: "bad" }); return; }
     ui.showBotForm = false;
     await ctx.actions.refreshCollab?.();
-    ctx.actions.toast?.({ title: `已创建 Bot「${out.bot.name}」`, kind: "ok" });
+    ctx.actions.toast?.({ title: `已创建「${out.bot.name}」`, kind: "ok" });
   });
 
   form.append(nameIn, engineSel, modelSel, wsIn, sysIn, privLabel, saveBtn);
@@ -118,21 +123,26 @@ function buildGroupForm(collab, ctx) {
   }
   if (!memberBox.childNodes.length) memberBox.append(el("span", "muted", "暂无可入群的 Bot，可先创建群组后再拉人。"));
 
-  const saveBtn = el("button", "mh-btn primary xs", "创建工作区群组");
+  const saveBtn = el("button", "mh-btn primary xs", "创建群组");
   saveBtn.type = "button";
   saveBtn.addEventListener("click", async () => {
+    if (saveBtn.disabled) return;
+    const name = nameIn.value.trim();
+    if (!name) { ctx.actions.toast?.({ title: "请输入群组名称", kind: "warn" }); return; }
+    saveBtn.disabled = true;
     const out = await collabApi.collabGroup({
       action: "create",
-      name: nameIn.value.trim(),
+      name,
       workspacePath: wsIn.value.trim(),
       dispatchPolicy: policySel.value,
       memberBotIds: [...picked],
     });
-    if (!out?.ok) { ctx.actions.toast?.({ title: "创建群组失败", detail: out?.error || "", kind: "bad" }); return; }
+    saveBtn.disabled = false;
+    if (!out?.ok) { ctx.actions.toast?.({ title: "创建失败", detail: out?.error || "", kind: "bad" }); return; }
     ui.showGroupForm = false;
     ui.activeGroupId = out.group.id;
     await ctx.actions.refreshCollab?.();
-    ctx.actions.toast?.({ title: `已创建群组「${out.group.name}」`, kind: "ok" });
+    ctx.actions.toast?.({ title: `已创建「${out.group.name}」`, kind: "ok" });
   });
 
   form.append(nameIn, wsIn, policySel, memberBox, saveBtn);
@@ -223,6 +233,10 @@ function renderRail(collab, ctx, repaint) {
     const delBtn = el("button", "mh-btn danger xs", "删");
     delBtn.type = "button";
     delBtn.addEventListener("click", async () => {
+      if (typeof window !== "undefined" && typeof window.confirm === "function") {
+        if (!window.confirm(`确认删除 Bot「${b.name}」？`)) return;
+      }
+      delBtn.disabled = true;
       await collabApi.collabBot({ action: "delete", id: b.id });
       await ctx.actions.refreshCollab?.();
     });
@@ -380,9 +394,14 @@ function buildComposer(group, members, collab, ctx, repaint) {
   ta.value = ui.draftText;
   ta.addEventListener("input", () => { ui.draftText = ta.value; });
 
+  const sendBtn = el("button", "mh-btn primary", "发送");
+  sendBtn.type = "button";
   const sendMsg = async () => {
+    if (sendBtn.disabled) return;
     const text = ta.value.trim();
     if (!text) return;
+    sendBtn.disabled = true;
+    sendBtn.textContent = "发送中";
     const out = await collabApi.collabMessage({
       action: "send",
       groupId: group.id,
@@ -390,15 +409,14 @@ function buildComposer(group, members, collab, ctx, repaint) {
       modelOverride: ui.modelOverride || "",
       attachments: ui.pendingAttachments,
     });
+    sendBtn.disabled = false;
+    sendBtn.textContent = "发送";
     if (!out?.ok) { ctx.actions.toast?.({ title: "发送失败", detail: out?.error || "", kind: "bad" }); return; }
     ui.draftText = "";
     ui.pendingAttachments = [];
     await ctx.actions.refreshCollab?.();
   };
   ta.addEventListener("keydown", (ev) => { if (ev.ctrlKey && ev.key === "Enter") { ev.preventDefault(); void sendMsg(); } });
-
-  const sendBtn = el("button", "mh-btn primary", "发送");
-  sendBtn.type = "button";
   sendBtn.addEventListener("click", () => { void sendMsg(); });
 
   const tools = el("div", "collab-composer-tools");
@@ -477,7 +495,12 @@ export function renderCollabView(body, actEl, ctx) {
   const clearBtn = el("button", "mh-btn ghost xs", "清空");
   clearBtn.type = "button";
   clearBtn.addEventListener("click", async () => {
+    if (typeof window !== "undefined" && typeof window.confirm === "function") {
+      if (!window.confirm(`确认清空「${group.name}」的消息记录？`)) return;
+    }
+    clearBtn.disabled = true;
     await collabApi.collabMessage({ action: "clear", groupId: group.id });
+    clearBtn.disabled = false;
     await ctx.actions.refreshCollab?.();
   });
   hdrOps.append(drawerBtn, clearBtn);
@@ -485,7 +508,7 @@ export function renderCollabView(body, actEl, ctx) {
 
   const timeline = el("div", "collab-timeline");
   const msgs = collab.messagesByGroup?.[group.id] ?? [];
-  if (!msgs.length) timeline.append(el("div", "empty-box", "还没有消息。试试在下方点击 @Bot 分配任务，或上传工作区附件协同处理。"));
+  if (!msgs.length) timeline.append(el("div", "empty-box", "暂无消息，输入需求或使用 @Bot 调度成员"));
   for (const m of msgs) timeline.append(renderMessageCard(group, m, ctx));
 
   stage.append(hdr, timeline, buildComposer(group, members, collab, ctx, repaint));
@@ -495,4 +518,7 @@ export function renderCollabView(body, actEl, ctx) {
     root.append(renderDrawer(group, repaint));
   }
   body.replaceChildren(root);
+  if (typeof requestAnimationFrame === "function") {
+    requestAnimationFrame(() => { timeline.scrollTop = timeline.scrollHeight; });
+  }
 }

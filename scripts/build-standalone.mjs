@@ -548,6 +548,22 @@ function resolveNativeBinaryPath(target, opts) {
   return candidates.find((p) => existsSync(p)) ?? null;
 }
 
+function resolveHubdBinaryPath(target, opts) {
+  if (opts.hubdBin) {
+    if (!existsSync(opts.hubdBin)) {
+      throw new Error(`指定的 --hubd-bin 不存在：${opts.hubdBin}`);
+    }
+    return resolve(opts.hubdBin);
+  }
+  const hubdName = target.platform === "win32" ? "magpie-hubd.exe" : "magpie-hubd";
+  const candidates = [
+    process.env.MAGPIE_HUBD_BIN || null,
+    opts.binariesDir ? join(opts.binariesDir, hubdName) : null,
+    resolve(REPO_ROOT, "..", "magpie-hub-x", "dist", hubdName),
+  ].filter(Boolean);
+  return candidates.find((p) => existsSync(p)) ?? null;
+}
+
 function createZipArchive(sourceDir, outZip) {
   rmSync(outZip, { force: true });
   if (process.platform === "win32") {
@@ -597,9 +613,7 @@ export function buildStandaloneArtifacts(opts = {}) {
       compileServerSidecar(target, serverBinPath);
     }
 
-    if (opts.hubdBin && !existsSync(opts.hubdBin)) {
-      throw new Error(`指定的 --hubd-bin 不存在：${opts.hubdBin}`);
-    }
+    const hubdBinPath = resolveHubdBinaryPath(target, opts);
 
     const assembled = assemblePortableDir({
       target,
@@ -607,7 +621,7 @@ export function buildStandaloneArtifacts(opts = {}) {
       pluginDir: HUD_PLUGIN_DIR,
       nativeBinPath,
       serverBinPath,
-      hubdBinPath: opts.hubdBin ? resolve(opts.hubdBin) : null,
+      hubdBinPath,
       extrasDir: opts.binariesDir || dirname(nativeBinPath),
       destDir: join(targetStage, "bundle"),
     });

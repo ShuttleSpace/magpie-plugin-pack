@@ -361,6 +361,7 @@ const RESET_TOOLS = [
   ["antigravity", "aihot_get_antigravity_resets"],
   ["codex", "aihot_get_codex_resets"],
   ["claude", "aihot_get_claude_resets"],
+  ["minimax", "aihot_get_minimax_resets"],
   ["grok", "aihot_get_grok_bot_resets"],
 ];
 

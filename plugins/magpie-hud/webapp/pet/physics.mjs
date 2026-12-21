@@ -228,14 +228,14 @@ function classifyToolActivity(engine, now = Date.now()) {
         state: "tool-long-command",
         mood: "working",
         pose: "hop",
-        line: `⏱ ${engine.short} 跑「${cmdShort}」已 ${elapsedSec}s，我帮你盯着！`,
+        line: `${engine.short} 运行「${cmdShort}」已 ${elapsedSec}s`,
       };
     }
     return {
       state: "tool-command",
       mood: "working",
       pose: "hop",
-      line: `⚡ ${engine.short} 正在跑「${cmdShort}」`,
+      line: `${engine.short} 正在运行「${cmdShort}」`,
     };
   }
   if (kind === "edit" || /edit|write|patch|replace|create_file|apply_diff/i.test(tool)) {
@@ -244,7 +244,7 @@ function classifyToolActivity(engine, now = Date.now()) {
       state: "tool-edit",
       mood: "working",
       pose: "perch",
-      line: `✏️ ${engine.short} 正在打磨 ${target}`,
+      line: `${engine.short} 正在编辑 ${target}`,
     };
   }
   if (kind === "read" || /read|grep|search|glob|find|list|inspect|view/i.test(tool)) {
@@ -253,14 +253,14 @@ function classifyToolActivity(engine, now = Date.now()) {
       state: "tool-read",
       mood: "working",
       pose: "tilt",
-      line: `🔍 ${engine.short} 正在翻看 ${target}`,
+      line: `${engine.short} 正在查阅 ${target}`,
     };
   }
   return {
     state: "thinking",
     mood: "working",
     pose: "tilt",
-    line: `💭 ${engine.short} 正在思考：${(summary || "分析方案").slice(0, 24)}`,
+    line: `${engine.short} 正在思考：${(summary || "分析方案").slice(0, 24)}`,
   };
 }
 
@@ -284,7 +284,7 @@ export function resolveDirectorCue({
       state: isQ ? "question" : "permission",
       mood: "waiting",
       pose: "hop",
-      line: isQ ? `❓ 有 Agent 正在等你回答问题` : `🔔 权限审批：${tool || "工具调用"} 等你拍板`,
+      line: isQ ? `有 Agent 等待回答问题` : `权限审批：${tool || "工具调用"} 等待确认`,
       client: top.host || null,
       sessionId: top.sessionId || null,
     };
@@ -328,7 +328,7 @@ export function resolveDirectorCue({
       state: "alert",
       mood: "alert",
       pose: "tilt",
-      line: limited.length > 0 ? `⚠️ ${p} 触发限流，记得切换备用渠道` : `⚠️ ${p} 额度告急，注意控制消耗`,
+      line: limited.length > 0 ? `${p} 触发限流，建议切换备用渠道` : `${p} 额度告急，注意控制消耗`,
       client: p,
       sessionId: null,
     };

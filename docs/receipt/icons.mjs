@@ -70,7 +70,7 @@ export const CLIENTS = {
   "air-ide": { id: "air-ide", name: "Air (JB IDEs)", short: "Air IDE", color: "#f43f5e", glyph: "air" },
   obsidian: { id: "obsidian", name: "Obsidian", short: "Obsidian", color: "#a855f7", glyph: "hex" },
   human: { id: "human", name: "你", short: "你", color: "#64748b", glyph: "user" },
-  magpie: { id: "magpie", name: "鹊楼", short: "鹊楼", color: "#5b7cfa", glyph: "magpie" },
+  magpie: { id: "magpie", name: "鹊楼", short: "鹊楼", color: "#2bc4d8", glyph: "magpie" },
 };
 
 const PALETTE = ["#3b82f6", "#10b981", "#8b5cf6", "#f59e0b", "#06b6d4", "#ec4899", "#6366f1", "#14b8a6"];
@@ -339,6 +339,14 @@ const UI_PATHS = {
   plus: [["path", { d: "M8 3v10M3 8h10" }]],
   server: [["rect", { x: "2.5", y: "2.5", width: "11", height: "4.5", rx: "1" }], ["rect", { x: "2.5", y: "9", width: "11", height: "4.5", rx: "1" }], ["path", { d: "M5 4.8h.1M5 11.3h.1" }]],
   stop: [["rect", { x: "3.8", y: "3.8", width: "8.4", height: "8.4", rx: "1.4" }]],
+  magpie: [["path", { d: "M2.5 10.5L7.4 4.2L13.5 3.3L10.3 8.8L13.2 12.2L8.1 10.8L2.5 10.5Z", fill: "currentColor", stroke: "none" }]],
+  search: [["circle", { cx: "7.2", cy: "7.2", r: "4.5" }], ["path", { d: "M10.6 10.6L13.6 13.6" }]],
+  mic: [["rect", { x: "5.8", y: "2.2", width: "4.4", height: "7.2", rx: "2.2" }], ["path", { d: "M3.5 7.8a4.5 4.5 0 0 0 9 0M8 12.3v1.8M5.8 14.1h4.4" }]],
+  micOff: [["path", { d: "M2.2 2.2l11.6 11.6M6 4.2a2.2 2.2 0 0 1 4.2.9v2.4M3.5 7.8a4.5 4.5 0 0 0 7.4 3.4M8 12.3v1.8" }]],
+  volume: [["path", { d: "M2.6 6.2h2.6l3.2-2.8v9.2L5.2 9.8H2.6Z" }], ["path", { d: "M10.8 5.6a3.4 3.4 0 0 1 0 4.8M12.6 4a5.6 5.6 0 0 1 0 8" }]],
+  chat: [["path", { d: "M2.5 3.8A1.4 1.4 0 0 1 3.9 2.4h8.2a1.4 1.4 0 0 1 1.4 1.4v6.4a1.4 1.4 0 0 1-1.4 1.4H6.4L3 13.8v-2.2h-.5a1.4 1.4 0 0 1 0-7.8Z" }]],
+  feather: [["path", { d: "M13.2 2.8C9.8 3 6.3 5.5 4.2 9.2L3 13l3.8-1.2c3.7-2.1 6.2-5.6 6.4-9Z" }], ["path", { d: "M3 13l6.5-6.5" }]],
+  berry: [["circle", { cx: "6.2", cy: "9.8", r: "3" }], ["circle", { cx: "10.2", cy: "10.2", r: "2.8" }], ["path", { d: "M8 6.8C8.3 4.6 9.8 3.2 11.8 2.8" }]],
 };
 
 export function uiIcon(name, size = 15) {

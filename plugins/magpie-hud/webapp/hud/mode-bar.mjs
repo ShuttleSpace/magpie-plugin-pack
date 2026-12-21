@@ -223,7 +223,7 @@ export function buildDrawer(ctx) {
         sendBtn.disabled = false;
         if (res?.ok !== false && !res?.error && res?.state !== "refused") {
           inp.value = "";
-          statusLine.textContent = `✓ 已投递给 ${activeEng.short}（${res?.state || "queued"}）`;
+          statusLine.textContent = `已投递给 ${activeEng.short}（${res?.state || "queued"}）`;
           statusLine.style.color = "var(--ok)";
           statusLine.hidden = false;
         } else {

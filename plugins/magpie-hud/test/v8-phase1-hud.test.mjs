@@ -380,7 +380,7 @@ test("Bar and Notch modes render inline context menu & strictly 2 mode buttons i
   });
   assert.ok(root.querySelector(".notch-shell").classList.contains("is-floating"));
 
-  // 常规屏触碰左右边框进入竖状屏（62px 宽，贴右向左展开）
+  // 常规屏触碰左右边框进入纤细竖状屏（44px 宽，贴右向左展开）
   assert.equal(isVerticalBar({ position: "left", edgeAutoOrient: true }, "bar"), true);
   assert.equal(isVerticalBar({ position: "right", edgeAutoOrient: true }, "bar"), true);
   assert.equal(isVerticalBar({ position: "top-center", edgeAutoOrient: true }, "bar"), false);
@@ -393,7 +393,7 @@ test("Bar and Notch modes render inline context menu & strictly 2 mode buttons i
     settings: { ...ctx.settings, position: "right", edgeAutoOrient: true },
   });
   assert.equal(vHint.vertical, true);
-  assert.ok(vHint.w <= 64, `竖状屏收起宽度应 <= 64px，实际 ${vHint.w}`);
+  assert.ok(vHint.w <= 48, `竖状屏收起宽度应 <= 48px，实际 ${vHint.w}`);
   assert.ok(root.querySelector(".vbar-shell").classList.contains("side-right"));
   assert.ok(root.querySelector(".eng-vlbl"), "竖状屏应展示清晰平台短名");
 

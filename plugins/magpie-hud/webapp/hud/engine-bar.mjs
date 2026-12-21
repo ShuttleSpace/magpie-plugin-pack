@@ -349,7 +349,7 @@ export function buildEngineChip(engine, {
 
   btn.append(avatarWrap);
 
-  const badgeName = clientBadgeText(engine.id, vertical ? 6 : (compact ? 6 : 8));
+  const badgeName = clientBadgeText(engine.id, vertical ? 4 : (compact ? 6 : 8));
   if (vertical) {
     btn.append(el("span", "eng-vlbl", badgeName));
   } else if (showLabel) {

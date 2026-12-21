@@ -174,10 +174,10 @@ function syncSize(wantW, budget, mode, vertical = false, isFollowup = false) {
     let resolvedW = Number.isFinite(wantW) ? wantW : null;
     if (vertical && !expanded && !contextMenu && !settingsDraft) {
       const rail = target.querySelector(".vbar-rail");
-      resolvedW = budget?.dockWidth ?? 62;
+      resolvedW = budget?.dockWidth ?? 44;
       const measuredVH = measureVerticalBarNaturalHeight(rail, {
         rootPadY: 8,
-        minH: 116,
+        minH: 108,
         maxH: budget?.dockMaxH ?? 480,
       });
       if (Number.isFinite(measuredVH)) rawH = measuredVH;
@@ -446,7 +446,7 @@ function render(forceDom = false) {
       if (res?.applied && res.settings) {
         store.settings = { ...(store.settings ?? {}), ...res.settings };
         lastResize = null;
-        showHudNotice("✓ 已采纳建议配置", "ok");
+        showHudNotice("已采纳建议配置", "ok");
       } else {
         render(true);
       }
@@ -471,19 +471,19 @@ function render(forceDom = false) {
       const q = await api.quotas(true).catch(() => null);
       if (q) store.quotas = q;
       await pollAll(true);
-      showHudNotice("✓ 额度快照已强制刷新", "ok");
+      showHudNotice("额度快照已强制刷新", "ok");
     },
     onForceRefreshState: async () => {
       const st = await api.state(true).catch(() => null);
       if (st) store.state = st;
       await pollAll(true);
-      showHudNotice("✓ 会话列表已重新扫描", "ok");
+      showHudNotice("会话列表已重新扫描", "ok");
     },
     onTogglePetFlight: async (next) => {
       const saved = await api.saveSettings({ pet: { freeFlight: Boolean(next) } });
       if (saved && !saved.error) {
         store.settings = { ...store.settings, ...saved };
-        showHudNotice(next ? "✓ 小鹊自由飞翔已开启" : "✓ 小鹊已切换安静停栖", "ok");
+        showHudNotice(next ? "小鹊自由飞翔已开启" : "小鹊已切换安静停栖", "ok");
       }
     },
     onTogglePinEngine: async (engId) => {
@@ -494,7 +494,7 @@ function render(forceDom = false) {
       render(true);
       const saved = await api.saveSettings({ hudPinnedAgents: next });
       if (saved && !saved.error) store.settings = { ...store.settings, ...saved };
-      showHudNotice(exists ? `已取消钉选 ${clientMeta(engId).short}` : `✓ 已钉选 ${clientMeta(engId).short} 常驻 HUD`, "ok");
+      showHudNotice(exists ? `已取消钉选 ${clientMeta(engId).short}` : `已钉选 ${clientMeta(engId).short} 常驻 HUD`, "ok");
     },
     onToggleMuteAgentComplete: async (engId) => {
       const key = String(engId || "").toLowerCase();
@@ -518,8 +518,8 @@ function render(forceDom = false) {
       if (saved && !saved.error) store.settings = { ...store.settings, ...saved };
       showHudNotice(
         wasMuted
-          ? `✓ 已恢复 ${clientMeta(engId).short} 完成提示`
-          : `🔇 已静音 ${clientMeta(engId).short} 完成提示（保留审批/失败）`,
+          ? `已恢复 ${clientMeta(engId).short} 完成提示`
+          : `已静音 ${clientMeta(engId).short} 完成提示（保留审批/失败）`,
         "ok",
       );
     },
@@ -576,7 +576,7 @@ function render(forceDom = false) {
       expanded = true;
       focusQuickPrompt = true;
       render(true);
-      showHudNotice(`⚡ 已就绪：直接向 ${eng.short} 输入或语音下发指令`, "ok", 2200);
+      showHudNotice(`已就绪：直接向 ${eng.short} 输入或语音下发指令`, "ok", 2200);
     },
     onLaunchEngine: async (eng) => {
       const res = await api.launchAgent({
@@ -585,8 +585,8 @@ function render(forceDom = false) {
         project: eng.latestSession?.project || "",
         mode: "focus",
       });
-      if (res?.ok) showHudNotice(`✓ ${res.message || `已切到 ${eng.name}`}`, "ok");
-      else showHudNotice(`⚠ ${res?.error || `未能打开 ${eng.name}`}`, "warn");
+      if (res?.ok) showHudNotice(res.message || `已切到 ${eng.name}`, "ok");
+      else showHudNotice(res?.error || `未能打开 ${eng.name}`, "warn");
     },
     onLaunchSession: async (s) => {
       const res = await api.launchAgent({
@@ -595,8 +595,8 @@ function render(forceDom = false) {
         project: s.project || "",
         mode: "focus",
       });
-      if (res?.ok) showHudNotice(`✓ ${res.message || "已跳转到目标会话"}`, "ok");
-      else showHudNotice(`⚠ ${res?.error || "未能跳转到该会话"}`, "warn");
+      if (res?.ok) showHudNotice(res.message || "已跳转到目标会话", "ok");
+      else showHudNotice(res?.error || "未能跳转到该会话", "warn");
     },
     onDrag: () => {
       contextMenu = null;
@@ -769,7 +769,7 @@ window.addEventListener("keydown", (ev) => {
   } else if (k === "r") {
     ev.preventDefault();
     pollAll(true);
-    showHudNotice("✓ 已刷新会话与额度", "ok");
+    showHudNotice("已刷新会话与额度", "ok");
   } else if (ev.key === "Tab" && expanded) {
     ev.preventDefault();
     setDrawerTab(getDrawerTab() === "work" ? "quota" : "work");

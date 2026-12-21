@@ -178,7 +178,7 @@ function startFocus(minutes) {
     const pill = root.querySelector(".pet-ground-pill");
     if (pill && focusState.active && !voiceListening) {
       const txtEl = pill.querySelector(".pgp-txt");
-      const label = `🍅 ${fmtClock(focusState.remainingSec)}`;
+      const label = `专注 ${fmtClock(focusState.remainingSec)}`;
       if (txtEl) txtEl.textContent = label;
       else pill.textContent = label;
       const pct = focusState.totalSec > 0 ? Math.max(0, Math.min(100, (focusState.remainingSec / focusState.totalSec) * 100)) : 0;
@@ -192,7 +192,7 @@ function startFocus(minutes) {
   }, 1000);
   happyUntil = Date.now() + 1800;
   triggerSquash(0.84);
-  say(`🍅 开启 ${mins} 分钟专注陪伴！我会安静守着你，结束第一时间报喜～`, 3200);
+  say(`已开启 ${mins} 分钟专注计时，结束时自动提醒`, 3200);
   render(true);
 }
 
@@ -212,7 +212,7 @@ function stopFocus(completed = false, { silent = false } = {}) {
     petPose = "celebrate";
     playSound("complete", store.settings?.sound);
     triggerSquash(0.74);
-    say(`🎉 番茄专注圆满完成！亲密度 +5 ♥（Lv.${lv.lv}）起来活动一下吧～`, 5200, null, { speak: true });
+    say(`专注计时已完成，亲密度 +5（Lv.${lv.lv}）`, 5200, null, { speak: true });
     setTimeout(() => { if (!flightAnim && !physicsAnim) { petPose = "perch"; render(true); } }, 3400);
   } else {
     say("已提前结束本次番茄专注，随时可以再开启～", 2400);
@@ -431,9 +431,9 @@ function summonToCursor() {
 
 function feedPet() {
   const treats = [
-    ["🫐", "蓝莓浆果", "酸甜爆汁！亲密度 +3 ♥"],
-    ["🌰", "香烤松子", "咔哧咔哧太香啦！亲密度 +3 ♥"],
-    ["🍒", "林间樱桃", "谢谢投喂，干活更有劲啦！亲密度 +3 ♥"],
+    ["蓝莓", "蓝莓浆果", "已投喂蓝莓浆果，亲密度 +3"],
+    ["松子", "香烤松子", "已投喂香烤松子，亲密度 +3"],
+    ["樱桃", "林间樱桃", "已投喂林间樱桃，亲密度 +3"],
   ];
   const [, name, line] = treats[Math.floor(Math.random() * treats.length)];
   const nextExp = addAffinity(3);
@@ -830,7 +830,7 @@ const voiceCtrl = createVoiceController({
     if (fill) fill.style.transform = `scaleX(${Math.max(0.04, norm).toFixed(3)})`;
   },
   onPartial: (txt) => {
-    chatInterim = txt ? `🎙 ${txt}` : "";
+    chatInterim = txt ? `识别中：${txt}` : "";
     const box = root.querySelector(".pet-chat-interim");
     if (box && chatInterim) box.textContent = chatInterim;
     else render(true);
@@ -1100,7 +1100,8 @@ function buildTodoBody(settings) {
     const list = el("div", "pet-todo-list");
     for (const it of items.slice(0, 12)) {
       const row = el("div", `pet-todo-item${it.done ? " is-done" : ""}${it.priority === "high" ? " is-high" : ""}`);
-      const chk = el("button", `pet-todo-chk${it.done ? " on" : ""}`, it.done ? "✓" : "");
+      const chk = el("button", `pet-todo-chk${it.done ? " on" : ""}`);
+      if (it.done) chk.append(uiIcon("check", 11));
       chk.type = "button";
       chk.addEventListener("click", async (ev) => {
         ev.stopPropagation();
@@ -1186,7 +1187,7 @@ function buildChatBody(settings) {
       if (!isUser) {
         const meta = el("div", "pet-chat-meta");
         if (petCfg.voiceEnabled !== false) {
-          const spk = el("button", "pet-chat-mini-btn", "🔊 朗读");
+          const spk = el("button", "pet-chat-mini-btn", "朗读");
           spk.type = "button";
           spk.addEventListener("click", (ev) => {
             ev.stopPropagation();
@@ -1219,7 +1220,7 @@ function buildChatBody(settings) {
           if (recalledList.length) parts.push(`参考了 ${recalledList.length} 条记忆`);
           if (committedList.length) parts.push(`已写入 ${committedList.length} 条`);
           const sum = document.createElement("summary");
-          sum.textContent = `🧾 本轮${parts.join(" · ")}`;
+          sum.textContent = `记忆回执：本轮${parts.join(" · ")}`;
           sum.addEventListener("click", (ev) => ev.stopPropagation());
           det.append(sum);
           const rlist = el("div", "pet-receipt-list");
@@ -1279,8 +1280,8 @@ function buildChatBody(settings) {
   const micBtn = el(
     "button",
     `pet-mic-btn${voiceListening ? " is-rec" : ""}${voiceState === "continuous" ? " is-cont" : ""}${isVoiceOff ? " is-off" : ""}`,
-    isVoiceOff ? "🔇" : (voiceListening ? "⏹" : "🎤"),
   );
+  micBtn.append(uiIcon(isVoiceOff ? "micOff" : (voiceListening ? "stop" : "mic"), 13));
   micBtn.type = "button";
   const hkHint = settings.hotkeys?.voice || "RightAlt";
   attachTooltip(
@@ -1534,14 +1535,14 @@ function buildNotesBody(settings) {
     wrap.append(top);
 
     const headRow = el("div", "pet-note-detail-head");
-    headRow.append(el("b", "", `${activeNote.pinned ? "📌 " : ""}${activeNote.title}`));
+    headRow.append(el("b", "", `${activeNote.pinned ? "[置顶] " : ""}${activeNote.title}`));
     if (activeNote.category) headRow.append(el("span", "pet-note-cat", activeNote.category));
     wrap.append(headRow);
 
     if (activeNote.todoId) {
       const linked = (store.todos?.items ?? []).find((t) => t.id === activeNote.todoId);
       if (linked) {
-        const linkBtn = el("button", "pet-note-link", `🔗 关联待办：${linked.text.slice(0, 22)}`);
+        const linkBtn = el("button", "pet-note-link", `关联待办：${linked.text.slice(0, 22)}`);
         linkBtn.type = "button";
         linkBtn.addEventListener("click", (ev) => {
           ev.stopPropagation();
@@ -1590,7 +1591,7 @@ function buildNotesBody(settings) {
       const row = el("button", `pet-note-row${n.pinned ? " is-pinned" : ""}`);
       row.type = "button";
       const topLine = el("div", "pet-note-row-top");
-      topLine.append(el("span", "pet-note-row-title", `${n.pinned ? "📌 " : ""}${n.title}`));
+      topLine.append(el("span", "pet-note-row-title", `${n.pinned ? "[置顶] " : ""}${n.title}`));
       if (n.category) topLine.append(el("span", "pet-note-cat", n.category));
       const previewText = String(n.body || "").replace(/\s+/g, " ").trim().slice(0, 38) || "（无正文）";
       row.append(topLine, el("div", "pet-note-row-sub", previewText));
@@ -1725,7 +1726,7 @@ function buildQuickCard({ settings, petCfg, skin, asks, engines, providers, toke
   if (focusState.active) {
     const fBar = el("div", "pet-focus-bar");
     fBar.append(
-      el("span", "", "🍅 番茄专注陪伴中"),
+      el("span", "", "专注计时中"),
       el("b", "pet-focus-cd tabular", fmtClock(focusState.remainingSec)),
     );
     const stopFBtn = el("button", "hd-link xs", "结束");
@@ -2188,7 +2189,8 @@ function render(forceDom = false) {
     const bubble = el("div", `hud-glass pet-say${chitchatAction ? " is-action" : ""}`);
     bubble.append(el("span", "", chitchat));
     if (petCfg.voiceEnabled !== false) {
-      const spkBtn = el("button", "pet-say-spk", "🔊");
+      const spkBtn = el("button", "pet-say-spk");
+      spkBtn.append(uiIcon("volume", 12));
       spkBtn.type = "button";
       attachTooltip(spkBtn, "让小鹊读出这句话");
       spkBtn.addEventListener("click", (ev) => {
@@ -2224,7 +2226,9 @@ function render(forceDom = false) {
     spriteInner.append(wave);
   }
   if (showTreatFx) {
-    spriteInner.append(el("span", "pet-treat-fx", "🫐"));
+    const fx = el("span", "pet-treat-fx");
+    fx.append(uiIcon("berry", 14));
+    spriteInner.append(fx);
   }
   spriteBtn.append(spriteInner);
 
@@ -2430,8 +2434,7 @@ function render(forceDom = false) {
 
   const dChat = el("button", "pet-dock-btn");
   dChat.type = "button";
-  dChat.textContent = "💬";
-  dChat.style.fontSize = "11px";
+  dChat.append(uiIcon("chat", 13));
   attachTooltip(dChat, "和小鹊文字/语音聊天 (M)");
   dChat.addEventListener("click", (ev) => {
     ev.stopPropagation();
@@ -2488,8 +2491,7 @@ function render(forceDom = false) {
 
   const dFeed = el("button", "pet-dock-btn");
   dFeed.type = "button";
-  dFeed.textContent = "🫐";
-  dFeed.style.fontSize = "11px";
+  dFeed.append(uiIcon("berry", 13));
   attachTooltip(dFeed, "投喂浆果（亲密度 +3）");
   dFeed.addEventListener("click", (ev) => {
     ev.stopPropagation();
@@ -2498,8 +2500,7 @@ function render(forceDom = false) {
 
   const dFly = el("button", "pet-dock-btn");
   dFly.type = "button";
-  dFly.textContent = "🕊";
-  dFly.style.fontSize = "11px";
+  dFly.append(uiIcon("feather", 13));
   attachTooltip(dFly, "唤小鹊飞到光标旁 (C)");
   dFly.addEventListener("click", (ev) => {
     ev.stopPropagation();
@@ -2508,8 +2509,7 @@ function render(forceDom = false) {
 
   const dNote = el("button", "pet-dock-btn");
   dNote.type = "button";
-  dNote.textContent = "📝";
-  dNote.style.fontSize = "11px";
+  dNote.append(uiIcon("news", 13));
   attachTooltip(dNote, "Markdown 随手便签 (N)");
   dNote.addEventListener("click", (ev) => {
     ev.stopPropagation();
@@ -2527,8 +2527,7 @@ function render(forceDom = false) {
 
   const dFocus = el("button", "pet-dock-btn");
   dFocus.type = "button";
-  dFocus.textContent = "🍅";
-  dFocus.style.fontSize = "11px";
+  dFocus.append(uiIcon("clock", 13));
   attachTooltip(dFocus, focusState.active ? "结束番茄专注 (P)" : `开启 ${petCfg.focusMinutes || 25} 分钟专注 (P)`);
   dFocus.addEventListener("click", (ev) => {
     ev.stopPropagation();
@@ -2554,27 +2553,27 @@ function render(forceDom = false) {
   let pillText = "小鹊 · 待命中";
   let pillCls = "";
   if (voiceState === "continuous") {
-    pillText = "🎙 长语音聆听中";
+    pillText = "长语音聆听中";
     pillCls = "rec";
   } else if (voiceState === "ptt") {
-    pillText = "🎙 正在录音…";
+    pillText = "正在录音…";
     pillCls = "rec";
   } else if (voiceState === "transcribing") {
-    pillText = "⏳ 语音转写中…";
+    pillText = "语音转写中…";
     pillCls = "ok";
   } else if (focusState.active && asks.length === 0) {
-    pillText = `🍅 ${fmtClock(focusState.remainingSec)}`;
+    pillText = `专注 ${fmtClock(focusState.remainingSec)}`;
     pillCls = "focus";
   } else if (petCfg.sleep && asks.length === 0) {
     pillText = "Zzz · 打盹中";
   } else if (asks.length > 0) {
-    pillText = `⚠ ${asks.length} 项待批`;
+    pillText = `${asks.length} 项待批`;
     pillCls = "warn";
   } else if (workingN > 0) {
-    pillText = activeWorker ? `● ${activeWorker.short} 工作中` : `● ${workingN} 工作中`;
+    pillText = activeWorker ? `${activeWorker.short} 工作中` : `${workingN} 工作中`;
     pillCls = "ok";
   } else if (openTodos > 0) {
-    pillText = `✓ ${openTodos} 项待办`;
+    pillText = `${openTodos} 项待办`;
   } else if (store.tokens?.totals?.total > 0) {
     const tStr = shortNum(store.tokens.totals.total);
     const rStr = soonReset?.resetsAt ? ` · ↻${shortUntil(soonReset.resetsAt).replace("重置", "")}` : "";
@@ -2947,7 +2946,7 @@ async function pollAll(force = false) {
             happyUntil = Date.now() + 3400;
             petPose = "celebrate";
             playSound("complete", store.settings?.sound);
-            say(`🎉 ${prev.short} 跑完啦：${prev.summary.slice(0, 24)}（点我直达）`, 5200, prev.sessionId ? { onClick: () => openSession(prev.sessionId) } : null, { speak: true });
+            say(`${prev.short} 已完成：${prev.summary.slice(0, 24)}（点击直达）`, 5200, prev.sessionId ? { onClick: () => openSession(prev.sessionId) } : null, { speak: true });
             setTimeout(() => { if (!flightAnim && !physicsAnim) { petPose = "perch"; render(true); } }, 3200);
             break;
           }

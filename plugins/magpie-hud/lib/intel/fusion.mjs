@@ -4,7 +4,11 @@ const PROVIDER_META = [
   { provider: "antigravity", label: "Antigravity (AGY)", short: "AGY" },
   { provider: "codex", label: "OpenAI Codex", short: "Codex" },
   { provider: "claude", label: "Anthropic Claude", short: "Claude" },
+  { provider: "minimax", label: "MiniMax", short: "MiniMax" },
   { provider: "grok", label: "Grok Bot", short: "Grok" },
+  { provider: "kimi", label: "Moonshot Kimi", short: "Kimi" },
+  { provider: "copilot", label: "GitHub Copilot", short: "Copilot" },
+  { provider: "cursor", label: "Cursor", short: "Cursor" },
 ];
 
 /** 将 ISO/日期转为北京时间 YYYY-MM-DD，对齐 AIHOT 北京时间口径 */
@@ -122,6 +126,11 @@ export function fuseResets({ aihot = null, siReset = null, vendorStatus = null }
     } else if (ai || si) {
       consensus = "single";
       compareNote = ai ? "仅 AIHOT 有该渠道重置记录" : "AIHOT 暂不可用，已由 Si Reset 自动接管";
+    } else if (st) {
+      consensus = st.healthy ? "status-ok" : "status-degraded";
+      compareNote = st.healthy
+        ? `官方状态正常（${st.description || "Operational"}）`
+        : `官方服务异常（${st.description || st.indicator}）`;
     }
 
     return {

@@ -1,5 +1,5 @@
 // 常规屏侧边竖状形态（Vertical Rail）：
-// 当常规屏（bar）拖触屏幕左/右边框时自动平滑变形为精致竖状屏（62px 宽）；
+// 当常规屏（bar）拖触屏幕左/右边框时自动平滑变形为纤细竖状屏（44px 宽）；
 //   - 贴左向右展开抽屉，贴右向左展开抽屉，永不溢出屏幕；
 //   - 每个 Agent 展示高辨识度品牌徽标 + 平台短名 + 鲜明运行/审批状态；
 //   - 支持整栏拖拽、滚轮调透明度、双击切刘海屏、右键快捷菜单与微环遥测。
@@ -66,7 +66,7 @@ export function renderVerticalBar(root, ctx) {
       for (const eng of shown) {
         strip.append(buildEngineChip(eng, {
           selected: selectedEngine === eng.id,
-          size: 24,
+          size: 20,
           vertical: true,
           onSelect: (e) => onSelectEngine(e.id),
           onLaunch: (e) => onLaunchEngine(e),
@@ -150,9 +150,9 @@ export function renderVerticalBar(root, ctx) {
   }
 
   root.replaceChildren(shell);
-  const railW = budget.dockWidth ?? 62;
+  const railW = budget.dockWidth ?? 44;
   const needW = hasOverlay
-    ? Math.min(budget.winMaxW ?? 480, Math.max(360, budget.dockExpandedW ?? 410))
+    ? Math.min(budget.winMaxW ?? 440, Math.max(340, budget.dockExpandedW ?? 372))
     : railW;
   return { w: needW, vertical: true };
 }

@@ -1,8 +1,11 @@
-// 官方 Statuspage 状态监控适配器：OpenAI (Codex) 与 Anthropic (Claude) 服务健康度。
+// 官方 Statuspage 状态监控适配器：覆盖 OpenAI / Anthropic / Moonshot Kimi / GitHub Copilot / Cursor 服务健康度。
 
 const STATUS_ENDPOINTS = [
   ["codex", "https://status.openai.com/api/v2/summary.json"],
   ["claude", "https://status.anthropic.com/api/v2/summary.json"],
+  ["kimi", "https://status.moonshot.cn/api/v2/summary.json"],
+  ["copilot", "https://www.githubstatus.com/api/v2/summary.json"],
+  ["cursor", "https://status.cursor.com/api/v2/summary.json"],
 ];
 const DEFAULT_TIMEOUT_MS = 5000;
 

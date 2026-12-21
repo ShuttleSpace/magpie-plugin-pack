@@ -769,14 +769,14 @@ test("HUD Bar/Notch/Dock/Orb expand drawer and agent chip click render cleanly w
   renderNotchMode(root, { ...ctx, mode: "notch", expanded: true, selectedEngine: "antigravity" });
   assert.ok(root.querySelector(".hud-drawer"), "notch expanded renders shared drawer");
 
-  // Vertical rail (mode-dock) renders compact 62px vertical bar when docked left/right, and expands drawer cleanly
+  // Vertical rail (mode-dock) renders slim 44px vertical bar when docked left/right, and expands drawer cleanly
   const verticalDockHint = renderDockMode(root, { ...ctx, mode: "bar", settings: { ...ctx.settings, position: "left" }, expanded: false });
   assert.equal(verticalDockHint.vertical, true, "dock renders vertical rail");
-  assert.ok(verticalDockHint.w >= 54 && verticalDockHint.w <= 68, `collapsed vertical rail width should be ~62px, got ${verticalDockHint.w}`);
+  assert.ok(verticalDockHint.w >= 40 && verticalDockHint.w <= 48, `collapsed vertical rail width should be ~44px, got ${verticalDockHint.w}`);
   assert.ok(root.querySelector(".vbar-shell"), "vertical rail renders .vbar-shell");
   assert.ok(root.querySelector(".bar-mini-tele"), "vertical rail renders micro telemetry capsule");
   const verticalExpandedHint = renderDockMode(root, { ...ctx, mode: "bar", settings: { ...ctx.settings, position: "right" }, expanded: true });
-  assert.ok(verticalExpandedHint.w >= 360, "expanded vertical rail opens side drawer");
+  assert.ok(verticalExpandedHint.w >= 340, "expanded vertical rail opens side drawer");
   assert.ok(root.querySelector(".hud-drawer"), "expanded vertical rail attaches .hud-drawer");
   renderOrbMode(root, { ...ctx, mode: "orb", expanded: false });
   assert.ok(root.querySelector(".bar-shell"), "legacy orb shim delegates to bar mode");

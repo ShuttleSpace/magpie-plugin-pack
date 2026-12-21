@@ -80,7 +80,7 @@ export async function probeHubdStatus({ dir, timeoutMs = 3000, fetchFn = fetch, 
       ok: true,
       running: false,
       hubdDir: resolveHubdDir(dir, env),
-      hint: "未检测到运行中的 magpie-hubd，请先启动鹊枢守护进程后再生成扫码配对二维码。",
+      hint: "未检测到运行中的 magpie-hubd，点击「生成配对码」将自动启动鹊枢守护进程并签发二维码。",
     };
   }
   const st = await fetchLocalJson(lock, "/local/status", { timeoutMs, fetchFn });
@@ -100,8 +100,32 @@ export async function probeHubdStatus({ dir, timeoutMs = 3000, fetchFn = fetch, 
   };
 }
 
-export async function requestHubdPairOffer({ dir, timeoutMs = 3500, fetchFn = fetch, env = process.env } = {}) {
-  const lock = readHubdLock(dir, env);
+export async function requestHubdPairOffer({
+  dir,
+  timeoutMs = 3500,
+  autoStart = true,
+  waitStartMs = 4500,
+  fetchFn = fetch,
+  env = process.env,
+  spawnImpl = spawn,
+} = {}) {
+  let lock = readHubdLock(dir, env);
+  let autoStarted = false;
+  if ((!lock || !isHubdPidAlive(lock.pid)) && autoStart) {
+    const boot = startHubdDaemon({ dir, env, spawnImpl });
+    if (boot.ok) {
+      autoStarted = Boolean(boot.started);
+      const deadline = Date.now() + Math.max(500, waitStartMs);
+      while (Date.now() < deadline) {
+        lock = readHubdLock(dir, env);
+        if (lock && isHubdPidAlive(lock.pid)) {
+          const probe = await fetchLocalJson(lock, "/local/status", { timeoutMs: 800, fetchFn });
+          if (probe && probe.ok !== false) break;
+        }
+        await new Promise((r) => setTimeout(r, 180));
+      }
+    }
+  }
   if (!lock || !isHubdPidAlive(lock.pid)) {
     return { ok: false, error: "magpie-hubd 未运行，无法签发一次性配对码" };
   }
@@ -112,7 +136,8 @@ export async function requestHubdPairOffer({ dir, timeoutMs = 3500, fetchFn = fe
   return {
     ...res,
     ok: true,
-    qrSvg: encodeQrSvg(res.uri, { size: 196, margin: 2 }),
+    autoStarted,
+    qrSvg: encodeQrSvg(res.uri, { size: 220, margin: 2 }),
   };
 }
 

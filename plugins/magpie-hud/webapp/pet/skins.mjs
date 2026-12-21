@@ -778,8 +778,7 @@ export function buildPetSvg(skin = "real", mood = "idle", size = 92, pose = "per
     z.textContent = "Zzz";
     svg.append(z);
   } else if (mood === "happy") {
-    const h = svgEl("text", { x: 96, y: 28, fill: "#f472b6", "font-size": "17", class: "pet-fx-heart" });
-    h.textContent = "♥";
+    const h = svgEl("path", { d: "M96 27c-3.2-2.6-5.5-5-5.5-7.4a3.1 3.1 0 0 1 5.5-2 3.1 3.1 0 0 1 5.5 2c0 2.4-2.3 4.8-5.5 7.4Z", fill: "#2bc4d8", class: "pet-fx-heart" });
     svg.append(h);
   } else if (mood === "alert") {
     const s = svgEl("path", { d: "M98 22 Q105 31 98 36 Q91 31 98 22 Z", fill: "#38bdf8", class: "pet-fx-sweat" });

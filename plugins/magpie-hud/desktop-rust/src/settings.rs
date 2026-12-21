@@ -248,7 +248,7 @@ impl Settings {
             return self.size_f();
         }
         if self.is_vertical_bar() {
-            return (62.0, 220.0);
+            return (44.0, 220.0);
         }
         match self.effective_mode() {
             "notch" => (280.0, 38.0),
@@ -350,11 +350,11 @@ pub const CENTER_SNAP_RADIUS: f64 = 6.0;
 /// 按当前所在显示器的工作区（逻辑像素）和 HUD 形态做尺寸自适应封顶，
 /// 确保小屏/高 DPI 缩放、竖屏、多屏环境下不超长、侧边不过高、且不溢出屏幕。
 pub fn clamp_size_for_work(work: Rect, w: f64, h: f64, mode: &str) -> (f64, f64) {
-    let max_work_w = (work.w - 2.0 * MARGIN).max(52.0);
+    let max_work_w = (work.w - 2.0 * MARGIN).max(40.0);
     let max_work_h = (work.h - 2.0 * MARGIN).max(34.0);
     let (cap_w, cap_h) = if mode == "bar-vertical" {
         (
-            (work.w * 0.48).clamp(320.0, 520.0),
+            (work.w * 0.42).clamp(320.0, 440.0),
             (work.h * 0.78).clamp(240.0, 680.0),
         )
     } else {
@@ -370,7 +370,7 @@ pub fn clamp_size_for_work(work: Rect, w: f64, h: f64, mode: &str) -> (f64, f64)
         }
     };
     (
-        w.clamp(52.0, cap_w.min(max_work_w)),
+        w.clamp(40.0, cap_w.min(max_work_w)),
         h.clamp(34.0, cap_h.min(max_work_h)),
     )
 }
@@ -460,7 +460,7 @@ pub fn snap_after_drag(
 
     let horizontal_restore_w = if was_vertical { 340.0 } else { w };
     let horizontal_restore_h = if was_vertical { 40.0 } else { h };
-    let vertical_w = 62.0;
+    let vertical_w = 44.0;
     let vertical_h = if was_vertical { h } else { 220.0 };
 
     let (position, will_be_vertical, raw_w, raw_h, raw_x, raw_y, snapped) = match center_hit {
@@ -721,7 +721,7 @@ mod placement_tests {
         assert_eq!(s_left.position, "left");
         assert_eq!(s_left.hud_mode, "bar");
         assert_eq!(s_left.x, 8.0);
-        assert_eq!(s_left.w, 62.0);
+        assert_eq!(s_left.w, 44.0);
         assert_eq!(s_left.h, 220.0);
 
         // 2) 常规屏拖出右边界 → 自动吸附右侧并变为竖状屏（62×220）
@@ -730,12 +730,12 @@ mod placement_tests {
         assert!(s_right.orientation_changed);
         assert_eq!(s_right.position, "right");
         assert_eq!(s_right.hud_mode, "bar");
-        assert_eq!(s_right.x, 1920.0 - 62.0 - 8.0);
-        assert_eq!(s_right.w, 62.0);
+        assert_eq!(s_right.x, 1920.0 - 44.0 - 8.0);
+        assert_eq!(s_right.w, 44.0);
 
         // 3) 竖状屏拖回屏幕中间 → 自动恢复超薄横屏（340×40）并自由定位
         let left_cfg = Settings { position: "left".into(), ..Settings::default() };
-        let s_restore = snap_after_drag(mon, work, 520.0, 300.0, 62.0, 220.0, &left_cfg);
+        let s_restore = snap_after_drag(mon, work, 520.0, 300.0, 44.0, 220.0, &left_cfg);
         assert!(!s_restore.snapped);
         assert!(s_restore.orientation_changed);
         assert_eq!(s_restore.position, "custom");
@@ -768,7 +768,7 @@ mod placement_tests {
         let s_right_c = snap_after_drag(mon, work, 1920.0 - 340.0 - 3.0, 517.0 - 20.0, 340.0, 40.0, &cfg);
         assert!(s_right_c.snapped);
         assert_eq!(s_right_c.position, "right");
-        assert_eq!(s_right_c.x, 1920.0 - 62.0 - 8.0);
+        assert_eq!(s_right_c.x, 1920.0 - 44.0 - 8.0);
         assert_eq!(s_right_c.y, 520.0 - 220.0 / 2.0);
 
         // 5) 距离中心点超过 6px（如 dx=40px 在顶部非中心）→ 自由停放，不强拉角落也不乱吸附
@@ -825,15 +825,15 @@ mod placement_tests {
         let left_bar = Settings { position: "left".into(), hud_mode: "bar".into(), ..Settings::default() };
         assert_eq!(left_bar.effective_mode(), "bar");
         assert!(left_bar.is_vertical_bar());
-        assert_eq!(left_bar.initial_size_f(), (62.0, 220.0));
+        assert_eq!(left_bar.initial_size_f(), (44.0, 220.0));
 
-        let (px, py) = left_bar.place_with_size(mon, work, 62.0, 220.0);
+        let (px, py) = left_bar.place_with_size(mon, work, 44.0, 220.0);
         assert_eq!(px, 8.0);
         assert_eq!(py, (1040.0 - 220.0) / 2.0);
 
         let right_bar = Settings { position: "right".into(), hud_mode: "bar".into(), ..Settings::default() };
-        let (rx, _) = right_bar.place_with_size(mon, work, 62.0, 220.0);
-        assert_eq!(rx, 1920.0 - 62.0 - 8.0);
+        let (rx, _) = right_bar.place_with_size(mon, work, 44.0, 220.0);
+        assert_eq!(rx, 1920.0 - 44.0 - 8.0);
 
         let top_bar = Settings { position: "top-center".into(), hud_mode: "bar".into(), ..Settings::default() };
         assert!(!top_bar.is_vertical_bar());

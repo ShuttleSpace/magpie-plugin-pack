@@ -302,7 +302,11 @@ test("intel resilience under partial failure, settings merge, offline pageservic
     assert.equal(rIntel.status, 200);
     const jIntel = await rIntel.json();
     assert.equal(jIntel.offline, true);
-    assert.equal(jIntel.resets.providers.length, 4);
+    assert.equal(jIntel.resets.providers.length, 8);
+    assert.ok(jIntel.resets.providers.some((p) => p.provider === "minimax"));
+    assert.ok(jIntel.resets.providers.some((p) => p.provider === "kimi"));
+    assert.ok(jIntel.resets.providers.some((p) => p.provider === "copilot"));
+    assert.ok(jIntel.resets.providers.some((p) => p.provider === "cursor"));
 
     const rSnap = await fetch(`http://127.0.0.1:${port}/api/hud-snapshot`);
     const jSnap = await rSnap.json();

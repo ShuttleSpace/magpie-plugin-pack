@@ -27,7 +27,7 @@ import { budgetGovernor } from "../budget-governor.mjs";
 export const INTEL_PROVIDERS = [
   { id: "aihot", name: "AIHOT 情报与重置", role: "主数据源（重置预告 / 热点榜 / AI 日报 / 羊毛搜索）", ttlMs: 10 * 60_000, url: "https://aihot.news" },
   { id: "si-reset", name: "Si Reset 重置日历", role: "备用重置源 & 多源交叉核验（AGY / Codex / Claude）", ttlMs: 10 * 60_000, url: "https://si-reset.com" },
-  { id: "vendor-status", name: "OpenAI / Anthropic 官方状态", role: "厂商 Statuspage 服务健康对照", ttlMs: 10 * 60_000, url: "https://status.openai.com" },
+  { id: "vendor-status", name: "官方服务状态 (5家)", role: "OpenAI / Anthropic / Kimi / GitHub Copilot / Cursor Statuspage 健康监控", ttlMs: 10 * 60_000, url: "https://status.openai.com" },
   { id: "openrouter", name: "OpenRouter 免费模型", role: "实时扫描 :free 零元大模型与上下文窗口", ttlMs: 30 * 60_000, url: "https://openrouter.ai/models?q=free" },
   { id: "hn", name: "Hacker News AI 热帖", role: "国际开发者 AI 讨论热点（兼任热点兜底源）", ttlMs: 30 * 60_000, url: "https://news.ycombinator.com" },
   { id: "hf", name: "Hugging Face 每日论文", role: "arXiv / HF 今日高赞 AI 论文（兼任日报兜底源）", ttlMs: 30 * 60_000, url: "https://huggingface.co/papers" },
@@ -235,7 +235,7 @@ async function loadResets(settings, { force = false, fetchImpl } = {}) {
         ),
       ]);
       // 若 AIHOT 部分报错但部分成功，保留在线但可标 degraded
-      if (aihot?.errors?.length && aihot.errors.length < 4) {
+      if (aihot?.errors?.length && aihot.errors.length < 5) {
         setHealth("aihot", { status: "degraded", error: aihot.errors.join("; ") });
       }
       const value = {

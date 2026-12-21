@@ -1,5 +1,14 @@
 # 变更记录 · 鹊楼 (magpie-hud)
 
+## 0.5.0 — 2026-12-20
+
+### 桌面 HUD 形态重构、零宿主独立版、多 Bot 协作与热路径优化
+- **桌面 HUD 交互与视觉重构（`desktop-rust/src/`、`webapp/hud/`、`webapp/shared/icons.mjs`）**：40px 超薄横屏、触碰左右边框变形 62px 竖状屏与反向抽屉、全形态自由移动及四边中心居中吸附、紧凑自适应刘海屏（`notchWidth: 0`）/ 离顶悬浮灵动岛，以及 35+ Agent 专属高辨识度品牌图标与状态/工具阶段短标。
+- **零宿主独立运行与 Stdio MCP（`bin/magpie-hud.mjs`、`lib/standalone.mjs`、`lib/mcp-stdio.mjs`、`desktop-rust/src/sidecar.rs`）**：Rust 原生壳自动托管同级 `magpie-hud-server` 侧车并保证退出零孤儿进程；新增 `NDJSON` / `Content-Length` 双帧 Stdio MCP 服务暴露全部 10 个工具，配套独立便携包与 NSIS 安装包构建流水线。
+- **多 Bot 群聊协作、阻塞式 Claude 审批与鹊枢 X 配对桥（`lib/collab-hub.mjs`、`lib/claude-hooks.mjs`、`lib/hub-bridge.mjs`、`lib/qr-svg.mjs`）**：新增多 Bot 工作区群聊、`@Bot`/`@all` 并发派发、工作区浏览与附件上传、受管会话生命周期、Claude `PermissionRequest` 真实阻塞审批（单调锁 + fail-open 保护）及 `magpie-hubd` 一键启停与 SVG 扫码配对。
+- **服务端热路径缓存与单飞防击穿（`lib/pageservice.mjs`、`lib/lifecycle.mjs`、`lib/network.mjs`、`lib/usage/`）**：新增零 `PATH` 扫描 `readHostChinaMirror` 与 15s `findMagpieCli` 缓存、`/api/hud-snapshot` 单飞锁与 `snapshotEpoch` 防脏写回、`/api/state` / `/api/quotas` / `/api/tokens` 序列化 Buffer 复用与 `gateway` 账簿签名缓存。
+- **回归验收**：`magpie-hud` **347/347** 单测、`desktop-rust` `cargo test --release` **57/57**、`npm run check`（80 会话 0 违例，tarball `643 KB < 1 MB`）全部通过。
+
 ## 0.4.1 — 2026-12-18
 
 ### 桌面探测、下载响应与测试加固
