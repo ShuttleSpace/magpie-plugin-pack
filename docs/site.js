@@ -243,12 +243,20 @@
       filterDirect: 'Client import (3)',
       searchPh: 'Search provider ID, vendor, or model…',
       searchSitePh: 'Search 27 channels, docs, FAQ, changelog, roadmap…',
+      searchOpen: 'Search',
+      searchTitle: 'Site search',
+      searchHint: '↑↓ to move · Enter to open · Esc to close',
+      searchEmptyHint: 'No matches. Try: install, channels, license, sponsor, v0.5.0',
+      searchCount: '{n} results',
+      searchCountOne: '1 result',
       srChannel: 'Channel',
       srFaq: 'FAQ',
       srChangelog: 'Changelog',
       srRoadmap: 'Roadmap',
       srTutorial: 'Tutorial',
       srDoc: 'Doc',
+      srSection: 'Section',
+      srPlugin: 'Package',
       srEmpty: 'No matches. Try a channel ID, version number, or keyword.',
 
       jumpNav: 'Quick jump: back to top / jump to bottom',
@@ -528,12 +536,20 @@
       filterDirect: '客户端导入 (3)',
       searchPh: '搜索渠道 ID、厂商或模型名…',
       searchSitePh: '检索 27 家渠道、文档、FAQ、更新日志、路线图…',
+      searchOpen: '搜索',
+      searchTitle: '站内搜索',
+      searchHint: '↑↓ 选择 · Enter 打开 · Esc 关闭',
+      searchEmptyHint: '没有匹配结果，试试：安装、渠道、许可证、赞助、v0.5.0',
+      searchCount: '{n} 条结果',
+      searchCountOne: '1 条结果',
       srChannel: '渠道',
       srFaq: 'FAQ',
       srChangelog: '更新日志',
       srRoadmap: '路线图',
       srTutorial: '教程',
       srDoc: '文档',
+      srSection: '章节',
+      srPlugin: '插件',
       srEmpty: '没有匹配结果，试试渠道 ID、版本号或关键词。',
 
       jumpNav: '快速上到顶 / 快速下到底',
@@ -796,7 +812,13 @@
     if (siteSearchEl) {
       siteSearchEl.placeholder = t.searchSitePh
       siteSearchEl.setAttribute('aria-label', t.searchSitePh)
-      if (siteSearchEl.value.trim()) renderSearchResults(siteSearchEl.value)
+      if (siteSearchEl.value.trim()) renderSearchResults(siteSearchEl.value, 'hero')
+    }
+    const paletteInput = document.getElementById('searchPaletteInput')
+    if (paletteInput) {
+      paletteInput.placeholder = t.searchSitePh
+      paletteInput.setAttribute('aria-label', t.searchSitePh)
+      if (paletteInput.value.trim()) renderSearchResults(paletteInput.value, 'palette')
     }
     const quickJumpEl = document.getElementById('quickJump')
     if (quickJumpEl) quickJumpEl.setAttribute('aria-label', t.jumpNav)
@@ -820,7 +842,7 @@
     grid.innerHTML = PLUGINS.map((p) => {
       const loc = p[state.lang]
       return `
-        <article class="plugin-card">
+        <article class="plugin-card" data-plugin-id="${esc(p.id)}">
           <div class="plugin-card-head">
             <div class="plugin-icon-wrap" aria-hidden="true">${ICONS[p.id] || ''}</div>
             <div class="plugin-title-col">
@@ -1489,6 +1511,56 @@
   let searchIndexCache = { lang: null, items: [] }
   let searchHits = []
   let searchActive = -1
+  // 两处输入共用同一份索引：首屏大搜索框（hero）与顶栏命令面板（palette）
+  const SEARCH_SCOPES = {
+    hero: { input: 'siteSearch', results: 'siteSearchResults' },
+    palette: { input: 'searchPaletteInput', results: 'searchPaletteResults' },
+  }
+  let activeSearchScope = 'hero'
+
+  function searchEls(scope) {
+    const cfg = SEARCH_SCOPES[scope] || SEARCH_SCOPES.hero
+    return { input: document.getElementById(cfg.input), wrap: document.getElementById(cfg.results) }
+  }
+
+  function isTypingTarget(target) {
+    const tag = (target && target.tagName) || ''
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || Boolean(target && target.isContentEditable)
+  }
+
+  function openSearchPalette() {
+    const palette = document.getElementById('searchPalette')
+    if (!palette) return
+    palette.hidden = false
+    document.body.classList.add('is-search-open')
+    const toggle = document.getElementById('searchToggle')
+    if (toggle) toggle.setAttribute('aria-expanded', 'true')
+    const input = document.getElementById('searchPaletteInput')
+    if (input) {
+      input.focus()
+      input.select()
+      if (input.value.trim()) renderSearchResults(input.value, 'palette')
+    }
+  }
+
+  function closeSearchPalette() {
+    const palette = document.getElementById('searchPalette')
+    if (palette) palette.hidden = true
+    document.body.classList.remove('is-search-open')
+    const toggle = document.getElementById('searchToggle')
+    if (toggle) toggle.setAttribute('aria-expanded', 'false')
+    const { input, wrap } = searchEls('palette')
+    if (wrap) {
+      wrap.hidden = true
+      wrap.innerHTML = ''
+    }
+    if (input) {
+      input.value = ''
+      input.setAttribute('aria-expanded', 'false')
+    }
+    searchHits = []
+    searchActive = -1
+  }
 
   function buildSearchIndex() {
     const lang = state.lang
@@ -1545,6 +1617,36 @@
         hay: `${step.title || ''} ${step.body || ''} ${step.code || ''}`.toLowerCase(),
       })
     }
+    // 章节锚点：搜「安装 / 许可证 / 赞助」能直接跳到对应章节，而不是只给文档标题
+    const seenSection = new Set()
+    document.querySelectorAll('section[id]').forEach((sec) => {
+      const id = sec.getAttribute('id')
+      if (!id || seenSection.has(id)) return
+      seenSection.add(id)
+      const heading = sec.querySelector('.sec-title, .hero-title, h2, h1')
+      const desc = sec.querySelector('.sec-desc, .hero-lead')
+      const title = heading ? heading.textContent.replace(/§/g, ' ').replace(/\s+/g, ' ').trim() : ''
+      if (!title) return
+      const sub = desc ? desc.textContent.replace(/\s+/g, ' ').trim() : ''
+      items.push({
+        type: 'section',
+        key: id,
+        title,
+        sub,
+        hay: `${id} ${title} ${sub}`.toLowerCase(),
+      })
+    })
+    // 插件包本身也要能被搜到（只搜文档标题会漏掉「鹊巢干什么」这类问题）
+    for (const plugin of PLUGINS) {
+      const loc = plugin[lang] || plugin.en
+      items.push({
+        type: 'plugin',
+        key: plugin.id,
+        title: loc.title,
+        sub: loc.summary,
+        hay: `${plugin.id} ${plugin.en?.title || ''} ${plugin.zh?.title || ''} ${loc.summary || ''} ${(loc.tags || []).join(' ')} ${(loc.highlights || []).join(' ')}`.toLowerCase(),
+      })
+    }
     for (const meta of (DOCS.meta || [])) {
       const body = (DOCS.files && DOCS.files[meta.key]) || ''
       items.push({
@@ -1575,9 +1677,9 @@
     return `${start > 0 ? '…' : ''}${cut}${start + 130 < plain.length ? '…' : ''}`
   }
 
-  function renderSearchResults(query) {
-    const wrap = document.getElementById('siteSearchResults')
-    const input = document.getElementById('siteSearch')
+  function renderSearchResults(query, scope = activeSearchScope) {
+    activeSearchScope = scope
+    const { input, wrap } = searchEls(scope)
     if (!wrap || !input) return
     const q = String(query || '').trim()
     if (!q) {
@@ -1605,11 +1707,13 @@
     const kindLabel = {
       channel: t.srChannel, faq: t.srFaq, changelog: t.srChangelog,
       roadmap: t.srRoadmap, tutorial: t.srTutorial, doc: t.srDoc,
+      section: t.srSection, plugin: t.srPlugin,
     }
     if (!searchHits.length) {
-      wrap.innerHTML = `<p class="sr-empty">${esc(t.srEmpty)}</p>`
+      wrap.innerHTML = `<p class="sr-empty">${esc(t.srEmpty)}</p><p class="sr-empty sr-empty-hint">${esc(t.searchEmptyHint)}</p>`
     } else {
-      wrap.innerHTML = searchHits.map((item, idx) => `
+      const countText = searchHits.length === 1 ? t.searchCountOne : String(t.searchCount).replace('{n}', String(searchHits.length))
+      wrap.innerHTML = `<p class="sr-count mono" aria-live="polite">${esc(countText)}</p>` + searchHits.map((item, idx) => `
         <button type="button" class="sr-item" role="option" data-sr-idx="${idx}" aria-selected="false">
           <span class="sr-kind mono">${esc(kindLabel[item.type] || item.type)}</span>
           <span class="sr-text">
@@ -1622,8 +1726,8 @@
     input.setAttribute('aria-expanded', 'true')
   }
 
-  function updateSearchActive() {
-    const wrap = document.getElementById('siteSearchResults')
+  function updateSearchActive(scope = activeSearchScope) {
+    const { wrap } = searchEls(scope)
     if (!wrap) return
     wrap.querySelectorAll('.sr-item').forEach((el, idx) => {
       const on = idx === searchActive
@@ -1634,15 +1738,16 @@
   }
 
   function clearSiteSearch() {
-    const wrap = document.getElementById('siteSearchResults')
-    const input = document.getElementById('siteSearch')
-    if (wrap) {
-      wrap.hidden = true
-      wrap.innerHTML = ''
-    }
-    if (input) {
-      input.setAttribute('aria-expanded', 'false')
-      input.blur()
+    for (const scope of Object.keys(SEARCH_SCOPES)) {
+      const { input, wrap } = searchEls(scope)
+      if (wrap) {
+        wrap.hidden = true
+        wrap.innerHTML = ''
+      }
+      if (input) {
+        input.setAttribute('aria-expanded', 'false')
+        if (scope === 'hero') input.blur()
+      }
     }
     searchHits = []
     searchActive = -1
@@ -1657,6 +1762,7 @@
   function openSearchHit(item) {
     if (!item) return
     clearSiteSearch()
+    closeSearchPalette()
     if (item.type === 'channel') {
       state.channelFilter = 'all'
       state.channelSearch = item.key
@@ -1699,6 +1805,23 @@
     if (item.type === 'doc') {
       window.location.hash = `docs?doc=${encodeURIComponent(item.key)}`
       openDocReader(item.key)
+      return
+    }
+    if (item.type === 'section') {
+      const el = document.getElementById(item.key)
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        highlightEl(el)
+        try {
+          history.replaceState(null, '', `#${item.key}`)
+        } catch (_) {}
+      }
+      return
+    }
+    if (item.type === 'plugin') {
+      const section = document.getElementById('plugins')
+      if (section) section.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      highlightEl(document.querySelector(`[data-plugin-id="${item.key}"]`) || section)
     }
   }
 
@@ -1785,19 +1908,21 @@
       })
     }
 
-    const siteSearchEl = document.getElementById('siteSearch')
-    const siteSearchResults = document.getElementById('siteSearchResults')
-    if (siteSearchEl) {
-      siteSearchEl.addEventListener('input', () => {
+    // 首屏大搜索框与顶栏命令面板共用一套索引与交互
+    for (const scope of Object.keys(SEARCH_SCOPES)) {
+      const { input, wrap } = searchEls(scope)
+      if (!input || !wrap) continue
+      input.addEventListener('input', () => {
         searchActive = -1
-        renderSearchResults(siteSearchEl.value)
+        renderSearchResults(input.value, scope)
       })
-      siteSearchEl.addEventListener('focus', () => {
-        if (siteSearchEl.value.trim()) renderSearchResults(siteSearchEl.value)
+      input.addEventListener('focus', () => {
+        if (input.value.trim()) renderSearchResults(input.value, scope)
       })
-      siteSearchEl.addEventListener('keydown', (e) => {
+      input.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
-          clearSiteSearch()
+          if (scope === 'palette') closeSearchPalette()
+          else clearSiteSearch()
           return
         }
         if (!searchHits.length) return
@@ -1805,40 +1930,59 @@
           e.preventDefault()
           const delta = e.key === 'ArrowDown' ? 1 : -1
           searchActive = (searchActive + delta + searchHits.length) % searchHits.length
-          updateSearchActive()
+          updateSearchActive(scope)
         } else if (e.key === 'Enter') {
           e.preventDefault()
           openSearchHit(searchHits[searchActive >= 0 ? searchActive : 0])
         }
       })
-    }
-    if (siteSearchResults) {
-      siteSearchResults.addEventListener('click', (e) => {
+      wrap.addEventListener('click', (e) => {
         const btn = e.target && e.target.closest ? e.target.closest('[data-sr-idx]') : null
         if (!btn) return
         openSearchHit(searchHits[Number(btn.getAttribute('data-sr-idx'))])
       })
     }
+
     const siteSearchBox = document.getElementById('siteSearchBox')
     if (siteSearchBox) {
+      // 点首屏搜索框以外的地方收起内联结果（命令面板有自己的遮罩）
       document.addEventListener('click', (e) => {
-        if (!siteSearchBox.contains(e.target)) {
-          const wrap = document.getElementById('siteSearchResults')
-          if (wrap) wrap.hidden = true
-        }
-      })
-      document.addEventListener('keydown', (e) => {
-        const tag = (e.target && e.target.tagName) || ''
-        const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable)
-        if (typing) return
-        const isSlash = e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey
-        const isPalette = (e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === 'k'
-        if (!isSlash && !isPalette) return
-        e.preventDefault()
-        siteSearchEl.focus()
-        siteSearchEl.select()
+        if (siteSearchBox.contains(e.target)) return
+        const palette = document.getElementById('searchPalette')
+        if (palette && !palette.hidden && palette.contains(e.target)) return
+        const { wrap } = searchEls('hero')
+        if (wrap) wrap.hidden = true
       })
     }
+
+    // Ctrl/⌘+K 与 / 直接开命令面板：无论滚到哪都能搜，不用先滚回首屏
+    document.addEventListener('keydown', (e) => {
+      if (isTypingTarget(e.target)) return
+      const isSlash = e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey
+      const isPaletteShortcut = (e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === 'k'
+      if (!isSlash && !isPaletteShortcut) return
+      e.preventDefault()
+      openSearchPalette()
+    })
+
+    const searchToggle = document.getElementById('searchToggle')
+    if (searchToggle) searchToggle.addEventListener('click', () => openSearchPalette())
+    const searchPalette = document.getElementById('searchPalette')
+    if (searchPalette) {
+      searchPalette.addEventListener('click', (e) => {
+        if (e.target && e.target.closest && e.target.closest('[data-search-close]')) closeSearchPalette()
+      })
+    }
+    const searchPaletteClose = document.getElementById('searchPaletteClose')
+    if (searchPaletteClose) searchPaletteClose.addEventListener('click', () => closeSearchPalette())
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return
+      const palette = document.getElementById('searchPalette')
+      if (palette && !palette.hidden) {
+        e.preventDefault()
+        closeSearchPalette()
+      }
+    })
 
     document.querySelectorAll('[data-install-tab]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -2026,6 +2170,19 @@
 
     initSponsorRibbon()
     renderAll()
+
+    // 可分享的搜索深链：?search=安装 直接打开命令面板并填充关键词
+    try {
+      const deepQuery = new URLSearchParams(window.location.search).get('search')
+      if (deepQuery && deepQuery.trim()) {
+        openSearchPalette()
+        const input = document.getElementById('searchPaletteInput')
+        if (input) {
+          input.value = deepQuery.trim()
+          renderSearchResults(deepQuery.trim(), 'palette')
+        }
+      }
+    } catch (_) {}
   }
 
   if (document.readyState === 'loading') {

@@ -62,12 +62,36 @@
       </nav>
 
       <div class="header-actions">
+        <button id="searchToggle" class="icon-btn icon-btn-search" type="button" aria-label="Search the site" aria-controls="searchPalette" aria-expanded="false">
+          <span class="mono" aria-hidden="true">⌕</span>
+          <span class="search-open-label" data-i18n="searchOpen">Search</span>
+          <kbd class="search-open-kbd mono" aria-hidden="true">Ctrl K</kbd>
+        </button>
         <button id="langToggle" class="icon-btn" type="button" aria-label="Switch Language">中文</button>
         <button id="themeToggle" class="icon-btn" type="button" aria-label="Toggle Theme">☾ Dark</button>
         <a class="icon-btn icon-btn-ghost" href="https://github.com/hongmaple0820/magpie-plugin-pack" target="_blank" rel="noreferrer noopener">GitHub ↗</a>
       </div>
     </div>
   </header>
+
+  <!-- 全局搜索：Ctrl/⌘+K 或 / 打开命令面板，覆盖全站内容（不只是首屏输入框） -->
+  <div class="search-palette" id="searchPalette" hidden>
+    <div class="search-palette-backdrop" data-search-close></div>
+    <div class="search-palette-panel" role="dialog" aria-modal="true" aria-labelledby="searchPaletteLabel">
+      <div class="search-palette-head">
+        <span class="mono search-palette-label" id="searchPaletteLabel" data-i18n="searchTitle">Site search</span>
+        <button class="search-palette-close mono" id="searchPaletteClose" type="button" aria-label="Close search">Esc</button>
+      </div>
+      <div class="site-search site-search-palette">
+        <span class="site-search-icon mono" aria-hidden="true">⌕</span>
+        <input id="searchPaletteInput" class="site-search-input" type="search" autocomplete="off" spellcheck="false"
+          placeholder="Search channels, docs, FAQ, changelog, roadmap, sections" aria-label="Site search"
+          aria-controls="searchPaletteResults" aria-expanded="false" />
+        <div id="searchPaletteResults" class="site-search-results search-palette-results" role="listbox" aria-label="Search results" hidden></div>
+      </div>
+      <p class="search-palette-hint" data-i18n="searchHint">↑↓ to move · Enter to open · Esc to close</p>
+    </div>
+  </div>
 
   <!-- 顶栏下方的伙伴横幅：轮播、可关闭、明确标注，不遮挡导航与主操作 -->
   <aside class="sponsor-ribbon" id="sponsorRibbon" aria-label="Partner recommendation">

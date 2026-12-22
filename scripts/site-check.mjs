@@ -206,22 +206,56 @@ check("路线图已完成项已回写，Now 只保留进行中项", () => {
   return "Now = 跨平台与签名离线分发 · 已完成项在 CHANGELOG";
 });
 
-check("官网提供全站检索（纯前端，无外域依赖）", () => {
+check("官网提供全站检索（命令面板 + 首屏双入口，纯前端无外域依赖）", () => {
   const html = read("docs/index.html");
-  for (const id of ["siteSearch", "siteSearchBox", "siteSearchResults"]) {
+  for (const id of [
+    "siteSearch",
+    "siteSearchBox",
+    "siteSearchResults",
+    // 全局命令面板：滚到任意位置都能 Ctrl/⌘+K 或 / 唤起
+    "searchToggle",
+    "searchPalette",
+    "searchPaletteInput",
+    "searchPaletteResults",
+    "searchPaletteClose",
+  ]) {
     assert(html.includes(`id="${id}"`), `index.html 缺少检索节点 id="${id}"`);
   }
   const site = read("docs/site.js");
-  for (const token of ["buildSearchIndex", "renderSearchResults", "openSearchHit", "searchSitePh"]) {
+  for (const token of [
+    "buildSearchIndex",
+    "renderSearchResults",
+    "openSearchHit",
+    "searchSitePh",
+    // 索引必须覆盖章节锚点与插件包，不能只搜文档标题
+    "type: 'section'",
+    "type: 'plugin'",
+    // 快捷键与作用域
+    "openSearchPalette",
+    "closeSearchPalette",
+    "isTypingTarget",
+    "SEARCH_SCOPES",
+  ]) {
     assert(site.includes(token), `site.js 缺少全站检索实现：${token}`);
   }
+  assert(/Search the site|searchOpen/.test(html), "顶栏缺少搜索入口文案");
   const css = read("docs/site.css");
-  for (const cls of [".site-search", ".site-search-input", ".site-search-results", ".sr-item", ".sr-kind"]) {
+  for (const cls of [
+    ".site-search",
+    ".site-search-input",
+    ".site-search-results",
+    ".sr-item",
+    ".sr-kind",
+    ".search-palette",
+    ".search-palette-backdrop",
+    ".search-palette-results",
+    ".sr-count",
+  ]) {
     assert(css.includes(cls), `site.css 缺少检索样式 ${cls}`);
   }
   const externalScripts = (html.match(/<script[^>]+src="(https?:)?\/\//g) || []).length;
   assert(externalScripts === 0, "全站检索不得引入外域脚本");
-  return "渠道 / FAQ / 更新日志 / 路线图 / 教程 / 文档 站内检索";
+  return "渠道 / FAQ / 更新日志 / 路线图 / 教程 / 文档 / 章节 / 插件 + Ctrl K 命令面板";
 });
 
 check("更新日志结构（最新条目 = 当前版本，中英双语）", () => {
