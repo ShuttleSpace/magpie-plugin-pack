@@ -28,3 +28,6 @@ export * from "./fallback/model-registry.js";
 export * from "./fallback/process-client.js";
 export * from "./fallback/omnichat-adapter.js";
 export * from "./fallback/universal-web-api-adapter.js";
+export * from "./fallback/circuit-breaker.js";
+export * from "./fallback/health-manager.js";
+export * from "./fallback/failover-manager.js";

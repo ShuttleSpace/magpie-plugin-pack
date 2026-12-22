@@ -362,3 +362,18 @@ Verification: 6/6 Stage 6.2 tests, 519/519 Nest tests, 27/27 channel smoke. No d
 | `docs/browser-runtime/IMPLEMENTATION-STATUS.md`, `PATCH_MANIFEST.md` | Target repo docs | Updated | Stage 6.3 status; Workstream A Stage 3.4.5 dropped by owner policy |
 
 Verification: 4/4 Stage 6.3 tests, 523/523 Nest tests, 27/27 channel smoke; real engine smoke (Lightpanda 1.0.10, Obscura 0.2.9) executed on macOS arm64. No dependencies/lockfiles changed; no 27-channel files touched; **no Host patches modified or applied** (owner policy 2026-12-22: Workstream A dropped; patches remain archived only).
+
+## Files added/updated in Stage 6.4 (Fallback Health / Circuit Breaker / Failover)
+
+| File | Area | Change | Purpose |
+|---|---|---|---|
+| `plugins/magpie-nest/manager/src/fallback/circuit-breaker.js` | Nest Manager runtime | New | Lazy closed/open/half-open circuit breaker with probe release |
+| `plugins/magpie-nest/manager/src/fallback/health-manager.js` | Nest Manager runtime | New | Explicit probe health tracking (unknown default, timeout, error code) |
+| `plugins/magpie-nest/manager/src/fallback/failover-manager.js` | Nest Manager runtime | New | Fail-closed engine selection and safe pre-acceptance-only failover |
+| `plugins/magpie-nest/manager/src/browser-runtime/contracts/runtime-errors.js` | Nest Manager runtime | Updated | Adds `FALLBACK_NO_ENGINE_AVAILABLE` |
+| `plugins/magpie-nest/manager/src/index.js` | Nest Manager runtime | Updated | Re-exports Stage 6.4 modules |
+| `plugins/magpie-nest/manager/test/stage6.4-failover.test.mjs` | Nest Manager tests | New | 10 tests |
+| `docs/browser-runtime/STAGE6.4-IMPLEMENTATION.md`, `STAGE6.4-TEST-REPORT.md` | Target repo docs | New | Stage 6.4 implementation and test report |
+| `docs/browser-runtime/IMPLEMENTATION-STATUS.md`, `PATCH_MANIFEST.md` | Target repo docs | Updated | Stage 6.4 status |
+
+Verification: 10/10 Stage 6.4 tests, 533/533 Nest tests, 27/27 channel smoke. No dependencies/lockfiles changed; no 27-channel files touched; no Host patches touched; no real fallback engine processes started.
