@@ -13,6 +13,17 @@ function modelIdOf(entry) {
   return entry && typeof entry === "object" ? entry.id : null;
 }
 
+// Accounts list raw model ids (e.g. gpt-5); chat requests use the qualified
+// provider/model id from /v1/models (e.g. nest-chatgpt-web/gpt-5). Accept the
+// qualified form only when its provider prefix matches the pinned account.
+function modelMatchesAccount(account, listed, model) {
+  if (listed.some((entry) => modelIdOf(entry) === model)) return true;
+  const provider = typeof account?.provider === "string" ? account.provider : "";
+  if (!provider || !model.startsWith(`${provider}/`)) return false;
+  const raw = model.slice(provider.length + 1);
+  return raw.length > 0 && listed.some((entry) => modelIdOf(entry) === raw);
+}
+
 /**
  * Server-only mapping from opaque account references to canonical account pins.
  * The roster is fetched and revalidated for every resolution; no mapping,
@@ -130,7 +141,7 @@ export class AccountPinResolver {
     }
     // 4. Exact model membership only; no alias/case folding/wildcards.
     const listed = matched.models?.models ?? [];
-    if (!Array.isArray(listed) || !listed.some((entry) => modelIdOf(entry) === model)) {
+    if (!Array.isArray(listed) || !modelMatchesAccount(matched, listed, model)) {
       return refusal(ERROR_CODES.MODEL_MISMATCH, "selected account does not list this model");
     }
     const canonicalPin = readCanonicalPin(matched);

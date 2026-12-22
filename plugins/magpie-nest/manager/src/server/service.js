@@ -7,6 +7,7 @@ import { createChatFallback } from "../fallback/chat-fallback.js";
 import { parseHello } from "../magpie/hello.js";
 import { parseModels } from "../magpie/models.js";
 import { parseQuotas, toPublicQuotas } from "../magpie/quotas.js";
+import { NEST_PROVIDERS } from "../magpie/nest-providers.js";
 import { parseRoute } from "../magpie/route.js";
 import { ContractError, ERROR_CODES } from "../browser-runtime/contracts/runtime-errors.js";
 import { createDataResult } from "../magpie/data-sources.js";
@@ -86,6 +87,7 @@ export function createControlCenterService({
       return {
         generatedAt: isoNow(now),
         sources: { hello, models, accounts, quotas },
+        nestProviders: NEST_PROVIDERS,
         browser,
         fallback: fallbackFacade.status(),
       };

@@ -217,9 +217,11 @@ export function buildProvidersView({
     for (const entry of providerCatalogue) {
       if (entry && typeof entry.id === "string" && entry.id && typeof entry.name === "string" && entry.name) {
         catalogueNames.set(entry.id, entry.name);
+        groups.set(entry.id, { id: entry.id, name: entry.name, accounts: [] });
       }
     }
   }
+  const catalogueOnly = catalogueNames.size > 0;
 
   for (const account of rawAccounts) {
     if (!account || typeof account !== "object") continue;
@@ -227,9 +229,10 @@ export function buildProvidersView({
     if (allowedFilter !== "all" && enabled.state !== allowedFilter) continue;
     const models = describeModels(account.models);
     const providerId = typeof account.provider === "string" && account.provider ? account.provider : "unknown-provider";
-    const providerName = typeof account.providerName === "string" && account.providerName
+    if (catalogueOnly && !catalogueNames.has(providerId)) continue;
+    const providerName = catalogueNames.get(providerId) ?? (typeof account.providerName === "string" && account.providerName
       ? account.providerName
-      : catalogueNames.get(providerId) ?? providerId;
+      : providerId);
     const item = Object.freeze({
       accountRef: typeof account.accountRef === "string" ? account.accountRef : "",
       title: safeText(account.label ?? account.providerName ?? providerId, "Account", 120),
@@ -251,6 +254,13 @@ export function buildProvidersView({
   }
 
   const providers = [...groups.values()]
+    .filter((group) => {
+      if (!catalogueOnly) return true;
+      if (group.accounts.length > 0) return true;
+      if (allowedFilter !== "all") return false;
+      if (!needle) return true;
+      return `${group.id} ${group.name}`.toLowerCase().includes(needle);
+    })
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((group) => Object.freeze({ ...group, accounts: Object.freeze(group.accounts) }));
   const availableModels = modelStatus.status === "fresh" || modelStatus.status === "stale"
@@ -281,8 +291,11 @@ export function buildOverview(snapshot, nowMs = Date.now()) {
   const models = describeResult(sources.models, nowMs);
   const accounts = describeResult(sources.accounts, nowMs);
   const quotas = describeResult(sources.quotas, nowMs);
+  const nestCatalog = Array.isArray(snapshot?.nestProviders) && snapshot.nestProviders.length > 0
+    ? snapshot.nestProviders : null;
+  const nestIds = nestCatalog ? new Set(nestCatalog.map((entry) => entry.id)) : null;
   const accountRows = (accounts.status === "fresh" || accounts.status === "stale") && Array.isArray(sources.accounts?.data?.accounts)
-    ? sources.accounts.data.accounts : [];
+    ? sources.accounts.data.accounts.filter((account) => !nestIds || nestIds.has(account.provider)) : [];
   const modelRows = (models.status === "fresh" || models.status === "stale") && Array.isArray(sources.models?.data?.models)
     ? sources.models.data.models : [];
   const quotaRows = (quotas.status === "fresh" || quotas.status === "stale") && Array.isArray(sources.quotas?.data?.quotas)
@@ -317,7 +330,7 @@ export function buildOverview(snapshot, nowMs = Date.now()) {
     reachability: Object.freeze(reachability),
     sources: Object.freeze({
       hello, models, accounts, quotas,
-      providerCount: providerIds.size,
+      providerCount: nestCatalog ? nestCatalog.length : providerIds.size,
       accountsCount: accountRows.length,
       enabledCount,
       disabledCount,

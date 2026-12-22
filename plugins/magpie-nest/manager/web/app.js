@@ -307,6 +307,9 @@ function quotaValue(row) {
 }
 
 function aggregateGroup(group) {
+  if (group.accounts.length === 0) {
+    return { text: "未登录", tone: "unknown", detail: "该 Nest 渠道尚未在 Magpie 中登录或启用。" };
+  }
   const states = group.accounts.map((account) => account.enabled?.state);
   if (states.includes("enabled")) {
     return { text: "已启用", tone: "enabled", detail: "至少一个账号 on=true；不代表厂商认证。" };
@@ -340,7 +343,7 @@ function currentProviderView(options = {}) {
     accountsResult: snapshot?.sources?.accounts,
     modelsResult: snapshot?.sources?.models,
     quotasResult: snapshot?.sources?.quotas,
-    providerCatalogue: bootContext.providers,
+    providerCatalogue: snapshot?.nestProviders ?? bootContext.providers,
     nowMs: Date.now(),
     ...options,
   });
@@ -770,34 +773,17 @@ function renderProviders() {
   });
 
   const nodes = [
-    pageHead("PROVIDER CATALOG", "Providers", "聚合 Magpie 账号快照；认证状态始终未知，启用仅代表 on 路由字段。", controls),
+    pageHead("NEST PROVIDERS", "Providers", "Nest 支持的全部网页版 AI 渠道（27 个）；账号与模型状态来自 Magpie，认证状态始终未知。", controls),
     ...connectionBanners(),
   ];
   if (built.errors.length > 0) nodes.push(banner(`部分数据源未通过校验：${built.errors.join("；")}`, "warn"));
   if (!(built.accountsStatus.status === "fresh" || built.accountsStatus.status === "stale")) {
-    nodes.push(banner("账号快照不可用；当前不展示任何 Provider 或账号。", "error"));
-  } else if (cards.length === 0) {
+    nodes.push(banner("账号快照不可用；以下仅展示 Nest 渠道目录，账号状态未知。", "error"));
+  }
+  if (cards.length === 0) {
     nodes.push(h("div", { class: "empty-copy" }, "没有匹配当前搜索与筛选的 Provider。"));
   } else {
     nodes.push(h("div", { class: "provider-grid" }, cards));
-  }
-
-  if (bootContext.providers.length > 0) {
-    nodes.push(
-      h(
-        "details",
-        { class: "panel" },
-        h("summary", { class: "panel-title" }, `Host Provider 目录（${bootContext.providers.length}）`),
-        h("p", { class: "subtitle" }, "仅 Host 传回的 Provider 元数据；不代表账号已配置或可用。"),
-        h(
-          "div",
-          { class: "detail-list" },
-          bootContext.providers.map((provider) =>
-            h("div", { class: "detail-row" }, h("span", {}, provider.name), h("span", { class: "model-id" }, provider.id)),
-          ),
-        ),
-      ),
-    );
   }
   nodes.push(h("p", { class: "subtitle" }, "缺失字段保持 Unknown；点击 Provider 卡片查看账号、模型与配额快照。"));
   return nodes;
@@ -1342,34 +1328,44 @@ function renderChat() {
   const built = currentProviderView();
   const chat = state.chat;
   if (bridge && !chat.sessionsLoaded) ensureChatSessions();
-  const providers = [...new Set(built.accounts.map((account) => account.provider))];
+  const nestCatalog = Array.isArray(state.snapshot?.nestProviders) && state.snapshot.nestProviders.length > 0
+    ? state.snapshot.nestProviders
+    : built.providers.map((provider) => ({ id: provider.id, name: provider.name }));
+  const nestIds = new Set(nestCatalog.map((provider) => provider.id));
+  const providers = nestCatalog.map((provider) => provider.id);
   if (state.chatProvider && !providers.includes(state.chatProvider)) state.chatProvider = "";
 
   const modelMap = new Map();
-  for (const model of built.availableModels) modelMap.set(model.id, model.displayName ?? null);
+  const qualifiedNest = (provider, rawId) => {
+    if (!nestIds.has(provider) || typeof rawId !== "string" || !rawId) return null;
+    return rawId.startsWith(`${provider}/`) ? rawId : `${provider}/${rawId}`;
+  };
+  for (const model of built.availableModels) {
+    if (typeof model.id !== "string") continue;
+    const sep = model.id.indexOf("/");
+    if (sep > 0 && nestIds.has(model.id.slice(0, sep))) modelMap.set(model.id, model.displayName ?? null);
+  }
   for (const account of built.accounts) {
     if (account.models?.state === "listed") {
-      for (const id of account.models.ids ?? []) if (!modelMap.has(id)) modelMap.set(id, null);
+      for (const rawId of account.models.ids ?? []) {
+        const id = qualifiedNest(account.provider, rawId);
+        if (id && !modelMap.has(id)) modelMap.set(id, null);
+      }
     }
   }
   let modelIds = [...modelMap.keys()].sort((a, b) => a.localeCompare(b));
-  if (state.chatProvider) {
-    const providerIds = new Set(built.accounts.filter((account) => account.provider === state.chatProvider).flatMap((account) => account.models?.ids ?? []));
-    if (providerIds.size > 0) modelIds = modelIds.filter((id) => providerIds.has(id));
-  }
+  if (state.chatProvider) modelIds = modelIds.filter((id) => id.startsWith(`${state.chatProvider}/`));
   if (state.chatModel && !modelIds.includes(state.chatModel)) state.chatModel = "";
 
-  const eligibleAccounts = built.accounts.filter((account) => account.enabled?.state === "enabled");
+  const eligibleAccounts = built.accounts.filter((account) => account.enabled?.state === "enabled"
+    && (!state.chatProvider || account.provider === state.chatProvider));
   if (state.chatAccountRef && !eligibleAccounts.some((account) => account.accountRef === state.chatAccountRef)) {
     state.chatAccountRef = "";
   }
 
   const providerOptions = [
-    { value: "", label: "全部 Provider" },
-    ...providers.map((provider) => ({
-      value: provider,
-      label: built.accounts.find((account) => account.provider === provider)?.providerName ?? provider,
-    })),
+    { value: "", label: "全部 Nest 渠道" },
+    ...nestCatalog.map((provider) => ({ value: provider.id, label: provider.name })),
   ];
   const modelOptions = [{ value: "", label: modelIds.length ? "选择模型…" : "暂无可用模型" }, ...modelIds.map((id) => ({ value: id, label: id }))];
   const accountOptions = [
@@ -1444,6 +1440,7 @@ function renderChat() {
         providerOptions,
         (value) => {
           state.chatProvider = value;
+          if (state.chatModel && value && !state.chatModel.startsWith(`${value}/`)) state.chatModel = "";
           saveChatConfig();
           render();
         },
@@ -2007,6 +2004,7 @@ function openProviderModal(providerId) {
       detailRow("模型可见性", groupModelsLabel(group)),
     ),
     h("div", { class: "panel-sub" }, "账号条目（认证状态未知）"),
+    ...(group.accounts.length === 0 ? [h("div", { class: "panel-sub" }, "尚未在 Magpie 中登录或启用该渠道。")] : []),
     h(
       "div",
       { class: "account-list" },

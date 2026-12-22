@@ -164,3 +164,22 @@ test("boot context hash parser accepts only bounded public metadata", () => {
   assert.deepEqual(parseBootContext(`#boot=${Buffer.from("not json").toString("base64url")}`), { theme: null, providers: [] });
   assert.deepEqual(parseBootContext(`#boot=${Buffer.from(JSON.stringify({ theme: "neon", providers: "bad", token: "secret" })).toString("base64url")}`), { theme: null, providers: [] });
 });
+
+test("provider catalogue seeds all Nest channels and excludes providers outside the catalogue", () => {
+  const catalogue = [
+    { id: "nest-chatgpt-web", name: "鹊巢 · ChatGPT 网页版" },
+    { id: "nest-deepseek-web", name: "鹊巢 · DeepSeek 网页版" },
+  ];
+  const accountsData = [
+    { ...accounts[0], provider: "nest-chatgpt-web", providerName: "鹊巢 · ChatGPT 网页版", accountRef: "acct_a" },
+    { ...accounts[1], provider: "other-provider", providerName: "Other", accountRef: "acct_b" },
+  ];
+  const view = buildProvidersView({
+    accountsResult: { ...freshAccounts, data: { accounts: accountsData } },
+    providerCatalogue: catalogue,
+    nowMs: NOW,
+  });
+  assert.deepEqual(view.providers.map((p) => p.id).sort(), ["nest-chatgpt-web", "nest-deepseek-web"]);
+  assert.equal(view.accounts.length, 1);
+  assert.equal(view.providers.find((p) => p.id === "nest-deepseek-web").accounts.length, 0);
+});

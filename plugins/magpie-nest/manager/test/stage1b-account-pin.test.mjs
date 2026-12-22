@@ -155,3 +155,17 @@ test("pinned 403/404/429 never retry or fall back, and network failure is indete
   );
   assert.equal(networkFetches, 1);
 });
+
+test("resolver accepts a provider-qualified model only for the pinned account's own provider", async () => {
+  const resolver = new AccountPinResolver({
+    loadRoster: async () => FIXTURES.accounts.summary,
+    modelsMode: "summary",
+  });
+  const accounts = await resolver.listAccounts();
+  const enabled = accounts.find((account) => account.enabled === true);
+  const raw = enabled.models.models[0].id;
+  const sameProvider = await resolver.resolve({ accountRef: enabled.accountRef, model: `${enabled.provider}/${raw}` });
+  assert.equal(sameProvider.ok, true);
+  const otherProvider = await resolver.resolve({ accountRef: enabled.accountRef, model: `nest-chatgpt-web/${raw}` });
+  assert.equal(otherProvider.code, ERROR_CODES.MODEL_MISMATCH);
+});
