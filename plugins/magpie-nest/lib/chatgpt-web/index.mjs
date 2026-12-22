@@ -12,6 +12,8 @@ import { conversationPayload } from "./payload.mjs";
 import { newState, foldEvent, payloadsOf, completionBody } from "./stream.mjs";
 import { accountKeyOf, stableDeviceId, webRiskGuard } from "../guard/riskGuard.mjs";
 import { webLoginMethod } from "../weblogin/index.mjs";
+import { resolveProxy } from "../weblogin/browser.mjs";
+import { systemProxy } from "../weblogin/system-proxy.mjs";
 import { pageRequest, pageStream } from "../weblogin/pagefetch.mjs";
 import {
   applyToolsToCompletion,
@@ -83,9 +85,15 @@ function headersOf(cred, deviceId, sessionId, traceId) {
  * Returns `{ conduitToken, useFEndpoint }` — gracefully falls back to `/backend-api/conversation`
  * if the prepare endpoint is unavailable.
  */
-async function prepareConduit({ base, headers, model, timezone, signal }) {
+let cachedProxy;
+function fetchViaProxy(url, init = {}) {
+  if (cachedProxy === undefined) cachedProxy = resolveProxy() || systemProxy();
+  return cachedProxy ? fetch(url, { ...init, proxy: cachedProxy }) : fetch(url, init);
+}
+
+async function prepareConduit({ base, headers, model, timezone, signal, fetcher = fetchViaProxy }) {
   try {
-    const res = await fetch(base + "/backend-api/f/conversation/prepare", {
+    const res = await fetcher(base + "/backend-api/f/conversation/prepare", {
       method: "POST",
       headers,
       body: JSON.stringify({
@@ -248,6 +256,7 @@ export const ChatGptWebPlugin = async () => ({
                   token: cred.accessToken,
                   headers,
                   userAgent: cred.userAgent || FALLBACK_UA,
+                  fetcher: fetchViaProxy,
                   ...(request.signal ? { signal: request.signal } : {}),
                 });
 
@@ -301,7 +310,7 @@ export const ChatGptWebPlugin = async () => ({
                           }),
                       );
                 } else {
-                  upstream = await fetch(BASE + convPath, {
+                  upstream = await fetchViaProxy(BASE + convPath, {
                     method: "POST",
                     headers: convHeaders,
                     body: convPayload,
