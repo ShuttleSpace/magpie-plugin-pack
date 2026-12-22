@@ -1,6 +1,6 @@
-# Patch Manifest — Stage 0 + Stage 1 + Stage 2 + Stage 2.1 + Stage 2.1.3 + Stage 3.4 + Stage 4 + Stage 5.1 + Stage 5.2
+# Patch Manifest — Stage 0 + Stage 1 + Stage 2 + Stage 2.1 + Stage 2.1.3 + Stage 3.4 + Stage 4 + Stage 5.1 + Stage 5.2 + Stage 5.3
 
-Status: **Stage 0 audit + Stage 1 contracts/config/pin/transport + Stage 2 Control Center UI (PARTIAL) + Nest Manager UI redesign & typed bridge (UI FROZEN) + Stage 2.1 Host security patch (OWNER REVIEW) + Stage 2.1.1 native Desktop verification PASS + Stage 2.1.2 owner review NO-GO + Stage 2.1.3 Host security remediation APPROVED by owner 2026-12-21 (three-artifact chain, authorized-Fork integration PENDING) + Stage 3.1–3.3 PASS + Stage 3.4.2 APPROVED + Stage 3.4.3 APPROVED + Stage 3.4.4 Mock E2E APPROVED — MOCK E2E ONLY (owner, 2026-12-22); Stage 3.4.5 WAITING on authorized Fork + Stage 4 APPROVED — ENGINE STORE FOUNDATION (owner, 2026-12-22; real distribution PENDING) + Stage 5 APPROVED TO START (owner, 2026-12-22) + Stage 5.1 Browser Process Manager IMPLEMENTED — pending Owner Review + Stage 5.2 CDP Connection Manager IMPLEMENTED — pending Owner Review**
+Status: **Stage 0 audit + Stage 1 contracts/config/pin/transport + Stage 2 Control Center UI (PARTIAL) + Nest Manager UI redesign & typed bridge (UI FROZEN) + Stage 2.1 Host security patch (OWNER REVIEW) + Stage 2.1.1 native Desktop verification PASS + Stage 2.1.2 owner review NO-GO + Stage 2.1.3 Host security remediation APPROVED by owner 2026-12-21 (three-artifact chain, authorized-Fork integration PENDING) + Stage 3.1–3.3 PASS + Stage 3.4.2 APPROVED + Stage 3.4.3 APPROVED + Stage 3.4.4 Mock E2E APPROVED — MOCK E2E ONLY (owner, 2026-12-22); Stage 3.4.5 WAITING on authorized Fork + Stage 4 APPROVED — ENGINE STORE FOUNDATION (owner, 2026-12-22; real distribution PENDING) + Stage 5 APPROVED TO START (owner, 2026-12-22) + Stage 5.1 Browser Process Manager IMPLEMENTED — pending Owner Review + Stage 5.2 CDP Connection Manager IMPLEMENTED — pending Owner Review + Stage 5.3 Capability Detection IMPLEMENTED — pending Owner Review**
 Date: 2026-12-22
 Repository: `magpie-plugin-pack` (local branch `local` @ `967da85d173bf5393de81a745ab6782ef8e0501a`)
 Remotes changed / pushes / PRs / merges / tags: **None**
@@ -196,6 +196,16 @@ The regenerated patch passes both `git apply --check` and `patch -p1 --dry-run` 
 | `docs/browser-runtime/STAGE5.2-IMPLEMENTATION.md`, `STAGE5.2-TEST-REPORT.md` | Target repo docs | New | Stage 5.2 implementation and test report |
 | `docs/browser-runtime/STAGE5.1-IMPLEMENTATION.md` | Target repo docs | Updated | Corrected ownership-token env name to `MAGPIE_NEST_OWNER_TOKEN` (matches `OWNER_TOKEN_ENV`) |
 | `docs/browser-runtime/IMPLEMENTATION-STATUS.md`, `PATCH_MANIFEST.md` | Target repo docs | Updated | Stage 5.2 status |
+
+## Files added in Stage 5.3 (Capability Detection)
+
+| File(s) | Ownership | Change | Reason |
+|---|---|---|---|
+| `plugins/magpie-nest/manager/src/browser-runtime/capability-detector.js` | Nest Manager runtime | New | 24-capability probe catalog (17 CDP/evaluate probes, 7 not-tested), evidence/evidenceKind/probedAt enforcement, refusal→unsupported, transport fault→unknown, fail-closed normalization |
+| `plugins/magpie-nest/manager/src/index.js` | Nest Manager entry | Updated | Re-exports capability detector; removes duplicate Stage 5.2 export |
+| `plugins/magpie-nest/manager/test/stage5.3-capability-detection.test.mjs` | Nest Manager tests | New | 5 tests: catalog completeness, rich target, degraded target, fail-closed/invalid input, real loopback CDP integration |
+| `docs/browser-runtime/STAGE5.3-IMPLEMENTATION.md`, `STAGE5.3-TEST-REPORT.md` | Target repo docs | New | Stage 5.3 implementation and test report |
+| `docs/browser-runtime/IMPLEMENTATION-STATUS.md`, `PATCH_MANIFEST.md` | Target repo docs | Updated | Stage 5.3 status |
 
 ## Stage 2.1.3 patch-chain boundaries
 
