@@ -1,6 +1,8 @@
 # Stage 6.1 — Fallback Engine Contract, Provider Capability Mapping, Model Registry Mapping
 
 Status: **IMPLEMENTED — pending Owner Review (2026-12-22)**
+
+> Note (2026-12-22 rework): the engine ids shown below (`omnichat`, `universal-web-api`) were superseded by `web-ai-browser` / `web-ai-universal`; see `PATCH_MANIFEST.md` Stage 6.2/6.3 rework. Contract rules and capability/model mapping remain current.
 Scope: Workstream C items 1 (adapter contract), 3 (Provider Capability Mapping), 4 (Model Registry Mapping) only. No engine processes started, no adapters implemented (6.2/6.3), no circuit breaker/failover (6.4+), no UI/route/Host changes, no dependencies, no 27-channel files touched.
 
 ## Files

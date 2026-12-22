@@ -415,3 +415,14 @@ Verification: 530/530 Nest tests, 27/27 smoke; real site/browser NOT verified.
 | `docs/browser-runtime/STAGE6.5-IMPLEMENTATION.md`, `STAGE6.5-TEST-REPORT.md` | New — stage reports |
 
 Verification: 9/9 Stage 6.5 tests, 539/539 Nest tests, 27/27 channel smoke. No dependencies/lockfiles changed; no 27-channel files touched; no Host patches touched.
+
+## Files added/updated in Stage 6.6 (Three-Path Consistency Tests)
+
+| File | Change |
+|---|---|
+| `plugins/magpie-nest/manager/src/fallback/failover-manager.js` | Updated — indeterminate `FALLBACK_ADAPTER_UNAVAILABLE` no longer triggers failover |
+| `plugins/magpie-nest/manager/test/stage6.6-three-path-consistency.test.mjs` | New — 5 tests |
+| `docs/browser-runtime/STAGE6.6-IMPLEMENTATION.md`, `STAGE6.6-TEST-REPORT.md` | New |
+| `docs/browser-runtime/IMPLEMENTATION-STATUS.md`, `PATCH_MANIFEST.md` | Updated |
+
+Verification: 5/5 Stage 6.6 tests, 544/544 Nest tests, 27/27 channel smoke.

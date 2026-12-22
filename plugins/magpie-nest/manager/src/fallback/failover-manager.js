@@ -158,7 +158,7 @@ export function createFailoverManager({
 
   function isProvenNotAccepted(error) {
     if (!error || typeof error !== "object") return false;
-    if (error.code === ERROR_CODES.FALLBACK_ADAPTER_UNAVAILABLE) return true;
+    if (error.code === ERROR_CODES.FALLBACK_ADAPTER_UNAVAILABLE && error.indeterminate !== true) return true;
     return error.retryable === true && error.indeterminate === false;
   }
 

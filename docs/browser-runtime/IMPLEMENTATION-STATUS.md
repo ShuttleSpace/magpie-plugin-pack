@@ -327,3 +327,13 @@ Owner request (m16855): "同时在UI 显示当前执行路径和 fallback 状态
 - Chat UI: execution path selector (auto/primary/fallback), execution strip showing current path + fallback state, per-message execution path badge; pinned + fallback sends are blocked with a notice.
 - Result: 9 new tests, **539/539 Nest tests PASS**, 27/27 smoke READY (`STAGE6.5-IMPLEMENTATION.md`, `STAGE6.5-TEST-REPORT.md`).
 - Not verified: real browser engines/web AI sites, Desktop/Web visual E2E, Stage 6.6 three-path consistency, Stage 7 release. Fallback is unconfigured by default.
+
+## Stage 6.6 — Three-Path Consistency Tests (2026-12-22)
+
+Status: IMPLEMENTED — pending Owner Review. Completes Stage 6 (Workstream C).
+
+- Added `manager/test/stage6.6-three-path-consistency.test.mjs` (5 tests): primary vs `web-ai-browser` vs `web-ai-universal` normalized stream contract, tool/secret boundary refusal, cancellation semantics, no-duplicate-generation failover, abort without circuit change.
+- Found and fixed a real failover defect: `failover-manager.js` treated every `FALLBACK_ADAPTER_UNAVAILABLE` as proven pre-acceptance, but the browser engine uses that code with `indeterminate: true` for post-acceptance read failures; now guarded with `indeterminate !== true`.
+- Verification: 5/5 Stage 6.6 tests, 10/10 Stage 6.4 tests, **544/544 Nest tests PASS**, 27/27 smoke READY.
+- Not verified: real browser engines/web AI sites, real providers, Desktop/Web E2E. Stage 6 complete in code/mock terms; real-environment testing is Owner's per Owner instruction.
+- Stage 7 (Release, Workstream D) remains NOT STARTED.
