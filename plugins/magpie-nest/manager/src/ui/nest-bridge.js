@@ -495,6 +495,25 @@ export function createNestBridge({ transport, storage = null, now = () => Date.n
     browser: {
       async listEngines() {
         const runtime = buildRuntimeView();
+        const browser = controller.state.snapshot?.browser;
+        if (browser && browser.available === true) {
+          const liveById = new Map((Array.isArray(browser.engines) ? browser.engines : []).map((engine) => [engine.id, engine]));
+          const engines = runtime.engines.map((engine) => ({ ...engine, live: liveById.get(engine.id) ?? null }));
+          return result(
+            engines,
+            { state: "fresh", readAt: typeof browser.at === "string" ? browser.at : (controller.state.snapshot?.generatedAt ?? null) },
+            "browser-runtime",
+            [runtime.note],
+          );
+        }
+        if (browser && browser.available === false) {
+          return result(
+            [],
+            { state: "unavailable", reason: typeof browser.reason === "string" && browser.reason ? browser.reason : "浏览器运行时不可用。" },
+            "browser-runtime",
+            [runtime.note],
+          );
+        }
         return result(
           runtime.engines,
           { state: "unknown", reason: "Stage 2 只读，尚未探测浏览器运行时。" },

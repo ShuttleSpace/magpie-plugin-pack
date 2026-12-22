@@ -9,6 +9,7 @@ import { parseRoute } from "../magpie/route.js";
 import { ContractError, ERROR_CODES } from "../browser-runtime/contracts/runtime-errors.js";
 import { createDataResult } from "../magpie/data-sources.js";
 import { createMagpieClient, safeErrorMessage } from "./upstream.js";
+import { createBrowserRuntimeStatus } from "../browser-runtime/runtime-status.js";
 
 const SESSION_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 
@@ -29,8 +30,10 @@ export function createControlCenterService({
   fetchImpl = globalThis.fetch,
   timeoutMs = 8_000,
   now = () => new Date(),
+  browserRuntime = {},
 } = {}) {
   const client = createMagpieClient({ address, fetchImpl, timeoutMs });
+  const browserStatus = createBrowserRuntimeStatus(browserRuntime);
   const resolver = new AccountPinResolver({
     loadRoster: () => client.getJson("/v1/magpie/accounts?models=1"),
     modelsMode: "summary",
@@ -70,9 +73,16 @@ export function createControlCenterService({
           return { object: "list", quotas: toPublicQuotas(parsed) };
         }),
       ]);
+      let browser;
+      try {
+        browser = browserStatus.snapshot();
+      } catch {
+        browser = createBrowserRuntimeStatus().snapshot();
+      }
       return {
         generatedAt: isoNow(now),
         sources: { hello, models, accounts, quotas },
+        browser,
       };
     },
 

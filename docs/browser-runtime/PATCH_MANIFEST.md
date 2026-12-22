@@ -1,6 +1,6 @@
-# Patch Manifest — Stage 0 + Stage 1 + Stage 2 + Stage 2.1 + Stage 2.1.3 + Stage 3.4 + Stage 4 + Stage 5.1 + Stage 5.2 + Stage 5.3 + Stage 5.4 + Stage 5.5
+# Patch Manifest — Stage 0 + Stage 1 + Stage 2 + Stage 2.1 + Stage 2.1.3 + Stage 3.4 + Stage 4 + Stage 5.1 + Stage 5.2 + Stage 5.3 + Stage 5.4 + Stage 5.5 + Stage 5.6
 
-Status: **Stage 0 audit + Stage 1 contracts/config/pin/transport + Stage 2 Control Center UI (PARTIAL) + Nest Manager UI redesign & typed bridge (UI FROZEN) + Stage 2.1 Host security patch (OWNER REVIEW) + Stage 2.1.1 native Desktop verification PASS + Stage 2.1.2 owner review NO-GO + Stage 2.1.3 Host security remediation APPROVED by owner 2026-12-21 (three-artifact chain, authorized-Fork integration PENDING) + Stage 3.1–3.3 PASS + Stage 3.4.2 APPROVED + Stage 3.4.3 APPROVED + Stage 3.4.4 Mock E2E APPROVED — MOCK E2E ONLY (owner, 2026-12-22); Stage 3.4.5 WAITING on authorized Fork + Stage 4 APPROVED — ENGINE STORE FOUNDATION (owner, 2026-12-22; real distribution PENDING) + Stage 5 APPROVED TO START (owner, 2026-12-22) + Stage 5.1 Browser Process Manager IMPLEMENTED — pending Owner Review + Stage 5.2 CDP Connection Manager IMPLEMENTED — pending Owner Review + Stage 5.3 Capability Detection IMPLEMENTED — pending Owner Review + Stage 5.4 Browser Session Lifecycle IMPLEMENTED — pending Owner Review + Stage 5.5 Health & Resource Monitoring IMPLEMENTED — pending Owner Review**
+Status: **Stage 0 audit + Stage 1 contracts/config/pin/transport + Stage 2 Control Center UI (PARTIAL) + Nest Manager UI redesign & typed bridge (UI FROZEN) + Stage 2.1 Host security patch (OWNER REVIEW) + Stage 2.1.1 native Desktop verification PASS + Stage 2.1.2 owner review NO-GO + Stage 2.1.3 Host security remediation APPROVED by owner 2026-12-21 (three-artifact chain, authorized-Fork integration PENDING) + Stage 3.1–3.3 PASS + Stage 3.4.2 APPROVED + Stage 3.4.3 APPROVED + Stage 3.4.4 Mock E2E APPROVED — MOCK E2E ONLY (owner, 2026-12-22); Stage 3.4.5 WAITING on authorized Fork + Stage 4 APPROVED — ENGINE STORE FOUNDATION (owner, 2026-12-22; real distribution PENDING) + Stage 5 APPROVED TO START (owner, 2026-12-22) + Stage 5.1 Browser Process Manager IMPLEMENTED — pending Owner Review + Stage 5.2 CDP Connection Manager IMPLEMENTED — pending Owner Review + Stage 5.3 Capability Detection IMPLEMENTED — pending Owner Review + Stage 5.4 Browser Session Lifecycle IMPLEMENTED — pending Owner Review + Stage 5.5 Health & Resource Monitoring IMPLEMENTED — pending Owner Review + Stage 5.6 Nest Manager UI Integration IMPLEMENTED — pending Owner Review**
 Date: 2026-12-22
 Repository: `magpie-plugin-pack` (local branch `local` @ `967da85d173bf5393de81a745ab6782ef8e0501a`)
 Remotes changed / pushes / PRs / merges / tags: **None**
@@ -303,3 +303,20 @@ The regenerated patch passes both `git apply --check` and `patch -p1 --dry-run` 
 - Stage 2.1 Host patch artifact: delete `docs/browser-runtime/patches/stage2.1-magpie-0.1.6863.patch`; upstream Magpie source was only patched under `/tmp/magpie-6863`, not in this repository.
 - Stage 0+1+2+2.1.1 documentation and evidence: delete `docs/browser-runtime/`.
 - No dependencies, lockfiles, generated binaries, database, or upstream repositories need reverting. `/tmp/stage1d-*.log`, `/tmp/stage2-*`, temporary Magpie profiles/logs and other `/tmp` evidence are outside the repository; temporary Web/Desktop/Chrome processes were stopped; the isolated Stage 2.1.1 Desktop profile and temporary app directory `/tmp/magpie-stage211` were removed; the user's existing Magpie process was untouched.
+
+## Files added/updated in Stage 5.6 (Nest Manager UI Integration)
+
+| File | Area | Change | Purpose |
+|---|---|---|---|
+| `plugins/magpie-nest/manager/src/browser-runtime/runtime-status.js` | Nest Manager runtime | New | Safe read-only browser runtime status DTO over optional 5.1/5.2/5.4/5.5 managers; unavailable when unconfigured; strips paths/pids |
+| `plugins/magpie-nest/manager/src/index.js` | Nest Manager runtime | Updated | Re-exports `runtime-status.js` |
+| `plugins/magpie-nest/manager/src/server/service.js` | Nest Manager runtime | Updated | `browserRuntime` option; snapshot adds top-level `browser` |
+| `plugins/magpie-nest/manager/src/server/plugin.js` | Nest Manager runtime | Updated | Default `engineStore` wiring with `DEFAULT_CONFIG`; injectable `browserRuntime` |
+| `plugins/magpie-nest/manager/src/ui/view-model.js` | Nest Manager UI | Updated | `describeBrowserRuntime(browserStatus, config)`; `buildRuntimeView` unchanged |
+| `plugins/magpie-nest/manager/src/ui/nest-bridge.js` | Nest Manager UI | Updated | `browser.listEngines()` reads snapshot `browser` status |
+| `plugins/magpie-nest/manager/web/app.js` | Nest Manager UI | Updated | Browser Runtime page renders live read-only engine/health status |
+| `plugins/magpie-nest/manager/test/stage5.6-browser-ui-integration.test.mjs` | Nest Manager tests | New | 5 tests |
+| `docs/browser-runtime/STAGE5.6-IMPLEMENTATION.md`, `STAGE5.6-TEST-REPORT.md` | Target repo docs | New | Stage 5.6 implementation and test report |
+| `docs/browser-runtime/IMPLEMENTATION-STATUS.md`, `PATCH_MANIFEST.md` | Target repo docs | Updated | Stage 5.6 status |
+
+Verification: 5/5 Stage 5.6 tests, 506/506 Nest tests, 27/27 channel smoke. No dependencies/lockfiles changed; no 27-channel files touched; no Host patches touched.

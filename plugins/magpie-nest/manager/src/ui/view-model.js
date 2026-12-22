@@ -347,6 +347,55 @@ export function buildRuntimeView(config = DEFAULT_CONFIG) {
   });
 }
 
+/**
+ * Stage 5.6 — Browser Runtime page view model built from the live status DTO.
+ * `buildRuntimeView` stays the frozen Stage 2 baseline; this adds honest live
+ * engine/health information when the runtime status is available.
+ */
+export function describeBrowserRuntime(browserStatus = null, config = DEFAULT_CONFIG) {
+  const runtime = buildRuntimeView(config);
+  const available = browserStatus?.available === true;
+  const liveEngines = new Map(
+    (available && Array.isArray(browserStatus.engines) ? browserStatus.engines : []).map((engine) => [engine.id, engine]),
+  );
+  const engines = runtime.engines.map((engine) => {
+    const live = liveEngines.get(engine.id);
+    if (!available || !live) return engine;
+    const statusLabel = { installed: "已安装", detected: "已检测到", missing: "未安装", failed: "状态读取失败" }[live.status] ?? "状态未知";
+    return Object.freeze({
+      ...engine,
+      installation: live.version ? `${statusLabel} · ${live.version}` : statusLabel,
+      verification: "未做运行时探测",
+      detail: typeof live.reason === "string" && live.reason ? live.reason : engine.detail,
+    });
+  });
+  const health = available && browserStatus.health && typeof browserStatus.health === "object" ? browserStatus.health : null;
+  const rawCounts = health?.counts && typeof health.counts === "object" ? health.counts : null;
+  const counts = rawCounts
+    ? Object.freeze({
+      healthy: Number.isInteger(rawCounts.healthy) ? rawCounts.healthy : 0,
+      degraded: Number.isInteger(rawCounts.degraded) ? rawCounts.degraded : 0,
+      unhealthy: Number.isInteger(rawCounts.unhealthy) ? rawCounts.unhealthy : 0,
+      unknown: Number.isInteger(rawCounts.unknown) ? rawCounts.unknown : 0,
+    })
+    : null;
+  return Object.freeze({
+    available,
+    reason: available ? null : (typeof browserStatus?.reason === "string" && browserStatus.reason ? browserStatus.reason : "浏览器运行时尚未接入。"),
+    engines: Object.freeze(engines),
+    runtimeConfigured: runtime.runtimeConfigured,
+    healthStatus: health && typeof health.status === "string" ? health.status : "unknown",
+    counts,
+    processCount: available && Array.isArray(browserStatus.processes) ? browserStatus.processes.length : 0,
+    connectionCount: available && Array.isArray(browserStatus.cdpConnections) ? browserStatus.cdpConnections.length : 0,
+    sessionCount: available && Array.isArray(browserStatus.sessions) ? browserStatus.sessions.length : 0,
+    at: available && typeof browserStatus.at === "string" ? browserStatus.at : null,
+    note: available
+      ? "运行时状态来自本地只读快照；安装、启动与停止操作尚未开放。"
+      : "运行时尚未接入；页面不会推断引擎已安装或已验证。",
+  });
+}
+
 /** Remove credential-shaped text before an activity entry is shown or kept. */
 export function sanitizeActivityMessage(message) {
   let text = typeof message === "string" ? message : "Operation failed";

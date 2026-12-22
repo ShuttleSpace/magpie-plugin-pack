@@ -1,6 +1,9 @@
 import { readFileSync } from "node:fs";
 import { createControlCenterServer } from "./http.js";
 import { createControlCenterService } from "./service.js";
+import { createBrowserRuntimeStatus } from "../browser-runtime/runtime-status.js";
+import { createEngineStore } from "../browser-runtime/engine-store.js";
+import { DEFAULT_CONFIG } from "../config/defaults.js";
 
 export const PLUGIN_INFO = Object.freeze((() => {
   const pkg = JSON.parse(readFileSync(new URL("../../../package.json", import.meta.url), "utf8"));
@@ -40,6 +43,7 @@ export async function startNestManagerPlugin({
   options = {},
   fetchImpl = globalThis.fetch,
   hostSecret = process.env.MAGPIE_SERVICE_SECRET,
+  browserRuntime,
 } = {}) {
   const port = resolvePort(options);
   if (runningHandle?.running) {
@@ -48,7 +52,10 @@ export async function startNestManagerPlugin({
   }
   const server = createControlCenterServer({
     port,
-    service: createControlCenterService({ fetchImpl }),
+    service: createControlCenterService({
+      fetchImpl,
+      browserRuntime: browserRuntime ?? { engineStore: createEngineStore({ config: DEFAULT_CONFIG }) },
+    }),
     serviceInfo: { name: PLUGIN_INFO.name, version: PLUGIN_INFO.version },
     hostSecret,
   });

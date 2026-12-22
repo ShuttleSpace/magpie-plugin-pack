@@ -12,7 +12,7 @@ import {
 import {
   buildOverview,
   buildProvidersView,
-  buildRuntimeView,
+  describeBrowserRuntime,
   describeEnabled,
   describeModels,
   describeQuotaRow,
@@ -1668,7 +1668,8 @@ function renderChat() {
 }
 
 function renderBrowser() {
-  const runtime = buildRuntimeView();
+  const snapshot = bridge ? bridge.getSnapshot() : null;
+  const runtime = describeBrowserRuntime(snapshot?.browser ?? null);
   const badges = {
     "playwright-chromium": "Pw",
     "chrome-for-testing": "Ch",
@@ -1689,17 +1690,17 @@ function renderBrowser() {
         "div",
         { class: "account-meta" },
         badge(configured ? "配置已启用" : "配置未启用", configured ? "enabled" : "disabled", engine.configured),
-        badge("安装状态未知", "neutral", engine.installation),
-        badge("未验证", "neutral", engine.verification),
+        badge(runtime.available ? `安装状态：${engine.installation}` : "安装状态未知", "neutral", engine.installation),
+        badge(runtime.available ? engine.verification : "未验证", "neutral", engine.verification),
       ),
-      h("button", { class: "button secondary", type: "button", disabled: true }, "Stage 5 后开放"),
+      h("button", { class: "button secondary", type: "button", disabled: true }, "操作尚未开放"),
     );
   });
 
   const strategy = h(
     "section",
     { class: "panel" },
-    h("div", { class: "panel-head" }, h("div", {}, h("h2", { class: "panel-title" }, "策略与约束"), h("div", { class: "panel-sub" }, "Stage 2 只读检查；不给运行时状态背书"))),
+    h("div", { class: "panel-head" }, h("div", {}, h("h2", { class: "panel-title" }, "策略与约束"), h("div", { class: "panel-sub" }, "只读检查；不给运行时状态背书"))),
     h(
       "div",
       { class: "detail-list" },
@@ -1710,16 +1711,37 @@ function renderBrowser() {
     ),
   );
 
+  const healthPanel = runtime.available
+    ? h(
+      "section",
+      { class: "panel" },
+      h("div", { class: "panel-head" }, h("div", {}, h("h2", { class: "panel-title" }, "运行时健康"), h("div", { class: "panel-sub" }, "来自本地只读状态快照"))),
+      h(
+        "div",
+        { class: "detail-list" },
+        detailRow("健康状态", runtime.healthStatus),
+        detailRow("进程 / CDP 连接 / 会话", `${runtime.processCount} / ${runtime.connectionCount} / ${runtime.sessionCount}`),
+        detailRow("健康计数", runtime.counts ? `健康 ${runtime.counts.healthy} · 降级 ${runtime.counts.degraded} · 异常 ${runtime.counts.unhealthy} · 未知 ${runtime.counts.unknown}` : "暂无"),
+        detailRow("快照时间", runtime.at ? formatTimestamp(runtime.at) : "未知"),
+      ),
+    )
+    : h(
+      "section",
+      { class: "panel" },
+      h("div", { class: "panel-head" }, h("div", {}, h("h2", { class: "panel-title" }, "运行时健康"), h("div", { class: "panel-sub" }, runtime.reason))),
+    );
+
   return [
     pageHead(
       "BROWSER RUNTIME",
       "Browser Runtime",
-      "浏览器引擎目录与安全约束；Stage 2 不探测、下载、安装或启动任何引擎。",
+      "浏览器引擎目录与运行时状态；页面不探测、下载、安装或启动任何引擎。",
       badge(runtime.runtimeConfigured ? "配置已启用" : "配置未启用", runtime.runtimeConfigured ? "enabled" : "disabled", runtime.note),
     ),
     ...connectionBanners(),
-    banner("安装、更新、卸载与启动/停止尚未开放；页面不会推断引擎已安装或已验证。", "info"),
+    banner(runtime.note, "info"),
     h("div", { class: "engine-grid" }, cards),
+    healthPanel,
     strategy,
   ];
 }
