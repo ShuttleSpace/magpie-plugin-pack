@@ -1,0 +1,11 @@
+HTTP/1.1 200 OK
+Accept-Ranges: bytes
+Cache-Control: no-cache
+Content-Length: 32124
+Content-Security-Policy: sandbox allow-scripts; default-src 'none'; script-src https://127.0.0.1:3512/_magpie/plugin/<token>/ http://127.0.0.1:3512/_magpie/plugin/<token>/ 'sha256-EJDlcZqb7gbBoD62j9NrFwdbfiaY9yuKgDwQgNFJaMc=' 'sha256-1+YS48KeBYa4+9KXIZv6QW1vX0tAgvdvpAQZCv90fDk=' data:; style-src https://127.0.0.1:3512/_magpie/plugin/<token>/ http://127.0.0.1:3512/_magpie/plugin/<token>/ 'unsafe-inline'; img-src https://127.0.0.1:3512/_magpie/plugin/<token>/ http://127.0.0.1:3512/_magpie/plugin/<token>/ data:; font-src https://127.0.0.1:3512/_magpie/plugin/<token>/ http://127.0.0.1:3512/_magpie/plugin/<token>/; media-src https://127.0.0.1:3512/_magpie/plugin/<token>/ http://127.0.0.1:3512/_magpie/plugin/<token>/; connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'
+Content-Type: text/html; charset=utf-8
+Referrer-Policy: no-referrer
+Vary: Accept-Encoding
+X-Content-Type-Options: nosniff
+Date: Mon, 21 Dec 2026 07:15:37 GMT
+

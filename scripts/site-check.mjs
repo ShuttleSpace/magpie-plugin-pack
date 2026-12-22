@@ -772,8 +772,9 @@ check("平台文档与源码事实一致（渠道导出 / MCP 工具 / 依赖 / 
   const nestIndex = read("plugins/magpie-nest/index.mjs");
   const exportsCount = (nestIndex.match(/^export\s+\{[^}]+\}\s+from\s+"/gm) || []).length;
   const nest = src.plugins.find((p) => p.name === "magpie-nest");
-  assert(exportsCount === 27, `鹊巢入口导出 ${exportsCount} 个插件，应为 27`);
-  assert(nest.channels.length === exportsCount, `source.json 渠道数 ${nest.channels.length} 与入口导出 ${exportsCount} 不一致`);
+  assert(exportsCount === 28, `鹊巢入口导出 ${exportsCount} 个插件，应为 27 个渠道 + 1 个管理页插件`);
+  const channelExports = exportsCount - 1;
+  assert(nest.channels.length === channelExports, `source.json 渠道数 ${nest.channels.length} 与渠道导出 ${channelExports} 不一致`);
   const nestLib = walkFiles(join(root, "plugins/magpie-nest/lib"), ".mjs").map((f) => readFileSync(f, "utf8")).join("\n");
   for (const c of nest.channels) {
     assert(nestLib.includes(`"${c.id}"`) || nestLib.includes(`'${c.id}'`), `渠道 ${c.id} 在 plugins/magpie-nest/lib 源码中不存在`);

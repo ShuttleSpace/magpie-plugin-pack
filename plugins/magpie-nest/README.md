@@ -57,7 +57,7 @@ magpie plugin add "F:\path\to\magpie-plugin-pack\plugins\magpie-nest"
 ## 共同事实
 
 - **全部是逆向网页协议**，非官方 API：上游改版随时可能失效；账号有限流/封禁风险，勿用主力号。
-- **一次安装 = 27 个插件**。不想要的渠道不登录即可，不影响其他渠道。
+- **一次安装 = 27 个渠道插件 + 1 个管理页插件**。不想要的渠道不登录即可，不影响其他渠道。
 - 与既有社区插件同 id 时（`inkstone`/`deepseek-web`/`chatgpt-web`），用 `magpie plugin use` 指定归属，本包不抢已登录的账号。
 
 ## 模型行的思考档位（variants）——改之前先看这里

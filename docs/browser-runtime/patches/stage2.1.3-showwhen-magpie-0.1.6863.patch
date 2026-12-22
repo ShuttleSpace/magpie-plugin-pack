@@ -1,0 +1,158 @@
+diff --git a/internal/gui/pluginpage.go b/internal/gui/pluginpage.go
+index 2509cd4..a6d7487 100644
+--- a/internal/gui/pluginpage.go
++++ b/internal/gui/pluginpage.go
+@@ -165,7 +165,7 @@ func windowParts() (pages []pluginPage, panels []pluginPanel) {
+ 		if reads == nil {
+ 			reads = []string{}
+ 		}
+-		if spec := w.Page; spec != nil {
++		if spec := w.Page; spec != nil && (spec.ShowWhen == "" || e.Options[spec.ShowWhen] == true) {
+ 			rel, _ := filepath.Rel(spec.Dir, spec.File)
+ 			p := pluginPage{Spec: e.Spec, Name: name, Key: key, Title: spec.Title, Titles: spec.Titles, Reads: reads, identity: pageIdentity("page", e.Spec, 0), dir: spec.Dir,
+ 				file: filepath.ToSlash(rel), hosted: !only, options: e.Options, KeepAlive: spec.KeepAlive}
+diff --git a/internal/gui/pluginpage_test.go b/internal/gui/pluginpage_test.go
+index 8a09bf6..e54eb15 100644
+--- a/internal/gui/pluginpage_test.go
++++ b/internal/gui/pluginpage_test.go
+@@ -624,3 +624,76 @@ func TestPluginPageScriptHashIsOfParsedText(t *testing.T) {
+ 		t.Error("a script with a NUL was written in")
+ 	}
+ }
++
++// A page whose package names magpie.page.showWhen is listed only while that
++// plugin option is true. A panel of the same package stays listed either way.
++func TestPluginPageShowWhenOption(t *testing.T) {
++	on, _ := pagePlugins(t)
++	pkgPath := filepath.Join(on, "package.json")
++	b, err := os.ReadFile(pkgPath)
++	if err != nil {
++		t.Fatal(err)
++	}
++	var pkg map[string]any
++	if err := json.Unmarshal(b, &pkg); err != nil {
++		t.Fatal(err)
++	}
++	magpie := pkg["magpie"].(map[string]any)
++	page := magpie["page"].(map[string]any)
++	page["showWhen"] = "showTab"
++	panels := []any{map[string]any{"slot": "settings", "title": "Show tab", "file": "page/index.html"}}
++	magpie["panels"] = panels
++	b, _ = json.Marshal(pkg)
++	if err := os.WriteFile(pkgPath, b, 0o644); err != nil {
++		t.Fatal(err)
++	}
++
++	h := pageMux()
++	list := func() []pluginPage {
++		t.Helper()
++		w := do(h, httptest.NewRequest("GET", "/api/plugin-pages", nil))
++		var pages []pluginPage
++		if err := json.Unmarshal(w.Body.Bytes(), &pages); err != nil {
++			t.Fatalf("pages: %s %v", w.Body, err)
++		}
++		return pages
++	}
++	panelsOf := func() []pluginPanel {
++		t.Helper()
++		w := do(h, httptest.NewRequest("GET", "/api/plugin-panels", nil))
++		var list []pluginPanel
++		if err := json.Unmarshal(w.Body.Bytes(), &list); err != nil {
++			t.Fatalf("panels: %s %v", w.Body, err)
++		}
++		return list
++	}
++	if got := list(); len(got) != 0 {
++		t.Fatalf("hidden page listed: %+v", got)
++	}
++	if got := panelsOf(); len(got) != 1 {
++		t.Fatalf("settings panel hidden with page: %+v", got)
++	}
++
++	post := func(options map[string]any) *httptest.ResponseRecorder {
++		t.Helper()
++		body, _ := json.Marshal(map[string]any{"spec": on, "options": options})
++		r := httptest.NewRequest("POST", "/api/plugin-pages/options", strings.NewReader(string(body)))
++		r.Header.Set("Content-Type", "application/json")
++		return do(h, r)
++	}
++	if w := post(map[string]any{"showTab": true}); w.Code != 200 {
++		t.Fatalf("enable: %d %s", w.Code, w.Body)
++	}
++	if got := list(); len(got) != 1 || got[0].Title != "Usage glance" {
++		t.Fatalf("enabled page not listed: %+v", got)
++	}
++	pageSets.Lock()
++	delete(pageSets.at, on)
++	pageSets.Unlock()
++	if w := post(map[string]any{"showTab": false}); w.Code != 200 {
++		t.Fatalf("disable: %d %s", w.Code, w.Body)
++	}
++	if got := list(); len(got) != 0 {
++		t.Fatalf("disabled page listed: %+v", got)
++	}
++}
+diff --git a/internal/plugin/page.go b/internal/plugin/page.go
+index eca31e9..b2e758a 100644
+--- a/internal/plugin/page.go
++++ b/internal/plugin/page.go
+@@ -54,6 +54,9 @@ type PageSpec struct {
+ 	// false, never a package that doesn't parse): a page that works when
+ 	// no one looks at it. Others are let go after a while hidden.
+ 	KeepAlive bool
++	// ShowWhen names a plugin option that must be true for the page to be
++	// listed in the window (magpie.page.showWhen). Empty always shows it.
++	ShowWhen string
+ }
+ 
+ // ServiceSpec is a page's local service: an HTTP server on 127.0.0.1 at
+@@ -165,6 +168,7 @@ func Window(target string) (w *WindowSpec, only bool) {
+ 		Menu      string          `json:"menu"`
+ 		Service   json.RawMessage `json:"service"`
+ 		KeepAlive json.RawMessage `json:"keepAlive"`
++		ShowWhen  string          `json:"showWhen"`
+ 	}
+ 	var pkg struct {
+ 		Main    string          `json:"main"`
+@@ -186,7 +190,7 @@ func Window(target string) (w *WindowSpec, only bool) {
+ 	w = &WindowSpec{Hooks: Gateway(target) != ""}
+ 	if pg := pkg.Magpie.Page; pg != nil {
+ 		if file, ok := htmlInside(target, pg.File); ok {
+-			p := &PageSpec{Title: strings.TrimSpace(pg.Title), Titles: titles(pg.Titles), File: file, Dir: filepath.Dir(file), KeepAlive: string(pg.KeepAlive) == "true"}
++			p := &PageSpec{Title: strings.TrimSpace(pg.Title), Titles: titles(pg.Titles), File: file, Dir: filepath.Dir(file), KeepAlive: string(pg.KeepAlive) == "true", ShowWhen: strings.TrimSpace(pg.ShowWhen)}
+ 			// the icon is served with the page, so it sits in the page's folder
+ 			if icon, ok := inside(target, pg.Icon); ok {
+ 				if rel, err := filepath.Rel(p.Dir, icon); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+diff --git a/internal/plugin/page_test.go b/internal/plugin/page_test.go
+index 1bfb51d..46393aa 100644
+--- a/internal/plugin/page_test.go
++++ b/internal/plugin/page_test.go
+@@ -292,3 +292,28 @@ func TestSaysPage(t *testing.T) {
+ 		t.Error("a plugin with no folder is no page")
+ 	}
+ }
++
++// magpie.page.showWhen is kept trimmed; an absent one always shows the page.
++func TestWindowShowWhen(t *testing.T) {
++	d := t.TempDir()
++	if err := os.WriteFile(filepath.Join(d, "index.html"), []byte("<p>hi</p>"), 0o644); err != nil {
++		t.Fatal(err)
++	}
++	write := func(pkg string) *WindowSpec {
++		t.Helper()
++		if err := os.WriteFile(filepath.Join(d, "package.json"), []byte(pkg), 0o644); err != nil {
++			t.Fatal(err)
++		}
++		w, _ := Window(d)
++		if w == nil || w.Page == nil {
++			t.Fatalf("page missing: %+v", w)
++		}
++		return w
++	}
++	if got := write(`{"name":"p","magpie":{"page":{"file":"index.html","showWhen":" showTab "}}}`).Page.ShowWhen; got != "showTab" {
++		t.Errorf("showWhen = %q", got)
++	}
++	if got := write(`{"name":"p","magpie":{"page":{"file":"index.html"}}}`).Page.ShowWhen; got != "" {
++		t.Errorf("absent showWhen = %q", got)
++	}
++}

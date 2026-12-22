@@ -1,0 +1,14 @@
+# Isolated Desktop runtime excerpt (HOME=/tmp/magpie-stage211/home)
+# generated from app.log including Cmd+Q / restart; timestamps preserved
+2026/12/20 17:00:03 plugin: host starts with HTTPS_PROXY=http://127.0.0.1:12334 HTTP_PROXY=http://127.0.0.1:12334 ALL_PROXY=http://127.0.0.1:12334 NO_PROXY=localhost,127.0.0.1,::1,localhost,127.0.0.1,::1,.local NODE_USE_SYSTEM_CA=1
+2026/12/20 17:00:04 plugin: host starts with HTTPS_PROXY=http://127.0.0.1:12334 HTTP_PROXY=http://127.0.0.1:12334 ALL_PROXY=http://127.0.0.1:12334 NO_PROXY=localhost,127.0.0.1,::1,localhost,127.0.0.1,::1,.local NODE_USE_SYSTEM_CA=1
+2026/12/20 17:00:24 plugin: host starts with HTTPS_PROXY=http://127.0.0.1:12334 HTTP_PROXY=http://127.0.0.1:12334 ALL_PROXY=http://127.0.0.1:12334 NO_PROXY=localhost,127.0.0.1,::1,localhost,127.0.0.1,::1,.local NODE_USE_SYSTEM_CA=1
+2026/12/20 17:01:44 partners: the list is fetched again from https://usemagpie.ai/api/partners
+2026/12/20 17:04:14 magpie 0.1.6863-stage2.1.1 (pid 53811) quitting
+2026/12/20 17:04:14 magpie 0.1.6863-stage2.1.1 (pid 53811) ended: quit, after 12m31s
+2026/12/20 17:04:23 magpie 0.1.6863-stage2.1.1 started (app, pid 55523, darwin/arm64); this log: /tmp/magpie-stage211/home/Library/Logs/magpie/app.log
+2026/12/20 17:04:23 plugin: host starts with HTTPS_PROXY=http://127.0.0.1:12334 HTTP_PROXY=http://127.0.0.1:12334 ALL_PROXY=http://127.0.0.1:12334 NO_PROXY=localhost,127.0.0.1,::1,localhost,127.0.0.1,::1,.local NODE_USE_SYSTEM_CA=1
+
+# desktop5.log (direct relaunch)
+2026/12/20 17:04:23 magpie 0.1.6863-stage2.1.1 started (app, pid 55523, darwin/arm64); this log: /tmp/magpie-stage211/home/Library/Logs/magpie/app.log
+2026/12/20 17:04:23 plugin: host starts with HTTPS_PROXY=http://127.0.0.1:12334 HTTP_PROXY=http://127.0.0.1:12334 ALL_PROXY=http://127.0.0.1:12334 NO_PROXY=localhost,127.0.0.1,::1,localhost,127.0.0.1,::1,.local NODE_USE_SYSTEM_CA=1

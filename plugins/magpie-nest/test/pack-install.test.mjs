@@ -24,7 +24,7 @@ const ok = (name) => {
   console.log(`✓ ${name}`);
 };
 
-// 27 个渠道一个都不能少，一个都不能多（多出的导出函数会被宿主当插件执行）。
+// 27 个渠道 + magpie-nest-manager 页面服务，一个都不能少，一个都不能多。
 const EXPECTED = [
   "AgnesPlugin", "AutoClawCnPlugin", "AutoClawPlugin", "ChatGptWebPlugin",
   "ClinePlugin",
@@ -34,6 +34,7 @@ const EXPECTED = [
   "QoderPlugin", "QwenAiPlugin", "QwenPlugin", "RaccoonPlugin",
   "TraeCnPlugin", "TraeGlobalPlugin", "WorkBuddyAiPlugin", "WorkBuddyPlugin",
   "ZaiPlugin",
+  "MagpieNestManagerPlugin",
 ];
 
 function resolveEntry(dir) {
@@ -76,7 +77,7 @@ async function smoke(dir, label) {
   assert.ok(fs.existsSync(file), `入口不存在: ${rel}`);
   const mod = await import(pathToFileURL(file).href);
 
-  // 合订不变量：恰好 27 个插件函数，名字一个不差
+  // 合订不变量：恰好 28 个插件函数，名字一个不差
   const fns = Object.entries(mod).filter(([, value]) => typeof value === "function");
   assert.deepEqual(
     fns.map(([name]) => name).sort(),
@@ -155,6 +156,8 @@ try {
     "lib/inkstone/sso.mjs", "lib/inkstone/desktop.mjs",
     "lib/deepseek-web/pow.mjs", "lib/deepseek-web/index.mjs",
     "assets/sha3_wasm_bg.wasm", "LICENSE", "README.md", "icon.svg",
+    "manager/index.mjs", "manager/page/index.html", "manager/page/settings.html",
+    "manager/page/settings.js", "manager/web/app.js",
   ]) {
     assert.ok(list.includes(f), `安装后缺文件: ${f}`);
   }

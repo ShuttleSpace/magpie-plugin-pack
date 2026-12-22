@@ -28,7 +28,7 @@ const LADDER = new Set(["none", "minimal", "low", "medium", "high", "xhigh", "ma
 async function collectModels() {
   const out = {};
   for (const [name, factory] of Object.entries(nest)) {
-    if (typeof factory !== "function") continue;
+    if (typeof factory !== "function" || name === "MagpieNestManagerPlugin") continue;
     const hooks = await factory();
     if (!hooks?.provider || typeof hooks.config !== "function") continue;
     const cfg = { provider: {} };
@@ -80,7 +80,7 @@ test("跨渠道：variants 必须是「键=梯队档位词」的对象，不能�
 test("跨渠道：27 个渠道统一使用 nest- 命名空间前缀且带「鹊巢 · 」显示名（零冲突守卫）", async () => {
   const seen = new Set();
   for (const [name, factory] of Object.entries(nest)) {
-    if (typeof factory !== "function") continue;
+    if (typeof factory !== "function" || name === "MagpieNestManagerPlugin") continue;
     const hooks = await factory();
     const cfg = { provider: {} };
     await hooks.config?.(cfg);

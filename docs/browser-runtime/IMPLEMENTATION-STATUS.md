@@ -1,0 +1,155 @@
+# Implementation Status
+
+Last updated: 2026-12-22
+Current stage: **Nest Manager productization PASS and UI FROZEN (2026-12-21 owner decision); Stage 2.1.3 — Host Security Remediation APPROVED by owner 2026-12-21 (technical acceptance), authorized-Fork integration of the three patches PENDING; Stage 3 — Unified Chat UNBLOCKED, 3.1 Chat Bridge Contract + 3.2 Chat Sessions/Routing + 3.3 SSE/Stream + 3.4.2 HTTP/Transport + 3.4.3 Chat UI PASS (owner, 2026-12-21), 3.4.4 Mock E2E APPROVED — PASS, MOCK E2E ONLY (owner, 2026-12-22), 3.4.5 Real Host & Provider E2E WAITING (planning/preparation authorized; execution blocked on authorized Host Fork remote/branch); Workstream B Stage 4 (Browser Engine manifest/installer/store) IMPLEMENTED — pending Owner Review (2026-12-22)**
+Branch: `local` @ `967da85d173bf5393de81a745ab6782ef8e0501a`
+Working tree: `plugins/magpie-nest/manager/` (moved from the former private package), `plugins/magpie-nest/package.json`/`index.mjs` manager wiring, and `docs/browser-runtime/` (including Stage 2.1 Host patch, evidence and reports); no 27-channel auth/request source, dependency or lockfile changed.
+
+## Overall status
+
+| Stage | Status | Notes |
+|---|---|---|
+| Stage 0 — Repository Audit | **PASS (with documented limits)** | Audited OmniChat/Hermes browser entry points, Magpie provider data/quotas, gateway account pinning, page Service/manifest/bridge; baseline tests and read-only live probes recorded |
+| Stage 1 — Shared contracts/config/state machines | **PASS (documented blockers)** | Private package contracts, DTOs, pin gate, transports, state machines; package tests part of 72-test suite; live vendor/embedded tests NOT RUN at that stage |
+| Stage 2 — Nest Manager UI & Host Integration | **PASS (UI frozen 2026-12-21)** | Custom Magpie Tab, six-view read-only UI, typed bridge over existing transports; localized brand/icon verified; live Desktop + Web rendering, tab show/hide and settings switch verified on a build of the recorded three-artifact Host chain; frozen contract in `NEST-MANAGER-VISUAL-BASELINE.md`; 380/380 Nest tests, 27/27 channel smoke, 35/35 site-check |
+| Stage 2.1 — Host Security Remediation | **OWNER REVIEW** | Technical verification evidence is complete: 12/12 focused Go tests, 7/7 race tests, 72/72 Control Center tests, 15 Desktop evidence files and independent patch reapply. Canonical patch `f451ba70de5db452b92319e7306abd9979feee1b9a2ed47085174298e9a73a7f` (12 files, +1706/-68) applies cleanly; old `511fd1...` is SUPERSEDED. Step 2 trust-boundary review records open findings F-01–F-06 (see `STAGE2.1.2-TRUST-BOUNDARY-REVIEW.md`); owner disposition and integration remain the gate |
+| Stage 2.1.1 — Desktop Verification | **PASS** | Native isolated Desktop app rendered real Control Center UI/DTOs; reload/unload/re-enable/quit/restart and cleanup verified; screenshots/logs/identity under `docs/browser-runtime/evidence/stage2.1.1/`; report `STAGE2.1.1-DESKTOP-VERIFICATION.md` |
+| Stage 2.1.2 — Owner Review & Patch Integration | **NO-GO (owner, 2026-12-21)** | Spec `STAGE2.1.2-OWNER-REVIEW.md`; trust-boundary report `STAGE2.1.2-TRUST-BOUNDARY-REVIEW.md` records Desktop/Web flow and findings F-01–F-06. Complete full 12-file review, owner disposition/resolution of findings, hash/source identity, authorized-fork apply, rebuild, regression and sign-off remain open. Step 4 is NO-GO while findings remain unresolved; Stage 3 stays blocked |
+| Stage 2.1.3 — Host Security Remediation | **APPROVED (owner, 2026-12-21) — FORK INTEGRATION PENDING** | Technical acceptance signed off on the recorded evidence (26/26 focused Host tests incl. 2 race runs, 380/380 Nest, 35/35 site-check, 27/27 smoke, live Desktop/Web). F-01…F-06 all resolved. Authorized-Fork integration of the three patches (2.1 → security → showwhen, separate commits, recorded base commit + SHA-256) and the final build regression remain **PENDING**; no upstream push/PR/merge/tag. Report: `STAGE2.1.3-HOST-SECURITY-REMEDIATION.md` |
+| Official Host `showWhen` Integration | **PATCH READY — upstream integration PENDING** | `magpie.page.showWhen` is implemented as its own artifact `patches/stage2.1.3-showwhen-magpie-0.1.6863.patch` (4 files, +104/−2, SHA-256 `1c017600...`), applied third in the chain after the security artifact. Live Desktop and Web runs on that build proved the `设置 → 插件` switch hides/restores the `鹊巢` tab. Integration into an authorized fork remains the owner's decision; the frozen Stage 2.1 patch is untouched |
+| Stage 3 — Unified Chat | **IN PROGRESS — 3.1 + 3.2 + 3.3 PASS, 3.4.1 AUDIT DONE, 3.4.2 APPROVED (owner, 2026-12-21), 3.4.3 APPROVED (owner, 2026-12-21), 3.4.4 MOCK E2E APPROVED — PASS, MOCK E2E ONLY (owner, 2026-12-22)** | Owner unblocked Stage 3 on 2026-12-21 and split it into 3.1 contract, 3.2 session/routing, 3.3 SSE/tools/cancel, 3.4 real provider + E2E. 3.1 shipped `manager/src/magpie/chat-contract.js` (request model, typed stream events, accumulator, SSE mapping). 3.2 shipped `manager/src/magpie/chat-sessions.js` (in-memory session store, session-authoritative Auto/Pinned selection, `routeChatTurn` reusing the single `ChatGateway`/`AccountPinResolver`; pinned ineligibility = zero outbound, pinned failure = no silent fallback). 3.3 shipped `manager/src/magpie/chat-stream.js` (`runChatTurn` async generator: text/reasoning/tool-call deltas, usage, done, error, cancel, retry only for proven pre-acceptance failures, bounded finish→usage drain with `usageUnavailable`, `CHAT_STREAM_INTERRUPTED` after partial output, provider-switch refusal, non-streaming answers through the same rules). 3.4.1 audited the Host Capability/Nonce/SSE contract (`STAGE3.4.1-HOST-CHAT-TRANSPORT-AUDIT.md`). 3.4.2 shipped `manager/src/magpie-page/chat-stream-adapters.js` (Desktop base64/SSE bridge adapter, Desktop transport, Web tokenized transport), `manager/src/magpie-page/chat-service.js` (page SSE client) and `POST /api/chat` in `manager/src/server/http.js` — see `STAGE3.4.2-CHAT-ADAPTERS-HTTP.md`. 13 new chat tests + 1 plugin-entry test, 432/432 Nest; plugin entry no longer crashes when `MAGPIE_SERVICE_SECRET` is missing (returns `unavailable`), page boot fails closed without `window.magpie.bridge.request`, chat errors map to safe public codes. 3.4.3 shipped the Chat workspace in `manager/web/app.js` + `styles.css` + `manager/src/ui/chat-view-model.js` with session CRUD routes in `manager/src/server/http.js` and `ChatGateway`/`runChatTurn`/`AccountPinResolver` reused via `nest-bridge.chat` — see `STAGE3.4.3-CHAT-UI.md` (owner-approved 2026-12-21, 438/438 Nest, 27/27 smoke). 3.4.4 shipped `manager/test/fixtures/stage3.4.4-harness.mjs`, `manager/test/stage3.4.4-mock-e2e.test.mjs` (12 Node E2E tests incl. retry-evidence) and `manager/test/stage3.4.4-browser-e2e.mjs` (5 headless Chrome real-browser Fetch checks) — see `STAGE3.4.4-MOCK-E2E-REPORT.md`; **owner-approved 2026-12-22: PASS — MOCK E2E ONLY** (Node 12/12, Chrome 5/5, Nest 450/450, smoke 27/27; real Host/Desktop WebView/real provider NOT VERIFIED). Found and fixed a real 3.4.2 abort-leak defect in `manager/src/magpie-page/chat-stream-adapters.js` (`createTrackedChatTransport`). Stage 3.4.5 (Real Host & Provider E2E) is WAITING: planning/preparation authorized, plan `STAGE3.4.5-REAL-E2E-PLAN.md`; execution blocked on the authorized Fork remote/branch. See `STAGE3.1-CHAT-CONTRACT.md`, `STAGE3.2-CHAT-SESSIONS.md`, `STAGE3.3-CHAT-STREAM.md` |
+| Stage 4 — Browser Engine manifest/installer/store | **IMPLEMENTED — pending Owner Review (2026-12-22)** | Workstream B items 1–7: `manager/src/browser-runtime/{engine-catalog,zip-archive,system-detect,engine-store}.js`. Bundle + download install (publisher checksum only, HTTPS), license gate, exact-file SHA-256 integrity, strict ZIP extractor, `verifyEngine`, upgrade/rollback/uninstall, read-only system Chrome detection, `resolveEngineStoreRoot`. No URLs/checksums/binaries bundled; no engine launched. 17 new tests → 467/467 Nest, 27/27 smoke. See `STAGE4-IMPLEMENTATION.md`, `STAGE4-TEST-REPORT.md` |
+| Stage 5 — Browser management (process/CDP/session/health/UI) | **NOT STARTED** | Browser Runtime page remains read-only inventory; `STAGE_LOCKED` responses for install/start unchanged |
+| Stage 6+ — release hardening | **NOT STARTED** | No push, PR, merge, tag, or release |
+
+## Stage 3.4.4 delivery status (Owner Review, 2026-12-22)
+
+```
+Stage 3.4.4 — Mock E2E
+
+Status: PASS — MOCK E2E ONLY
+
+Node E2E:       12/12 PASS   (11 E2E + 1 retry-evidence test)
+Chrome E2E:      5/5 PASS    (headless Chrome, Host-rule-simulated proxy)
+Nest Tests:    450/450 PASS
+Provider Smoke:  27/27 PASS
+
+Real Magpie Host: NOT VERIFIED
+Real Provider:    NOT VERIFIED
+Production Chat:  NOT ENABLED
+```
+
+Approved for:
+- Stage 3.4.5 planning
+- Authorized Host integration preparation
+
+Not approved for:
+- Production deployment
+- Real account usage
+- Unverified Host integration
+
+Binding long-term constraints for 3.4.5:
+1. Retry only when the internal gateway error proves non-acceptance (`retryable: true`; connection refused before send or gateway 503/504). Absent output is not proof. Re-verify against the real Host in 3.4.5.5.
+2. 3.4.4 headless-Chrome results are not acceptance of the real Magpie WebView (Wails WebKit / Windows WebView2); 3.4.5.3/3.4.5.4 must run in the real Desktop and Web hosts.
+
+Stage 3.4.5 sub-stages (all WAITING; see `STAGE3.4.5-REAL-E2E-PLAN.md`):
+
+| Sub-stage | State |
+|---|---|
+| 3.4.5.1 — Host Patch Integration (2.1 → security → showwhen, authorized fork) | WAITING (Owner must name remote/branch) |
+| 3.4.5.2 — Host Build Verification (commit + build SHA-256, focused tests, security probes) | WAITING |
+| 3.4.5.3 — Desktop Real E2E (real Wails bridge, SSE, cancel) | WAITING |
+| 3.4.5.4 — Web Real E2E (token proxy, nonce, SSE, restart invalidation) | WAITING |
+| 3.4.5.5 — Provider Real E2E (Auto/Pinned, isolated test account + temp profile) | WAITING (isolated test account required) |
+
+## Stage 4 delivery status (Owner Review, 2026-12-22)
+
+```
+Stage 4 — Browser Engine Manifest / Installer / Store (Workstream B items 1–7)
+
+Status: IMPLEMENTED — pending Owner Review
+
+Nest Tests:      467/467 PASS  (17 new Stage 4 tests: 6 ZIP + 11 store)
+Provider Smoke:   27/27 PASS
+
+Real downloads:        NOT RUN (no URLs/checksums/binaries bundled)
+Real engine launch:    NOT STARTED (Stage 5)
+Browser Runtime UI:    NOT CHANGED (STAGE_LOCKED responses preserved)
+Desktop/Web live:      NOT RUN (no UI/route changes)
+Windows/Linux host:    NOT RUN (unit-tested via injected platform/env)
+```
+
+Delivered: `manager/src/browser-runtime/{engine-catalog,zip-archive,system-detect,engine-store}.js`; 17 tests; `STAGE4-IMPLEMENTATION.md`, `STAGE4-TEST-REPORT.md`; `PATCH_MANIFEST.md` and this file updated.
+
+## Tracks after the 2026-12-21 owner decision
+
+| Track | Scope | State |
+|---|---|---|
+| **A — Host Security** (main line) | Stage 2.1.3: F-01 Desktop page capability/session/nonce, F-02 `Origin: null` + wildcard CORS, F-03 port adoption/listener ownership, F-04 Host header, F-05 capability/nonce in URLs, F-06 canonical path | **APPROVED, FORK INTEGRATION PENDING** — three artifacts in fixed order; final build regression must rebind Host commit SHA, build SHA-256, full test report and Desktop/Web evidence |
+| **B — Nest Manager** | Six pages, settings entry, brand, icon | **FROZEN** — defect fixes only, no restyling; Desktop+Web screenshot pair required for any visual change |
+| **C — Provider / Chat** | Real provider/account/quota data, Stage 3 Unified Chat | **UNBLOCKED (owner, 2026-12-21)** — 3.1 contract, 3.2 sessions/routing, 3.3 stream layer, 3.4.2 HTTP/transport and 3.4.3 Chat UI done; 3.4.4 Mock E2E APPROVED — PASS, MOCK E2E ONLY (owner, 2026-12-22); 3.4.5 real Host & provider E2E WAITING (planning/preparation authorized, execution blocked on the authorized Fork remote/branch). Until the authorized-Fork integration completes: no connection to the user's live Magpie Host, no production Chat, no real sessions saved on an unverified Host, and the exploratory `/tmp` Host is never treated as a release |
+
+Finish Mode workstreams (owner mission, 2026-12-22): **A Real Chat (Stage 3.4.5)** WAITING on authorized Host Fork remote/branch; **B Browser Runtime (Stage 4 + 5)** Stage 4 IMPLEMENTED pending Owner Review, Stage 5 NOT STARTED; **C Fallback Engines (Stage 6)** NOT STARTED; **D Release (Stage 7)** NOT STARTED. Only one sub-stage is implemented at a time; each stage stops for Owner Review.
+
+Host patch governance: the Stage 2.1.3 security patch and the `showWhen` change stay two logical changes (two patches, two hashes). Because they can touch the same Host files, they are integrated as ordered commits on an authorized fork with the dependency recorded; the frozen Stage 2.1 patch is never overwritten by a mixed patch.
+
+## Stage 2.1 / 2.1.1 deliverables
+
+- [x] `docs/browser-runtime/STAGE2.1-HOST-SECURITY-SPEC.md` — security gate, lifecycle, capability/nonce distinction and acceptance matrix.
+- [x] `docs/browser-runtime/STAGE2.1-EXECUTION-PLAN.md` — exact-source gate, phase scope, verification and governance.
+- [x] `docs/browser-runtime/STAGE2.1-AGENT-IMPLEMENTATION-PROMPT.md` — strict implementation prompt and STOP conditions.
+- [x] `docs/browser-runtime/STAGE2.1-IMPLEMENTATION.md` — source admission, Host patch design, before/after behavior, file list, call chain, limits.
+- [x] `docs/browser-runtime/STAGE2.1-TEST-REPORT.md` — exact commands/exits, 16-row acceptance matrix, live evidence, historical vs new failures, NOT RUN.
+- [x] `docs/browser-runtime/STAGE2.1.1-DESKTOP-VERIFICATION.md` — native Desktop verification, supplemental concurrency/race/boundary checks, limits and cleanup.
+- [x] `docs/browser-runtime/STAGE2.1.2-OWNER-REVIEW.md` — Owner review & authorized-fork integration specification, 7-step exit conditions, Desktop/Web trust-boundary checklist, integration record/sign-off fields, and independent Nest design workstream boundary.
+- [x] `docs/browser-runtime/STAGE2.1.2-TRUST-BOUNDARY-REVIEW.md` — Read-only Desktop/Web threat-model review, authentication-flow matrix, checklist outcomes, F-01–F-06 findings and owner disposition fields (Step 4 NO-GO pending disposition).
+- [x] `docs/browser-runtime/patches/stage2.1-magpie-0.1.6863.patch` — reproducible unified diff against exact commit 0.1.6863 source (12 files, +1706/-68; SHA-256 `f451ba70de5db452b92319e7306abd9979feee1b9a2ed47085174298e9a73a7f`).
+- [x] `docs/browser-runtime/evidence/stage2.1.1/` — native Desktop screenshots, runtime/test logs and artifact identity.
+- [x] `docs/browser-runtime/PATCH_MANIFEST.md` — updated with Stage 2.1/2.1.1 patch and evidence files.
+- [x] `docs/browser-runtime/BASELINE-TEST-RESULTS.md` — Stage 2.1 test/live evidence appended.
+- [x] `docs/browser-runtime/NEST-UI-IMPLEMENTATION.md` — Nest Control Center redesign, local brand/icon, six-view UI and bridge actions.
+- [x] `docs/browser-runtime/NEST-BRIDGE-TEST-REPORT.md` — bridge/UI test evidence (77/77 package tests, local headless mock render) and explicit NOT RUN live Host visual QA.
+
+## Stage 2.1 exit-gate status
+
+| Requirement | Evidence | Status |
+|---|---|---|
+| Exact source admission (commit/tag/archive/binary) | Source admission table in `STAGE2.1-IMPLEMENTATION.md`; binary SHA-256 `c94b2e9c94158372426d87842920f729976f694b3f005cdbda7a2851051d6035`; archive SHA-256 `1f606ceea06e11084e00cb28b35ba4f4b6b7aadacbe681a74504468a01945609`; `vcs.modified=false` | PASS |
+| Minimal Host patch implemented/documented and independently reapplyable | 12 files; `STAGE2.1-IMPLEMENTATION.md` section 2; `git apply --check` and `patch -p1 --dry-run` exit 0; applied tree matches built source (`diff -qr`); patch stored in repo/temporary exact source, not upstream branch | PASS |
+| Reload/close/TTL/cross-page/service/permission/restart/replay/SSE/log redaction | 12 targeted Go tests + 7 race tests pass; live Web outputs; acceptance rows 1–13 in `STAGE2.1-TEST-REPORT.md` | PASS |
+| Supplemental nonce concurrency/binding, Origin `null`, path encoding, session cleanup | Host/Web tests `TestPageSessionNonceAtomicAndBinding` (concurrent one-winner), `TestPluginPageServiceNonceBindingEdgePaths`, `TestPageSessionManagerPrunesExpiredState`, `TestPageSessionLogRedaction`; Go race detector clean. Host Web path treats `Origin: null` as a marker plus capability/nonce; Control Center's own opaque-origin/CORS exposure is an open Step 2 finding F-02 | PASS for Host Web tests; open finding F-02 at Control Center boundary |
+| Desktop loopback regression | Native isolated Desktop rendered Control Center/DTO views, reload, plugin disable/unload/re-enable, quit/restart; evidence in `evidence/stage2.1.1/` and `STAGE2.1.1-DESKTOP-VERIFICATION.md` | PASS for functional/visual smoke; trust boundary open under findings F-01/F-02/F-03 |
+| Web token proxy/refresh regression | Live headless Chrome output `cdp-iframe-location-reload.out`, `cdp-cc-sse-close.out`, live SSE/TTL/unload outputs | PASS |
+| Package/regression suites | `npm test` 72/72 pass; targeted Go tests pass; full GUI package only 3 pristine-identical historical failures | PASS (with historical failures documented) |
+| No secret in docs/logs; cleanup | Redacted reports/evidence; isolated profile, cookies, app copy, helper binaries and processes removed; user's Magpie PID 24818 untouched | PASS (cleanup completed) |
+
+## Honest limitations / blockers
+
+1. **Authorized-Fork integration pending (Stage 2.1.3 APPROVED):** the owner signed off the technical acceptance on 2026-12-21 and approved the three patches for an authorized Host fork. What is still missing is integration itself: apply 2.1 → security → showwhen as separate commits on the owner-named remote/branch, rebuild, then rebind the Host commit SHA, build SHA-256, full test report and Desktop/Web evidence. F-01–F-06 are resolved in the artifacts and must not be redone. Until integration completes: no connection to the user's live Magpie Host, no production Chat, no real sessions on an unverified Host.
+2. **Native Desktop boundary:** Desktop uses the Wails in-process page host plus direct loopback service transport; the reserved request-nonce proxy is on the `web=true` path and was verified by Go HTTP tests and live Web/Chrome, not by an external capture of Desktop WebKit. `Cmd+W` hides the window while page WebContent stays alive; plugin disable/unload and app quit do revoke lifecycle. Explicit close and active SSE revocation are verified by Go/Web tests.
+3. **Historical GUI failures:** `TestProxyCheckSaysAProxyPassedBy`, `TestKiroCrewSessionAPI`, `TestSessionReadsRoutes` fail identically on pristine 0.1.6863 and are not Stage 2.1 regressions.
+4. **Root repository test baseline:** `npm test` root previously timed out in pre-existing HUD pageservice tests; Stage 2.1 did not change HUD/Nest and did not rerun the full root suite.
+5. **Live vendor calls avoided:** no real Chat, account mutation, or browser engine download/install/launch. Stage 3.1/3.2/3.3 are contract, routing and stream layers; 3.4.2 adds the page stream adapters and `POST /api/chat`; 3.4.3 adds the Chat workspace UI over in-memory sessions; 3.4.4 proves the whole Chat loop against a deterministic local mock upstream (Node 12/12 + headless Chrome real-browser 5/5, see `STAGE3.4.4-MOCK-E2E-REPORT.md`; owner-approved MOCK E2E ONLY, 2026-12-22). No persistence, no real Host/Provider E2E; real-browser checks ran in headless Chrome on macOS, not in Wails WebView engines. Bridge tests use synthetic fixtures; the Nest UI visual QA was run live on Desktop and Web against the rebuilt Host (see `evidence/nest-manager/stage2.1.3-split/`).
+6. **Patch risk:** Host patch touches upstream page lifecycle/session/bridge code; keep isolated and reapply on the exact commit `9a0ebaddbd3f38364cbd31f1db0b3b2b571f6b7f`; do not mix with other upstream changes.
+
+## Next action
+
+1. Owner to review `docs/browser-runtime/STAGE2.1.2-TRUST-BOUNDARY-REVIEW.md` and record disposition for findings F-01–F-06, then complete the remaining parts of `STAGE2.1.2-OWNER-REVIEW.md` (including the full 12-file hunk review and any required follow-up patch before integration).
+2. Only after findings are dispositioned/resolved and Owner review is complete, apply the then-current canonical patch to an owner-authorized Magpie fork/branch at commit `9a0ebaddbd3f38364cbd31f1db0b3b2b571f6b7f`, rebuild, rerun Desktop/Web regression, and fill the integration record. Do not push or PR upstream automatically.
+3. Keep the independent Nest Control Center design workstream separate; the redesigned UI and typed bridge are implemented locally (`NEST-UI-IMPLEMENTATION.md`, `NEST-BRIDGE-TEST-REPORT.md`). Next: run live Desktop/Web visual QA when the Host review allows, while sharing Stage 1/2.1 contracts and security rules, without duplicating bridge/provider DTO/session managers or changing the Host patch.
+4. Only after Stage 2.1.2 Owner sign-off, move Stage 2.1 to PASS and authorize Stage 3 Unified Chat. Until then keep real Chat disabled and Stage 3 BLOCKED.
+
+## Nest Manager productization (2026-12-21, working tree)
+
+- User request (m09313): productize the Manager already merged into `plugins/magpie-nest/manager/`; audit pages/settings entry; keep `showTab` recoverable when hidden; unify localized names (zh-CN 鹊巢, zh-TW 鵲巢, en Nest, other Magpie locales translated); use the original `magpie-nest/icon.svg`; check Desktop/Web tab visibility; keep all 27 channels unchanged; match the established Nest HTML design; add the show/hide tab switch to the plugin options/settings entry exposed by Magpie.
+- Manifest (`plugins/magpie-nest/package.json`): `magpie.page.title: Nest` with `titles` for `zh`/`zh-TW`/`en`/`ja`/`de`/`ko`; `magpie.panels` declares `manager/page/settings.html` twice — `slot: "settings"` (Magpie `设置 → 插件`) and `slot: "provider"` — both titled/localized as Nest. `magpie.options: { port: 3487, showTab: false }` and `magpie.page.showWhen: "showTab"` remain. Internal service identity `magpie-nest-manager` is not user-visible.
+- Settings entry: Magpie `设置 → 插件` renders the Nest `slot: "settings"` panel with a real `showTab` switch; Installed Plugins → Options (`magpie.options` JSON) exposes the same option; the Nest provider editor has the same panel via `slot: "provider"`. All persist through `window.magpie.options.get/set` and stay reachable while the Nest tab is hidden. `manager/page/settings.js` localizes all six Magpie locales, validates options, and reports only that the setting was saved.
+- Localized pages: `manager/page/boot.js`/`settings.js` and `manager/web/app.js` resolve names from Host language; page/panel titles are localized; boot errors/status and panel copy translated for all six Magpie locales; unknown locale falls back to English. Known Host limit: the plugin list row name has no localized field in Magpie 0.1.6863 (`magpie.name` is one string), while page/panel titles are localized.
+- Icon: `icon.svg`, `manager/page/icon.svg`, and `manager/web/icon.svg` are byte-identical (`caf30568...`).
+- Desktop/Web tab visibility and live QA: isolated Magpie 0.1.6863 runs on the **rebuilt three-patch chain** (`stage2.1` + `stage2.1.3-security` + `stage2.1.3-showwhen`; Web port 3513 profile `/tmp/s213-live2/home`; Desktop Wails on the same profile, plugin port 3490) proved: `设置 → 插件` switch hides/restores the sidebar `鹊巢` tab immediately and persists `{"port":3490,"showTab":…}`; Desktop `showTab:false` removes the top-bar `鹊巢` while the settings panel stays reachable, switch on restores the tab and loads the styled, bridge-connected Manager page (`MAGPIE BRIDGE · 已连接`, 14/17/687 stats); Web shows all 27 `鹊巢 · ...` providers and the original icon. Removed a blocking `<meta http-equiv="Content-Security-Policy">` from `manager/web/index.html` that prevented CSS/JS in Wails' opaque sandbox; Host header CSP is authoritative. Evidence: `docs/browser-runtime/evidence/nest-manager/stage2.1.3-split/` (13 screenshots) and `evidence/stage2.1.3/` (Host tests, patch chain, service probes). `showWhen` is now a recorded patch artifact; only upstream integration is pending. Data source credentials were absent in isolated profiles, so live authenticated provider data is **NOT VERIFIED**.
+- Pages audit: Overview, Providers, Provider Detail (modal), Chat, Browser Runtime, Activity, Settings are present and match the Nest design; Chat and browser install/start/uninstall remain disabled; `on: true` is not shown as authenticated; provider/account/model/quota provenance and error redaction reuse existing ViewModel/bridge contracts. No Provider DTO or Session manager was reimplemented.
+- 27 channels unchanged: no `plugins/magpie-nest/lib/` channel files touched. Verification: `cd plugins/magpie-nest && npm test` -> **380/380 pass**; `npm run smoke` -> **27/27 READY**; `node scripts/site-check.mjs` -> **35/35 pass**. Root repository `npm test` exits 1 due to the unchanged HUD failure `list_quotas：不可用 —— 没有 CLI 时每项 status=failed 且带 notice` (`plugins/magpie-hud/test/list-quotas.test.mjs`); Nest 380/380 still pass within that run.
+- Required records added/updated: `docs/browser-runtime/NEST-MANAGER-INTEGRATION.md`, `docs/browser-runtime/NEST-MANAGER-TEST-REPORT.md`, `docs/browser-runtime/NEST-MANAGER-VISUAL-BASELINE.md`, `docs/browser-runtime/PATCH_MANIFEST.md`, evidence screenshots under `docs/browser-runtime/evidence/nest-manager/{desktop,web,settings,csp}/`, and this file.
+- Owner decision (2026-12-21): Nest Manager productization **PASS** (380/380 Nest tests, 27/27 channel smoke, 35/35 site-check, Desktop+Web checks on the three-artifact Host chain) and the UI is **FROZEN** per `NEST-MANAGER-VISUAL-BASELINE.md`. Track B stops feature work and only fixes real defects. Track A (Stage 2.1.3 Host Security) is the main line; Track C (real Provider data + Stage 3 Unified Chat) stays BLOCKED until the Host Security Gate passes with real accounts.
+- Track split recorded: **A — Host Security** (F-01…F-06, Stage 2.1.3), **B — Nest Manager** (frozen UI, defect fixes only), **C — Provider/Chat** (blocked). `showWhen` and the security patch remain two logical changes that may touch the same Host files and must be integrated as ordered commits on an authorized fork with recorded dependency.
+- Next: (a) authorized-Fork integration of the three Host patches in the fixed order 2.1 → security → showwhen, then rebuild and rebind commit SHA / build SHA-256 / test report / Desktop+Web evidence; the exact remote and branch must come from the owner and are never guessed. (b) Stage 3.4.4 (Mock E2E) is **APPROVED — PASS, MOCK E2E ONLY (owner, 2026-12-22)** — 450/450 Nest, 27/27 smoke, Node E2E 12/12, Chrome E2E 5/5 (`STAGE3.4.4-MOCK-E2E-REPORT.md`); see the Stage 3.4.4 delivery status block above. Stage 3.4.5 (Real Host & Provider E2E) is **WAITING**: planning/preparation authorized (`STAGE3.4.5-REAL-E2E-PLAN.md`), execution blocked on the authorized Fork remote/branch; owner follow-ups listed in `STAGE3.4.3-CHAT-UI.md` §6 and `STAGE3.4.5-REAL-E2E-PLAN.md` §3. Do not restyle the Manager UI, do not merge the temporary Host trees into the repository, and do not modify the frozen Stage 2.1 patch. (c) Workstream B Stage 4 (Engine manifest/installer/store) is **IMPLEMENTED — pending Owner Review**: `STAGE4-IMPLEMENTATION.md`, `STAGE4-TEST-REPORT.md` (17 new tests, 467/467 Nest, 27/27 smoke; no real downloads, no engine launch, no UI/route changes). Stage 5 (process/CDP/session/health/UI) starts only after Owner approval. Workstream C (Stage 6 fallback engines) and Workstream D (Stage 7 release) are NOT STARTED; Workstream C/D must not begin real-execution work while Stage 3.4.5 is blocked on the authorized Fork.

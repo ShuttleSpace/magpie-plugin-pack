@@ -1,0 +1,77 @@
+# Stage 2.1.3 focused Host tests
+# tree: /tmp/s213-work (Magpie 0.1.6863 + stage2.1 + stage2.1.3-security + stage2.1.3-showwhen)
+# date: 2026-12-21T09:12:30Z
+
+## gui page/session/service
+=== RUN   TestPluginPageServiceListedForBrowserAndDesktop
+--- PASS: TestPluginPageServiceListedForBrowserAndDesktop (0.01s)
+=== RUN   TestPluginPageServiceSpec
+=== RUN   TestPluginPageServiceSpec/the_port_named
+=== RUN   TestPluginPageServiceSpec/a_string_port
+=== RUN   TestPluginPageServiceSpec/the_option_set
+=== RUN   TestPluginPageServiceSpec/the_option_set_as_text
+=== RUN   TestPluginPageServiceSpec/the_option_set_wrong
+=== RUN   TestPluginPageServiceSpec/no_port
+=== RUN   TestPluginPageServiceSpec/port_out_of_range
+=== RUN   TestPluginPageServiceSpec/a_fraction
+=== RUN   TestPluginPageServiceSpec/not_an_object
+=== RUN   TestPluginPageServiceSpec/the_gateway's_port
+--- PASS: TestPluginPageServiceSpec (0.04s)
+=== RUN   TestPluginPageServiceProxied
+--- PASS: TestPluginPageServiceProxied (0.01s)
+=== RUN   TestPluginPageServiceNonceConcurrentHTTP
+--- PASS: TestPluginPageServiceNonceConcurrentHTTP (0.00s)
+=== RUN   TestPluginPageServiceDown
+--- PASS: TestPluginPageServiceDown (0.00s)
+=== RUN   TestServiceLocation
+--- PASS: TestServiceLocation (0.00s)
+=== RUN   TestServiceSelf
+--- PASS: TestServiceSelf (0.00s)
+=== RUN   TestPageSessionManagerCapabilityLifecycle
+--- PASS: TestPageSessionManagerCapabilityLifecycle (0.00s)
+=== RUN   TestPageSessionRestartIsolatesTokens
+--- PASS: TestPageSessionRestartIsolatesTokens (0.00s)
+=== RUN   TestPageSessionNonceAtomicAndBinding
+--- PASS: TestPageSessionNonceAtomicAndBinding (0.00s)
+=== RUN   TestPageSessionManagerPrunesExpiredState
+--- PASS: TestPageSessionManagerPrunesExpiredState (0.03s)
+=== RUN   TestPluginPageSessionLifecycleAndNonceHTTP
+--- PASS: TestPluginPageSessionLifecycleAndNonceHTTP (0.07s)
+=== RUN   TestPluginPageServiceNonceBindingEdgePaths
+--- PASS: TestPluginPageServiceNonceBindingEdgePaths (0.01s)
+=== RUN   TestPluginPageReloadRotatesSessionHTTP
+--- PASS: TestPluginPageReloadRotatesSessionHTTP (0.01s)
+=== RUN   TestPluginPageDuplicateNavigationBeforeAssetsKeepsSessionHTTP
+--- PASS: TestPluginPageDuplicateNavigationBeforeAssetsKeepsSessionHTTP (0.01s)
+=== RUN   TestPluginPageServiceNavigationRotatesSessionHTTP
+--- PASS: TestPluginPageServiceNavigationRotatesSessionHTTP (0.01s)
+=== RUN   TestPluginPageSessionExpiryHTTP
+--- PASS: TestPluginPageSessionExpiryHTTP (0.26s)
+=== RUN   TestPluginPageSessionTwoPagesAndUnload
+--- PASS: TestPluginPageSessionTwoPagesAndUnload (0.01s)
+=== RUN   TestPageSessionLogRedaction
+--- PASS: TestPageSessionLogRedaction (0.01s)
+=== RUN   TestPluginPageShowWhenOption
+--- PASS: TestPluginPageShowWhenOption (0.02s)
+ok  	github.com/yetone/magpie/internal/gui	3.070s
+
+## plugin showWhen + page
+=== RUN   TestWindowPageStaysInside
+--- PASS: TestWindowPageStaysInside (0.00s)
+=== RUN   TestWindowPanels
+--- PASS: TestWindowPanels (0.00s)
+=== RUN   TestWindowTitles
+--- PASS: TestWindowTitles (0.00s)
+=== RUN   TestWindowActions
+--- PASS: TestWindowActions (0.00s)
+=== RUN   TestSaysPage
+--- PASS: TestSaysPage (0.00s)
+=== RUN   TestWindowShowWhen
+--- PASS: TestWindowShowWhen (0.00s)
+ok  	github.com/yetone/magpie/internal/plugin	2.214s
+
+## race: page session + service
+ok  	github.com/yetone/magpie/internal/gui	4.292s
+
+## race: showWhen
+ok  	github.com/yetone/magpie/internal/plugin	3.306s

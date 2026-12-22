@@ -1,0 +1,12 @@
+HTTP/1.1 200 OK
+Access-Control-Allow-Origin: *
+Cache-Control: no-store
+Content-Length: 5606
+Content-Security-Policy: default-src 'none'; script-src 'self' https://127.0.0.1:3512/_magpie/plugin/<token>/_magpie/service/ http://127.0.0.1:3512/_magpie/plugin/<token>/_magpie/service/ https://127.0.0.1:3512/_magpie/plugin/<token>/ http://127.0.0.1:3512/_magpie/plugin/<token>/; style-src 'self' https://127.0.0.1:3512/_magpie/plugin/<token>/_magpie/service/ http://127.0.0.1:3512/_magpie/plugin/<token>/_magpie/service/ https://127.0.0.1:3512/_magpie/plugin/<token>/ http://127.0.0.1:3512/_magpie/plugin/<token>/ 'unsafe-inline'; img-src 'self' https://127.0.0.1:3512/_magpie/plugin/<token>/_magpie/service/ http://127.0.0.1:3512/_magpie/plugin/<token>/_magpie/service/ https://127.0.0.1:3512/_magpie/plugin/<token>/ http://127.0.0.1:3512/_magpie/plugin/<token>/ data:; font-src 'self' https://127.0.0.1:3512/_magpie/plugin/<token>/_magpie/service/ http://127.0.0.1:3512/_magpie/plugin/<token>/_magpie/service/ https://127.0.0.1:3512/_magpie/plugin/<token>/ http://127.0.0.1:3512/_magpie/plugin/<token>/; connect-src 'self' https://127.0.0.1:3512/_magpie/plugin/<token>/_magpie/service/ http://127.0.0.1:3512/_magpie/plugin/<token>/_magpie/service/ https://127.0.0.1:3512/_magpie/plugin/<token>/ http://127.0.0.1:3512/_magpie/plugin/<token>/ wss://127.0.0.1:3512/_magpie/plugin/<token>/_magpie/service/ ws://127.0.0.1:3512/_magpie/plugin/<token>/_magpie/service/ wss://127.0.0.1:3512/_magpie/plugin/<token>/ ws://127.0.0.1:3512/_magpie/plugin/<token>/; object-src 'none'; base-uri 'none'; form-action 'none'
+Content-Security-Policy: sandbox allow-scripts; frame-ancestors 'self'
+Content-Type: text/html; charset=utf-8
+Date: Mon, 21 Dec 2026 07:16:25 GMT
+Referrer-Policy: no-referrer
+Vary: Accept-Encoding
+X-Content-Type-Options: nosniff
+

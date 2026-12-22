@@ -1,0 +1,11 @@
+# Stage 2.1.1 artifact identity
+patch_sha256=f451ba70de5db452b92319e7306abd9979feee1b9a2ed47085174298e9a73a7f
+app_binary=/tmp/magpie-stage211/MagpieStage211.app/Contents/MacOS/magpie
+app_binary_sha256=2afc4e8378dc375fba24b9348826872558108afbea23d8de8acad80a8d967c26
+app_version=0.1.6863-stage2.1.1
+source_commit=9a0ebaddbd3f38364cbd31f1db0b3b2b571f6b7f
+source_archive_sha256=1f606ceea06e11084e00cb28b35ba4f4b6b7aadacbe681a74504468a01945609
+source_tree_matches_pristine_plus_patch=true (12/12 files verified via diff -qr)
+desktop_pid_after_restart=55523
+plugin_host_bun_pid_after_restart=55543
+desktop_window_bounds=x631 y312 w658 h598

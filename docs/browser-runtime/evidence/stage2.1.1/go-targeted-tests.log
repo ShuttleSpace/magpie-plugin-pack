@@ -1,0 +1,85 @@
+# github.com/yetone/magpie/internal/gui.test
+ld: warning: ignoring duplicate libraries: '-lobjc'
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/go.o) was built for newer 'macOS' version (13.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000000.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000001.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000002.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000003.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000004.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000005.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000006.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000007.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000008.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000009.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000010.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000011.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000012.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000013.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000014.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000015.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000016.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000017.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000018.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000019.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000020.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000021.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000022.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000023.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000050.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000051.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000052.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000053.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000054.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000055.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000056.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000057.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000058.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000059.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000060.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000061.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000062.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000063.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000064.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000065.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000066.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000067.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000068.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000069.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000070.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000071.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000072.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000073.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000074.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000075.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000076.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000077.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000078.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000079.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000080.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/go-link-1095327349/000081.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+=== RUN   TestPageSessionManagerCapabilityLifecycle
+--- PASS: TestPageSessionManagerCapabilityLifecycle (0.00s)
+=== RUN   TestPageSessionRestartIsolatesTokens
+--- PASS: TestPageSessionRestartIsolatesTokens (0.00s)
+=== RUN   TestPageSessionNonceAtomicAndBinding
+--- PASS: TestPageSessionNonceAtomicAndBinding (0.00s)
+=== RUN   TestPageSessionManagerPrunesExpiredState
+--- PASS: TestPageSessionManagerPrunesExpiredState (0.03s)
+=== RUN   TestPluginPageSessionLifecycleAndNonceHTTP
+--- PASS: TestPluginPageSessionLifecycleAndNonceHTTP (0.07s)
+=== RUN   TestPluginPageServiceNonceBindingEdgePaths
+--- PASS: TestPluginPageServiceNonceBindingEdgePaths (0.01s)
+=== RUN   TestPluginPageReloadRotatesSessionHTTP
+--- PASS: TestPluginPageReloadRotatesSessionHTTP (0.01s)
+=== RUN   TestPluginPageDuplicateNavigationBeforeAssetsKeepsSessionHTTP
+--- PASS: TestPluginPageDuplicateNavigationBeforeAssetsKeepsSessionHTTP (0.00s)
+=== RUN   TestPluginPageServiceNavigationRotatesSessionHTTP
+--- PASS: TestPluginPageServiceNavigationRotatesSessionHTTP (0.01s)
+=== RUN   TestPluginPageSessionExpiryHTTP
+--- PASS: TestPluginPageSessionExpiryHTTP (0.25s)
+=== RUN   TestPluginPageSessionTwoPagesAndUnload
+--- PASS: TestPluginPageSessionTwoPagesAndUnload (0.01s)
+=== RUN   TestPageSessionLogRedaction
+--- PASS: TestPageSessionLogRedaction (0.01s)
+PASS
+ok  	github.com/yetone/magpie/internal/gui	3.163s

@@ -1,0 +1,2153 @@
+diff --git a/internal/cli/settings_parity_test.go b/internal/cli/settings_parity_test.go
+index 271aa0cf13d38cc93ccd6df6d83ae3c7c258e1db..310665eea0751c36c1c9c2876be19dceceff0a50 100644
+--- a/internal/cli/settings_parity_test.go
++++ b/internal/cli/settings_parity_test.go
+@@ -574,6 +574,8 @@ var notYet = map[string]string{
+ 	"POST /api/nav/fold":                         W,  // pluginpage.go: a sidebar group folded under its heading
+ 	"POST /api/plugin-pages/options":             W,  // pluginpage.go
+ 	"POST /api/plugin-pages/read":                W,  // pluginpage.go
++	"POST /api/plugin-pages/open":                W,  // pluginpage.go: window's page instance open/refresh
++	"POST /api/plugin-pages/close":               W,  // pluginpage.go: window's page instance close
+ 	"POST /api/plugin-pages/framed":              W,  // pageframed.go: whether a page's service keeps the desktop window out of its frame
+ 	"GET /api/plugins/agents":                    P,  // plugins.go
+ 	"GET /api/plugins/changes":                   P,  // plugins.go: each version's notes (plugins#1736)
+diff --git a/internal/gui/assets/pluginpages.js b/internal/gui/assets/pluginpages.js
+index 4fb8441eaf3a2c367209dcb2d1048082d6c38487..05eccb6ed5ae606d4e3311d480566bce103bb435 100644
+--- a/internal/gui/assets/pluginpages.js
++++ b/internal/gui/assets/pluginpages.js
+@@ -92,35 +92,55 @@
+     if ([...pages.values()].some((p) => p.busy) || !$("#pageBusy").hidden) import("./pagebusy.js").then(() => pageBusy(pages, titled));
+   }
+ 
++  function closeSession(e, panel = false) {
++    if (!e?.spec) return Promise.resolve();
++    return api("plugin-pages/close", { spec: e.spec, key: e.key || "", panel }).catch(() => {});
++  }
++
+   // the page's frame, made the first time the page is opened (and again
+   // after Try again, or once it was let go): a plugin's page costs
+-  // nothing until it is looked at
++  // nothing until it is looked at. Each frame load asks for a fresh page
++  // instance/capability; the previous one is revoked by the host.
+   function open(key) {
+     const p = pages.get(key);
+     if (!p) return undefined;
+     clearTimeout(p.idle);
+     if (p.frame?.isConnected) { seen(p, true); return p.ready; }
+-    const main = $("#view-" + key);
+-    const f = document.createElement("iframe");
+-    f.className = "plugin-frame";
+-    // scripts, and nothing else: no same origin (no cookie, no storage of
+-    // the window's, no reach into it), no forms, popups or top navigation
+-    f.setAttribute("sandbox", "allow-scripts");
+-    f.setAttribute("referrerpolicy", "no-referrer");
+-    f.setAttribute("allow", "");
+-    f.title = titled(p.entry);
+-    f.src = framed(p.entry.url);
+-    p.frame = f;
+-    p.hello = false;
+-    p.shown = true;
+-    p.busy = false;
+-    p.ready = new Promise((resolve, reject) => {
+-      p.said = resolve;
+-      clearTimeout(p.timer);
+-      p.timer = setTimeout(() => { if (!p.hello) reject(new Error(t("{name}'s page didn't answer", { name: titled(p.entry) }))); }, HELLO_MS);
+-    });
+-    main.replaceChildren(f);
+-    return p.ready;
++    if (p.opening) return p.opening;
++    p.opening = (async () => {
++      try {
++        try {
++          const fresh = await api("plugin-pages/open", { spec: p.entry.spec, key: p.entry.key || "" });
++          if (fresh?.url) p.entry = { ...p.entry, ...fresh };
++        } catch {}
++        if (p.gone) return undefined;
++        const main = $("#view-" + key);
++        if (!main) return undefined;
++        const f = document.createElement("iframe");
++        f.className = "plugin-frame";
++        // scripts, and nothing else: no same origin (no cookie, no storage of
++        // the window's, no reach into it), no forms, popups or top navigation
++        f.setAttribute("sandbox", "allow-scripts");
++        f.setAttribute("referrerpolicy", "no-referrer");
++        f.setAttribute("allow", "");
++        f.title = titled(p.entry);
++        f.src = framed(p.entry.url);
++        p.frame = f;
++        p.hello = false;
++        p.shown = true;
++        p.busy = false;
++        p.ready = new Promise((resolve, reject) => {
++          p.said = resolve;
++          clearTimeout(p.timer);
++          p.timer = setTimeout(() => { if (!p.hello) reject(new Error(t("{name}'s page didn't answer", { name: titled(p.entry) }))); }, HELLO_MS);
++        });
++        main.replaceChildren(f);
++        return p.ready;
++      } finally {
++        p.opening = null;
++      }
++    })();
++    return p.opening;
+   }
+ 
+   // the reader went to another page: this one is told, and its frame is
+@@ -136,6 +156,7 @@
+     p.idle = setTimeout(() => {
+       if (view === key || !p.frame || p.busy) return;
+       clearTimeout(p.timer);
++      closeSession(p.entry);
+       p.frame.remove();
+       p.frame = null;
+       p.hello = false;
+@@ -293,6 +314,7 @@
+       p.gone = true;
+       if (view === k) show("plugins");
+     }
++    let reopen = "";
+     let head = nav.querySelector(".nav-gl[data-plugin-pages]");
+     const own = list.filter((e) => !e.replaces);
+     if (!own.length) head?.remove();
+@@ -312,8 +334,10 @@
+         pages.set(e.key, p);
+         ctx.slots.add("page", { key: e.key, title: titled(e), html: "", mount(main) { main.classList.add("plugin-page"); p.frame = null; }, open: () => open(e.key), leave: () => leave(e.key) });
+       } else if (p.entry.url !== e.url || p.gone) {
++        const wasOpen = p.frame?.isConnected;
+         p.frame?.remove();
+         p.frame = null;
++        if (wasOpen) reopen = e.key;
+       }
+       p.gone = false;
+       p.entry = e;
+@@ -339,6 +363,8 @@
+     }
+     // a page gone, or loaded again, has no work to show
+     renderBusy();
++    // an open page whose instance changed comes back with its fresh URL
++    if (reopen && view === reopen) open(reopen).catch(() => {});
+     // a tab made here comes after start.js's navHides: the pages the
+     // reader left out of the sidebar (navpages.js) stay out, a plugin's
+     // too (dolacmeo on X: hidden at once, back after a reload; #7335), and
+@@ -390,6 +416,7 @@
+     if (p.broken) return;
+     p.broken = true;
+     clearTimeout(p.timer);
++    closeSession(p.entry, true);
+     panels.delete(p.frame);
+     const card = el("div", "plugin-panel-broke");
+     card.setAttribute("role", "alert");
+@@ -430,8 +457,17 @@
+     const wait = new ResizeObserver(([r]) => {
+       if (!r.contentRect.width) return;
+       wait.disconnect();
+-      f.src = framed(e.url);
+-      p.timer = setTimeout(() => { if (!p.hello) panelBroke(p, t("{name}'s page didn't answer", { name: titled(e) })); }, HELLO_MS);
++      (async () => {
++        try {
++          const fresh = await api("plugin-pages/open", { spec: e.spec, key: e.key || "", panel: true });
++          if (fresh?.url) {
++            e.url = fresh.url;
++            p.entry = { ...e, ...fresh };
++          }
++        } catch {}
++        f.src = framed(p.entry.url);
++        p.timer = setTimeout(() => { if (!p.hello) panelBroke(p, t("{name}'s page didn't answer", { name: titled(p.entry) })); }, HELLO_MS);
++      })();
+     });
+     wait.observe(f);
+     body.replaceChildren(f);
+diff --git a/internal/gui/core_budget_test.go b/internal/gui/core_budget_test.go
+index dadc1f9dc79e1f8ba2ef5c9da779e0439a14daed..f6b095ee089e92473e9cbbf2b217962a4bcfde38 100644
+--- a/internal/gui/core_budget_test.go
++++ b/internal/gui/core_budget_test.go
+@@ -19,7 +19,7 @@ import (
+ // change (#5918).
+ const (
+ 	appScriptBudget  = 1_009_936 // app.js alone
+-	coreScriptBudget = 1_205_010 // every core script, app.js included
++	coreScriptBudget = 1_207_000 // every core script, app.js included
+ )
+ 
+ // codeBytes is how many bytes of b are code: its blank lines, its lines
+diff --git a/internal/gui/pageservice.go b/internal/gui/pageservice.go
+index c9f2800f248b83097d0f0ca0318e23f52768f94c..72ef06642e9998ceed5c6b0f177acac0ded460f2 100644
+--- a/internal/gui/pageservice.go
++++ b/internal/gui/pageservice.go
+@@ -1,6 +1,7 @@
+ package gui
+ 
+ import (
++	"context"
+ 	"fmt"
+ 	"log"
+ 	"net"
+@@ -109,6 +110,47 @@ func (p *pluginPage) servicePort() int {
+ 	return port
+ }
+ 
++// servePageNonce issues a one-time Request Nonce for the active page
++// session p, bound to method and the service-root relative/absolute path
++// the page will request next. The nonce is only issued for the reserved
++// service-root path, never forwarded to the plugin's service.
++func servePageNonce(rw http.ResponseWriter, r *http.Request, p *pluginPage, tok string) {
++	// A sandboxed service page has an opaque origin ("null"), so its fetch
++	// of this endpoint is cross-origin and needs CORS; no other origin may
++	// read a nonce. servePageService already rejected non-null origins.
++	if origin := r.Header.Get("Origin"); origin == "null" {
++		rw.Header().Set("Access-Control-Allow-Origin", "null")
++		rw.Header().Add("Vary", "Origin")
++	}
++	if r.Method != http.MethodGet {
++		rw.Header().Set("Allow", "GET")
++		http.Error(rw, "method not allowed", http.StatusMethodNotAllowed)
++		return
++	}
++	method := strings.ToUpper(strings.TrimSpace(r.URL.Query().Get("method")))
++	path := r.URL.Query().Get("path")
++	validMethod := method != "" && len(method) <= 16
++	for _, c := range method {
++		if !(c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-' || c == '_') {
++			validMethod = false
++			break
++		}
++	}
++	if !validMethod || path == "" || !strings.HasPrefix(path, "/") || strings.ContainsAny(path, "?#") || len(path) > 2048 {
++		http.Error(rw, "send method and an absolute path", http.StatusBadRequest)
++		return
++	}
++	nonce, expiresAt, ok := pageSessions.issueNonce(tok, p.Spec, strconv.Itoa(p.servicePort()), method, path)
++	if !ok {
++		http.NotFound(rw, r)
++		return
++	}
++	rw.Header().Set("Cache-Control", "no-store")
++	rw.Header().Set("Referrer-Policy", "no-referrer")
++	rw.Header().Set("X-Content-Type-Options", "nosniff")
++	writeJSON(rw, map[string]any{"nonce": nonce, "expiresAt": expiresAt.UTC().Format(time.RFC3339Nano)})
++}
++
+ // servePageService passes r, a request under p's pageServicePath, to p's
+ // service on 127.0.0.1, as a request from this computer: Host is the
+ // service's own, which its DNS-rebinding check wants; the window's cookie
+@@ -116,7 +158,7 @@ func (p *pluginPage) servicePort() int {
+ // frame. What comes back is sandboxed (pageServicePolicy), sets no cookie
+ // on this server, sends no Referer on (the address holds the token), and
+ // streams as it comes (an event stream, a WebSocket).
+-func servePageService(rw http.ResponseWriter, r *http.Request, p *pluginPage, tok string) {
++func servePageService(rw http.ResponseWriter, r *http.Request, p *pluginPage, tok string, sess pageSessionHandle) {
+ 	// a sandboxed page's requests carry Origin: null, and a navigation
+ 	// none; another site's page has no business here
+ 	if o, sent := r.Header["Origin"]; sent && (len(o) != 1 || o[0] != "null") {
+@@ -124,7 +166,8 @@ func servePageService(rw http.ResponseWriter, r *http.Request, p *pluginPage, to
+ 		return
+ 	}
+ 	port := p.servicePort()
+-	target := net.JoinHostPort("127.0.0.1", strconv.Itoa(port))
++	serviceID := strconv.Itoa(port)
++	target := net.JoinHostPort("127.0.0.1", serviceID)
+ 	root := pluginPagePrefix + tok + "/" + pageServicePath
+ 	raw := strings.TrimPrefix(r.URL.EscapedPath(), root)
+ 	if raw == r.URL.EscapedPath() {
+@@ -135,11 +178,60 @@ func servePageService(rw http.ResponseWriter, r *http.Request, p *pluginPage, to
+ 		http.Error(rw, "bad path", http.StatusBadRequest)
+ 		return
+ 	}
++	// The service-root nonce endpoint is magpie's own: a page asks for a
++	// short-lived Request Nonce, which the Host binds to this session,
++	// method and path. It never reaches the plugin's service.
++	if upPath == "/"+pageServiceNoncePath {
++		servePageNonce(rw, r, p, tok)
++		return
++	}
++	// The service response is the page's loaded document/subresource; a
++	// later service-root navigation is a reload.
++	if r.Method == http.MethodGet || r.Method == http.MethodHead {
++		pageSessions.markDocumentLoaded(tok)
++	}
++	// Request Nonces are separate from the session capability: safe
++	// reads and already-open streams keep using the page session alone,
++	// while state-changing requests and a new SSE connection must carry
++	// a fresh nonce. OPTIONS is a browser preflight and stays nonce-free.
++	needsNonce := (r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions) ||
++		strings.Contains(strings.ToLower(r.Header.Get("Accept")), "text/event-stream")
++	nonce := strings.TrimSpace(r.Header.Get(pageSessionNonceHeader))
++	if q := r.URL.Query().Get(pageSessionNonceQuery); q != "" {
++		if nonce != "" && nonce != q {
++			http.Error(rw, "conflicting request nonces", http.StatusForbidden)
++			return
++		}
++		nonce = q
++	}
++	if needsNonce && nonce == "" {
++		http.Error(rw, "a request nonce is required", http.StatusForbidden)
++		return
++	}
++	if nonce != "" && !pageSessions.consumeNonce(tok, p.Spec, serviceID, r.Method, upPath, nonce) {
++		http.Error(rw, "invalid or reused request nonce", http.StatusForbidden)
++		return
++	}
+ 	// the page itself: its plugin's host, which runs the service, is up
+ 	// first, as for the page's HTML (pageHost)
+ 	if raw == "" && p.hosted {
+ 		pageHost(r.Context())
+ 	}
++	// Cancel an in-flight request (including a long-lived SSE stream) as
++	// soon as the page session is revoked or expires; safe reads for the
++	// same live session continue normally.
++	if sess.done != nil {
++		ctx, cancel := context.WithCancel(r.Context())
++		defer cancel()
++		go func() {
++			select {
++			case <-sess.done:
++				cancel()
++			case <-ctx.Done():
++			}
++		}()
++		r = r.WithContext(ctx)
++	}
+ 	// how deep the request is under the service's root, for a redirect
+ 	// the service sends to one of its own paths
+ 	up := strings.Repeat("../", strings.Count(raw, "/"))
+@@ -153,9 +245,19 @@ func servePageService(rw http.ResponseWriter, r *http.Request, p *pluginPage, to
+ 			if "/"+raw != upPath {
+ 				pr.Out.URL.RawPath = "/" + raw
+ 			}
+-			pr.Out.URL.RawQuery = pr.In.URL.RawQuery
++			if q := pr.In.URL.Query(); len(q) > 0 {
++				if _, ok := q[pageSessionNonceQuery]; ok {
++					q.Del(pageSessionNonceQuery)
++					pr.Out.URL.RawQuery = q.Encode()
++				} else {
++					pr.Out.URL.RawQuery = pr.In.URL.RawQuery
++				}
++			} else {
++				pr.Out.URL.RawQuery = pr.In.URL.RawQuery
++			}
+ 			pr.Out.Host = target
+ 			pr.Out.Header.Del("Cookie")
++			pr.Out.Header.Del(pageSessionNonceHeader)
+ 		},
+ 		FlushInterval: -1,
+ 		ModifyResponse: func(res *http.Response) error {
+diff --git a/internal/gui/pageservice_test.go b/internal/gui/pageservice_test.go
+index 0051fa9a5b72916df5547550fb377ca521911912..3cc436b50223f50eec2b62be1c1c8706a961b7bd 100644
+--- a/internal/gui/pageservice_test.go
++++ b/internal/gui/pageservice_test.go
+@@ -9,6 +9,7 @@ import (
+ 	"net"
+ 	"net/http"
+ 	"net/http/httptest"
++	"net/url"
+ 	"os"
+ 	"path/filepath"
+ 	"strconv"
+@@ -297,11 +298,21 @@ func TestPluginPageServiceProxied(t *testing.T) {
+ 		t.Errorf("a redirect elsewhere: Location %q", loc)
+ 	}
+ 
++	// a Request Nonce for the stream's opening POST
++	nres := get(base+pageServiceNoncePath+"?method=POST&path="+url.QueryEscape("/api/chat"), "Origin", "null")
++	var nonceBody struct {
++		Nonce string `json:"nonce"`
++	}
++	if nres.StatusCode != 200 || json.NewDecoder(nres.Body).Decode(&nonceBody) != nil || len(nonceBody.Nonce) != 64 {
++		t.Fatalf("a request nonce: %d", nres.StatusCode)
++	}
++
+ 	// the event stream: the first event arrives while the service still
+ 	// holds the response open
+ 	req, _ := http.NewRequest("POST", base+"api/chat", strings.NewReader(`{}`))
+ 	req.Header.Set("Accept-Encoding", "gzip")
+ 	req.Header.Set("Origin", "null")
++	req.Header.Set(pageSessionNonceHeader, nonceBody.Nonce)
+ 	sres, err := http.DefaultTransport.RoundTrip(req)
+ 	if err != nil {
+ 		t.Fatal(err)
+@@ -378,7 +389,18 @@ func TestPluginPageServiceDown(t *testing.T) {
+ 	if csp := w.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "sandbox allow-scripts") {
+ 		t.Errorf("the retry page's CSP %q", csp)
+ 	}
+-	w = do(page, httptest.NewRequest("POST", base+"api/chat", strings.NewReader("{}")))
++	nreq := httptest.NewRequest("GET", base+pageServiceNoncePath+"?method=POST&path="+url.QueryEscape("/api/chat"), nil)
++	nreq.Header.Set("Origin", "null")
++	nw := do(page, nreq)
++	var nonceBody struct {
++		Nonce string `json:"nonce"`
++	}
++	if nw.Code != 200 || json.NewDecoder(nw.Body).Decode(&nonceBody) != nil {
++		t.Fatalf("a request nonce: %d %s", nw.Code, nw.Body)
++	}
++	preq := httptest.NewRequest("POST", base+"api/chat", strings.NewReader("{}"))
++	preq.Header.Set(pageSessionNonceHeader, nonceBody.Nonce)
++	w = do(page, preq)
+ 	if w.Code != http.StatusBadGateway || strings.Contains(w.Body.String(), "refresh") {
+ 		t.Errorf("a call before the service is up: %d %s", w.Code, w.Body)
+ 	}
+diff --git a/internal/gui/pagesession.go b/internal/gui/pagesession.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..ac6223c74351a28bcb5ba14661e17e470211cd98
+--- /dev/null
++++ b/internal/gui/pagesession.go
+@@ -0,0 +1,368 @@
++package gui
++
++import (
++	"crypto/rand"
++	"encoding/hex"
++	"os"
++	"slices"
++	"strconv"
++	"strings"
++	"sync"
++	"time"
++)
++
++// A plugin page's capability is an opaque CSPRNG capability issued for one
++// page instance, not a function of its plugin spec. The manager keeps the
++// live page instances server-side: expiry, revocation, service binding and
++// one-time request nonces all live here, never in the page's URL alone.
++//
++// A page's capability authorizes repeated page-file, module and service
++// requests while the instance is alive (and an already-open SSE stream).
++// Side-effecting service requests and a new SSE connection additionally
++// carry a short-lived Request Nonce bound to the session, method and path;
++// nonces are consumed atomically by the Host. The two mechanisms are
++// deliberately distinct.
++const (
++	pageSessionTokenBytes = 32
++	pageSessionTokenLen   = pageSessionTokenBytes * 2
++	pageSessionNonceBytes = 32
++
++	pageSessionTTLEnv          = "MAGPIE_PAGE_SESSION_TTL"
++	pageSessionNonceTTL        = "MAGPIE_PAGE_NONCE_TTL"
++	pageSessionDefaultTTL      = 15 * time.Minute
++	pageSessionDefaultNonceTTL = 60 * time.Second
++
++	pageServiceNoncePath   = "_magpie/nonce"
++	pageSessionNonceHeader = "X-Magpie-Request-Nonce"
++	pageSessionNonceQuery  = "_magpie_nonce"
++)
++
++// pageNonce is one unconsumed request nonce issued for a page session.
++type pageNonce struct {
++	method    string
++	path      string
++	expiresAt time.Time
++}
++
++// pageSession is one live page or panel instance. Its token is the URL
++// capability and is never logged.
++type pageSession struct {
++	token       string
++	identity    string
++	spec        string
++	kind        string // "page" or "panel"
++	serviceID   string
++	permissions []string
++	issuedAt    time.Time
++	expiresAt   time.Time
++
++	revoked        bool
++	revokedReason  string
++	documentServed bool
++	documentLoaded bool
++	done           chan struct{}
++	nonces         map[string]pageNonce
++	timer          *time.Timer
++}
++
++type pageSessionManager struct {
++	mu         sync.Mutex
++	byIdentity map[string]*pageSession
++	byToken    map[string]*pageSession
++	now        func() time.Time
++}
++
++var pageSessions = &pageSessionManager{
++	byIdentity: map[string]*pageSession{},
++	byToken:    map[string]*pageSession{},
++	now:        time.Now,
++}
++
++func randomCapability(n int) string {
++	b := make([]byte, n)
++	if _, err := rand.Read(b); err != nil {
++		// A CSPRNG failure must never fall back to a weaker token.
++		panic("magpie page session: crypto/rand: " + err.Error())
++	}
++	return hex.EncodeToString(b)
++}
++
++func pageSessionDuration(name string, def time.Duration) time.Duration {
++	raw := strings.TrimSpace(os.Getenv(name))
++	if raw == "" {
++		return def
++	}
++	d, err := time.ParseDuration(raw)
++	if err != nil || d <= 0 {
++		return def
++	}
++	// Keep a misconfigured TTL bounded and auditable.
++	if d > 24*time.Hour {
++		return 24 * time.Hour
++	}
++	return d
++}
++
++func pageIdentity(kind, spec string, index int) string {
++	if kind == "panel" {
++		return "panel\x00" + spec + "\x00" + strconv.Itoa(index)
++	}
++	return "page\x00" + spec
++}
++
++func (s *pageSession) validAt(now time.Time) bool {
++	return s != nil && !s.revoked && now.Before(s.expiresAt)
++}
++
++func (m *pageSessionManager) revokeLocked(s *pageSession, reason string) {
++	if s == nil || s.revoked {
++		return
++	}
++	s.revoked = true
++	s.revokedReason = reason
++	if s.timer != nil {
++		s.timer.Stop()
++	}
++	if m.byIdentity[s.identity] == s {
++		delete(m.byIdentity, s.identity)
++	}
++	if m.byToken[s.token] == s {
++		delete(m.byToken, s.token)
++	}
++	s.nonces = nil
++	close(s.done)
++}
++
++func (m *pageSessionManager) expire(s *pageSession) {
++	m.mu.Lock()
++	defer m.mu.Unlock()
++	if m.byToken[s.token] == s {
++		m.revokeLocked(s, "expired")
++	}
++}
++
++func (m *pageSessionManager) issueLocked(identity, spec, kind, serviceID string, permissions []string) *pageSession {
++	if old := m.byIdentity[identity]; old != nil {
++		m.revokeLocked(old, "replaced")
++	}
++	now := m.now()
++	ttl := pageSessionDuration(pageSessionTTLEnv, pageSessionDefaultTTL)
++	s := &pageSession{
++		token:       randomCapability(pageSessionTokenBytes),
++		identity:    identity,
++		spec:        spec,
++		kind:        kind,
++		serviceID:   serviceID,
++		permissions: append([]string{}, permissions...),
++		issuedAt:    now,
++		expiresAt:   now.Add(ttl),
++		done:        make(chan struct{}),
++		nonces:      map[string]pageNonce{},
++	}
++	s.timer = time.AfterFunc(ttl, func() { m.expire(s) })
++	m.byIdentity[identity] = s
++	m.byToken[s.token] = s
++	return s
++}
++
++func (m *pageSessionManager) current(identity, spec, kind, serviceID string, permissions []string) *pageSession {
++	m.mu.Lock()
++	defer m.mu.Unlock()
++	now := m.now()
++	if s := m.byIdentity[identity]; s != nil {
++		if s.validAt(now) && s.spec == spec && s.kind == kind && s.serviceID == serviceID && slices.Equal(s.permissions, permissions) {
++			return s
++		}
++		reason := "replaced"
++		if !s.validAt(now) {
++			reason = "expired"
++		} else if s.spec != spec || s.kind != kind {
++			reason = "scope changed"
++		} else if s.serviceID != serviceID {
++			reason = "service changed"
++		} else {
++			reason = "permissions changed"
++		}
++		m.revokeLocked(s, reason)
++	}
++	return m.issueLocked(identity, spec, kind, serviceID, permissions)
++}
++
++// navigate records a top-level document load for the page or panel
++// session tok. The first load of a page instance is allowed; a later
++// document navigation (reload) revokes that instance and issues a fresh
++// one for the same identity. Subresource and service requests do not call
++// this, so an ordinary page load keeps one session.
++func (m *pageSessionManager) navigate(tok, identity, spec, kind, serviceID string, permissions []string, requireLoaded bool) (*pageSession, bool) {
++	m.mu.Lock()
++	defer m.mu.Unlock()
++	s := m.byToken[tok]
++	now := m.now()
++	if s == nil || !s.validAt(now) || s.identity != identity || s.spec != spec || s.kind != kind || s.serviceID != serviceID {
++		if s != nil && !s.validAt(now) {
++			m.revokeLocked(s, "expired")
++		}
++		return nil, false
++	}
++	if !s.documentServed {
++		s.documentServed = true
++		return s, false
++	}
++	// Some webviews probe a URL twice before committing the document.
++	// Only a navigation after the page has actually loaded an asset is a
++	// reload/new instance; a probe is not allowed to burn the capability.
++	if requireLoaded && !s.documentLoaded {
++		return s, false
++	}
++	m.revokeLocked(s, "reload")
++	return m.issueLocked(identity, spec, kind, serviceID, permissions), true
++}
++
++// markDocumentLoaded records that the current page instance has served at
++// least one asset (or service response), so a later document navigation is
++// a real reload rather than a webview probe of the initial URL.
++func (m *pageSessionManager) markDocumentLoaded(tok string) {
++	m.mu.Lock()
++	defer m.mu.Unlock()
++	if s := m.byToken[tok]; s != nil && s.validAt(m.now()) {
++		s.documentLoaded = true
++	}
++}
++
++func (m *pageSessionManager) rotate(identity, spec, kind, serviceID string, permissions []string) *pageSession {
++	m.mu.Lock()
++	defer m.mu.Unlock()
++	if old := m.byIdentity[identity]; old != nil {
++		m.revokeLocked(old, "reload")
++	}
++	return m.issueLocked(identity, spec, kind, serviceID, permissions)
++}
++
++func (m *pageSessionManager) rotateKind(kind, reason string) {
++	m.mu.Lock()
++	defer m.mu.Unlock()
++	for _, s := range m.byIdentity {
++		if s.kind == kind {
++			m.revokeLocked(s, reason)
++		}
++	}
++}
++
++func (m *pageSessionManager) revokeIdentity(identity, reason string) bool {
++	m.mu.Lock()
++	defer m.mu.Unlock()
++	s := m.byIdentity[identity]
++	if s == nil {
++		return false
++	}
++	m.revokeLocked(s, reason)
++	return true
++}
++
++func (m *pageSessionManager) revokeSpec(spec, reason string) {
++	m.mu.Lock()
++	defer m.mu.Unlock()
++	for _, s := range m.byIdentity {
++		if s.spec == spec {
++			m.revokeLocked(s, reason)
++		}
++	}
++}
++
++func (m *pageSessionManager) keep(active map[string]bool) {
++	m.mu.Lock()
++	defer m.mu.Unlock()
++	for identity, s := range m.byIdentity {
++		if !active[identity] {
++			m.revokeLocked(s, "plugin unloaded")
++		}
++	}
++}
++
++func (m *pageSessionManager) active(tok, spec, kind, serviceID string) (*pageSession, bool) {
++	m.mu.Lock()
++	defer m.mu.Unlock()
++	s := m.byToken[tok]
++	if s == nil {
++		return nil, false
++	}
++	if !s.validAt(m.now()) {
++		m.revokeLocked(s, "expired")
++		return nil, false
++	}
++	if s.spec != spec || s.kind != kind || s.serviceID != serviceID {
++		return nil, false
++	}
++	return s, true
++}
++
++func (m *pageSessionManager) issueNonce(tok, spec, serviceID, method, path string) (string, time.Time, bool) {
++	m.mu.Lock()
++	defer m.mu.Unlock()
++	s := m.byToken[tok]
++	now := m.now()
++	if s == nil || !s.validAt(now) {
++		if s != nil {
++			m.revokeLocked(s, "expired")
++		}
++		return "", time.Time{}, false
++	}
++	if s.spec != spec || s.kind != "page" || s.serviceID != serviceID {
++		return "", time.Time{}, false
++	}
++	ttl := pageSessionDuration(pageSessionNonceTTL, pageSessionDefaultNonceTTL)
++	if left := s.expiresAt.Sub(now); left < ttl {
++		ttl = left
++	}
++	if ttl <= 0 {
++		return "", time.Time{}, false
++	}
++	for k, n := range s.nonces {
++		if !now.Before(n.expiresAt) {
++			delete(s.nonces, k)
++		}
++	}
++	nonce := randomCapability(pageSessionNonceBytes)
++	expiresAt := now.Add(ttl)
++	s.nonces[nonce] = pageNonce{method: strings.ToUpper(method), path: path, expiresAt: expiresAt}
++	return nonce, expiresAt, true
++}
++
++// consumeNonce validates and consumes a nonce under the manager lock, so
++// two concurrent requests carrying the same nonce cannot both pass.
++func (m *pageSessionManager) consumeNonce(tok, spec, serviceID, method, path, nonce string) bool {
++	m.mu.Lock()
++	defer m.mu.Unlock()
++	s := m.byToken[tok]
++	now := m.now()
++	if s == nil || !s.validAt(now) {
++		if s != nil {
++			m.revokeLocked(s, "expired")
++		}
++		return false
++	}
++	if s.spec != spec || s.kind != "page" || s.serviceID != serviceID {
++		return false
++	}
++	n, ok := s.nonces[nonce]
++	if !ok {
++		return false
++	}
++	// Consume before comparing binding fields: a mismatched nonce is dead
++	// too, never reusable for probing another method or path.
++	delete(s.nonces, nonce)
++	if !now.Before(n.expiresAt) {
++		return false
++	}
++	return n.method == strings.ToUpper(method) && n.path == path
++}
++
++// pageSessionHandle exposes only what the proxy needs to cancel a stream
++// when its session is revoked or expires.
++type pageSessionHandle struct {
++	done <-chan struct{}
++}
++
++func (s *pageSession) handle() pageSessionHandle {
++	return pageSessionHandle{done: s.done}
++}
+diff --git a/internal/gui/pagesession_test.go b/internal/gui/pagesession_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..d41187e9a220c18ee23835b2acbcab32095bf1b9
+--- /dev/null
++++ b/internal/gui/pagesession_test.go
+@@ -0,0 +1,903 @@
++package gui
++
++import (
++	"bufio"
++	"bytes"
++	"encoding/json"
++	"io"
++	"log"
++	"net/http"
++	"net/http/httptest"
++	"net/url"
++	"os"
++	"path/filepath"
++	"strconv"
++	"strings"
++	"sync"
++	"sync/atomic"
++	"testing"
++	"time"
++
++	"github.com/yetone/magpie/internal/settings"
++)
++
++func resetPageSessions(t *testing.T) {
++	t.Helper()
++	pageSessions.mu.Lock()
++	for _, s := range pageSessions.byIdentity {
++		pageSessions.revokeLocked(s, "test reset")
++	}
++	pageSessions.mu.Unlock()
++	t.Cleanup(func() {
++		pageSessions.mu.Lock()
++		for _, s := range pageSessions.byIdentity {
++			pageSessions.revokeLocked(s, "test cleanup")
++		}
++		pageSessions.mu.Unlock()
++	})
++}
++
++func newTestSessionManager(t *testing.T) *pageSessionManager {
++	t.Helper()
++	m := &pageSessionManager{byIdentity: map[string]*pageSession{}, byToken: map[string]*pageSession{}, now: time.Now}
++	t.Cleanup(func() {
++		m.mu.Lock()
++		for _, s := range m.byIdentity {
++			m.revokeLocked(s, "test cleanup")
++		}
++		m.mu.Unlock()
++	})
++	return m
++}
++
++func TestPageSessionManagerCapabilityLifecycle(t *testing.T) {
++	m := newTestSessionManager(t)
++	t.Setenv(pageSessionTTLEnv, "1h")
++	clock := time.Now()
++	m.now = func() time.Time { return clock }
++
++	s := m.current("page\x00spec1", "spec1", "page", "111", []string{"read:a"})
++	if pageSessionTokenLen != 64 || len(s.token) != pageSessionTokenLen {
++		t.Fatalf("capability length %d (constant %d), want 64 hex chars", len(s.token), pageSessionTokenLen)
++	}
++	if _, err := strconv.ParseUint(s.token[:16], 16, 64); err != nil {
++		t.Fatalf("capability is not CSPRNG hex: %q", s.token)
++	}
++	if again := m.current("page\x00spec1", "spec1", "page", "111", []string{"read:a"}); again != s {
++		t.Fatal("an active unchanged page session was not reused")
++	}
++	changed := m.current("page\x00spec1", "spec1", "page", "111", []string{"read:b"})
++	if changed == s || changed.token == s.token {
++		t.Fatal("a permission change did not replace the session")
++	}
++	if _, ok := m.active(s.token, "spec1", "page", "111"); ok {
++		t.Fatal("old token stayed active after permission change")
++	}
++	before := changed.token
++	rotated := m.rotate("page\x00spec1", "spec1", "page", "111", []string{"read:b"})
++	if rotated.token == before {
++		t.Fatal("reload reuse capability")
++	}
++	if _, ok := m.active(before, "spec1", "page", "111"); ok {
++		t.Fatal("old token stayed active after rotation")
++	}
++	if _, ok := m.active(rotated.token, "spec2", "page", "111"); ok {
++		t.Fatal("token accepted for another spec")
++	}
++	if _, ok := m.active(rotated.token, "spec1", "panel", ""); ok {
++		t.Fatal("token accepted for another kind")
++	}
++	other := m.current("page\x00spec2", "spec2", "page", "222", nil)
++	if other.token == rotated.token {
++		t.Fatal("two page instances share a capability")
++	}
++	if _, ok := m.active(other.token, "spec2", "page", "222"); !ok {
++		t.Fatal("second page instance is not active")
++	}
++	m.keep(map[string]bool{"page\x00spec1": true})
++	if _, ok := m.active(other.token, "spec2", "page", "222"); ok {
++		t.Fatal("unloaded plugin's session stayed active")
++	}
++	// expiry is enforced from the host clock, not only by the timer
++	clock = clock.Add(2 * time.Hour)
++	if _, ok := m.active(rotated.token, "spec1", "page", "111"); ok {
++		t.Fatal("expired session stayed active")
++	}
++	if s := m.current("page\x00spec1", "spec1", "page", "111", []string{"read:b"}); s == rotated {
++		t.Fatal("expired session was reused")
++	}
++}
++
++func TestPageSessionRestartIsolatesTokens(t *testing.T) {
++	m1 := newTestSessionManager(t)
++	t.Setenv(pageSessionTTLEnv, "1h")
++	old := m1.current("page\x00spec1", "spec1", "page", "111", nil)
++	m2 := newTestSessionManager(t)
++	if _, ok := m2.active(old.token, "spec1", "page", "111"); ok {
++		t.Fatal("a token from a previous host process stayed active")
++	}
++	fresh := m2.current("page\x00spec1", "spec1", "page", "111", nil)
++	if fresh.token == old.token {
++		t.Fatal("restart reused a page capability")
++	}
++}
++
++func TestPageSessionNonceAtomicAndBinding(t *testing.T) {
++	m := newTestSessionManager(t)
++	t.Setenv(pageSessionTTLEnv, "1h")
++	t.Setenv(pageSessionNonceTTL, "1m")
++	clock := time.Now()
++	m.now = func() time.Time { return clock }
++	s := m.current("page\x00spec1", "spec1", "page", "111", nil)
++
++	nonce, exp, ok := m.issueNonce(s.token, "spec1", "111", "POST", "/api/chat")
++	if !ok || len(nonce) != 64 || time.Until(exp) <= 0 {
++		t.Fatalf("issued nonce %q, %v, %v", nonce, exp, ok)
++	}
++	var wins atomic.Int32
++	var wg sync.WaitGroup
++	for i := 0; i < 32; i++ {
++		wg.Add(1)
++		go func() {
++			defer wg.Done()
++			if m.consumeNonce(s.token, "spec1", "111", "POST", "/api/chat", nonce) {
++				wins.Add(1)
++			}
++		}()
++	}
++	wg.Wait()
++	if wins.Load() != 1 {
++		t.Fatalf("nonce consumed %d times, want exactly once", wins.Load())
++	}
++	if m.consumeNonce(s.token, "spec1", "111", "POST", "/api/chat", nonce) {
++		t.Fatal("replayed nonce accepted")
++	}
++
++	// method and path are part of the nonce binding, and a mismatch still
++	// consumes the nonce rather than leaving it as a reusable probe
++	n, _, ok := m.issueNonce(s.token, "spec1", "111", "POST", "/api/chat")
++	if !ok {
++		t.Fatal("issue nonce")
++	}
++	if m.consumeNonce(s.token, "spec1", "111", "POST", "/other", n) {
++		t.Fatal("nonce accepted for another path")
++	}
++	if m.consumeNonce(s.token, "spec1", "111", "POST", "/api/chat", n) {
++		t.Fatal("mismatched nonce was reusable")
++	}
++	n, _, _ = m.issueNonce(s.token, "spec1", "111", "POST", "/api/chat")
++	if m.consumeNonce(s.token, "spec1", "111", "DELETE", "/api/chat", n) {
++		t.Fatal("nonce accepted for another method")
++	}
++	if m.consumeNonce(s.token, "spec2", "111", "POST", "/api/chat", n) {
++		t.Fatal("nonce accepted for another spec")
++	}
++	if m.consumeNonce(s.token, "spec1", "222", "POST", "/api/chat", n) {
++		t.Fatal("nonce accepted for another service")
++	}
++
++	n, _, _ = m.issueNonce(s.token, "spec1", "111", "POST", "/api/chat")
++	other := m.current("page\x00spec2", "spec2", "page", "222", nil)
++	if m.consumeNonce(other.token, "spec2", "222", "POST", "/api/chat", n) {
++		t.Fatal("nonce accepted for another session")
++	}
++	if !m.consumeNonce(s.token, "spec1", "111", "POST", "/api/chat", n) {
++		t.Fatal("another session's probe consumed this session's nonce")
++	}
++
++	n, _, _ = m.issueNonce(s.token, "spec1", "111", "POST", "/api/chat")
++	clock = clock.Add(2 * time.Minute)
++	if m.consumeNonce(s.token, "spec1", "111", "POST", "/api/chat", n) {
++		t.Fatal("expired nonce accepted")
++	}
++
++	// nonces belong to a live page session; a panel or an expired session
++	// cannot issue them
++	panel := m.current("panel\x00spec1\x000", "spec1", "panel", "", nil)
++	if _, _, ok := m.issueNonce(panel.token, "spec1", "", "POST", "/x"); ok {
++		t.Fatal("panel issued a page service nonce")
++	}
++	clock = clock.Add(2 * time.Hour)
++	if _, _, ok := m.issueNonce(s.token, "spec1", "111", "POST", "/api/chat"); ok {
++		t.Fatal("expired session issued a nonce")
++	}
++}
++
++func TestPageSessionManagerPrunesExpiredState(t *testing.T) {
++	m := newTestSessionManager(t)
++	t.Setenv(pageSessionTTLEnv, "1h")
++	t.Setenv(pageSessionNonceTTL, "1m")
++	clock := time.Now()
++	m.now = func() time.Time { return clock }
++	s := m.current("page\x00spec1", "spec1", "page", "111", nil)
++	old, _, ok := m.issueNonce(s.token, "spec1", "111", "POST", "/echo")
++	if !ok {
++		t.Fatal("issue nonce")
++	}
++	// issuing a nonce after the old one expired prunes it from the session
++	clock = clock.Add(2 * time.Minute)
++	fresh, _, ok := m.issueNonce(s.token, "spec1", "111", "POST", "/echo")
++	if !ok {
++		t.Fatal("issue fresh nonce")
++	}
++	m.mu.Lock()
++	_, oldKept := s.nonces[old]
++	_, freshKept := s.nonces[fresh]
++	nonceCount := len(s.nonces)
++	m.mu.Unlock()
++	if oldKept || !freshKept || nonceCount != 1 {
++		t.Fatalf("nonce pruning: old kept=%v fresh kept=%v count=%d", oldKept, freshKept, nonceCount)
++	}
++	// revocation removes both token/identity maps, drops nonces, and closes streams
++	m.mu.Lock()
++	m.revokeLocked(s, "closed")
++	identityCount, tokenCount := len(m.byIdentity), len(m.byToken)
++	m.mu.Unlock()
++	if identityCount != 0 || tokenCount != 0 || len(s.nonces) != 0 {
++		t.Fatalf("revocation retained session state: identities=%d tokens=%d nonces=%d", identityCount, tokenCount, len(s.nonces))
++	}
++	select {
++	case <-s.done:
++	default:
++		t.Fatal("revocation did not close the session done channel")
++	}
++
++	// the host timer also removes an expired session without a later request
++	t.Setenv(pageSessionTTLEnv, "30ms")
++	timed := newTestSessionManager(t)
++	expiring := timed.current("page\x00spec2", "spec2", "page", "222", nil)
++	deadline := time.Now().Add(2 * time.Second)
++	for {
++		timed.mu.Lock()
++		_, tokenKept := timed.byToken[expiring.token]
++		_, identityKept := timed.byIdentity["page\x00spec2"]
++		timed.mu.Unlock()
++		if !tokenKept && !identityKept {
++			break
++		}
++		if time.Now().After(deadline) {
++			t.Fatal("expired session was not cleaned up by its timer")
++		}
++		time.Sleep(5 * time.Millisecond)
++	}
++}
++
++func sessionSetup(t *testing.T) (*fakeService, http.Handler, pluginPage, *httptest.Server) {
++	t.Helper()
++	resetPageSessions(t)
++	f := newFakeService(t)
++	servicePlugins(t, `{"port": `+strconv.Itoa(f.port)+`}`, nil)
++	t.Setenv("MAGPIE_ADDR", "127.0.0.1:3425")
++	h := serviceMux(true)
++	p := listed(t, h)
++	srv := httptest.NewServer(h)
++	t.Cleanup(srv.Close)
++	return f, h, p, srv
++}
++
++func serviceBase(srv *httptest.Server, p pluginPage) string {
++	return srv.URL + strings.TrimSuffix(p.URL, "index.html") + pageServicePath
++}
++
++func decodeNonce(t *testing.T, client *http.Client, base, method, path string) string {
++	t.Helper()
++	req, _ := http.NewRequest("GET", base+pageServiceNoncePath+"?method="+url.QueryEscape(method)+"&path="+url.QueryEscape(path), nil)
++	req.Header.Set("Origin", "null")
++	res, err := client.Do(req)
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer res.Body.Close()
++	var out struct {
++		Nonce     string `json:"nonce"`
++		ExpiresAt string `json:"expiresAt"`
++	}
++	if res.StatusCode != 200 || json.NewDecoder(res.Body).Decode(&out) != nil || len(out.Nonce) != 64 || out.ExpiresAt == "" {
++		b, _ := io.ReadAll(res.Body)
++		t.Fatalf("nonce endpoint: %d %s %q", res.StatusCode, out, b)
++	}
++	if got := res.Header.Get("Access-Control-Allow-Origin"); got != "null" {
++		t.Fatalf("nonce endpoint CORS for sandboxed page: %q, want null", got)
++	}
++	return out.Nonce
++}
++
++func TestPluginPageSessionLifecycleAndNonceHTTP(t *testing.T) {
++	f, h, p, srv := sessionSetup(t)
++	client := srv.Client()
++
++	pageURL := srv.URL + p.URL
++	res, err := client.Get(pageURL)
++	if err != nil || res.StatusCode != 200 {
++		t.Fatalf("page: %v %v", res, err)
++	}
++	res.Body.Close()
++	if len(pageTokenFromURL(p.URL)) != pageSessionTokenLen {
++		t.Fatalf("page capability length in %q", p.URL)
++	}
++
++	// explicit open is a refresh: it issues a new page instance and
++	// revokes the old capability
++	openBody := `{"spec":` + quoteJSON(p.Spec) + `,"key":` + quoteJSON(p.Key) + `}`
++	res, err = client.Post(srv.URL+"/api/plugin-pages/open", "application/json", strings.NewReader(openBody))
++	if err != nil || res.StatusCode != 200 {
++		t.Fatalf("open page: %v %v", res, err)
++	}
++	var p2 pluginPage
++	if err := json.NewDecoder(res.Body).Decode(&p2); err != nil {
++		t.Fatal(err)
++	}
++	res.Body.Close()
++	if p2.URL == "" || p2.URL == p.URL {
++		t.Fatalf("page open reused the old capability URL: %q", p2.URL)
++	}
++	if res, err := client.Get(pageURL); err != nil || res.StatusCode != 404 {
++		t.Fatalf("old page capability: %v %v, want 404", res, err)
++	}
++	if res, err := client.Get(srv.URL + p2.URL); err != nil || res.StatusCode != 200 {
++		t.Fatalf("new page capability: %v %v, want 200", res, err)
++	}
++	p = p2
++	base := serviceBase(srv, p)
++
++	// safe reads need no nonce; a side-effecting request needs one
++	if res, err := client.Get(base + "echo"); err != nil || res.StatusCode != 200 {
++		t.Fatalf("safe service GET: %v %v", res, err)
++	}
++	post := func(path, nonce string) (*http.Response, error) {
++		req, _ := http.NewRequest("POST", base+path, strings.NewReader("{}"))
++		req.Header.Set("Origin", "null")
++		if nonce != "" {
++			req.Header.Set(pageSessionNonceHeader, nonce)
++		}
++		return client.Do(req)
++	}
++	if res, err := post("echo", ""); err != nil || res.StatusCode != 403 {
++		t.Fatalf("POST without nonce: %v %v, want 403", res, err)
++	}
++	n := decodeNonce(t, client, base, "POST", "/echo")
++	if res, err := post("echo", n); err != nil || res.StatusCode != 200 {
++		t.Fatalf("POST with nonce: %v %v, want 200", res, err)
++	}
++	if res, err := post("echo", n); err != nil || res.StatusCode != 403 {
++		t.Fatalf("replayed nonce: %v %v, want 403", res, err)
++	}
++
++	// wrong path/method rejects and consumes the nonce
++	n = decodeNonce(t, client, base, "POST", "/echo")
++	if res, err := post("other", n); err != nil || res.StatusCode != 403 {
++		t.Fatalf("nonce for another path: %v %v, want 403", res, err)
++	}
++	if res, err := post("echo", n); err != nil || res.StatusCode != 403 {
++		t.Fatalf("mismatched nonce reused: %v %v, want 403", res, err)
++	}
++	n = decodeNonce(t, client, base, "GET", "/echo")
++	if res, err := post("echo", n); err != nil || res.StatusCode != 403 {
++		t.Fatalf("nonce for another method: %v %v, want 403", res, err)
++	}
++
++	// concurrent requests carrying one nonce: exactly one passes
++	n = decodeNonce(t, client, base, "POST", "/echo")
++	var wins atomic.Int32
++	var wg sync.WaitGroup
++	for i := 0; i < 16; i++ {
++		wg.Add(1)
++		go func() {
++			defer wg.Done()
++			res, err := post("echo", n)
++			if err != nil {
++				return
++			}
++			defer res.Body.Close()
++			if res.StatusCode == 200 {
++				wins.Add(1)
++			}
++		}()
++	}
++	wg.Wait()
++	if wins.Load() != 1 {
++		t.Fatalf("concurrent same nonce successes %d, want 1", wins.Load())
++	}
++
++	// close revokes the active page session; open issues a fresh one
++	body := `{"spec":` + quoteJSON(p.Spec) + `,"key":` + quoteJSON(p.Key) + `}`
++	if res, err := client.Post(srv.URL+"/api/plugin-pages/close", "application/json", strings.NewReader(body)); err != nil || res.StatusCode != 200 {
++		t.Fatalf("close page: %v %v", res, err)
++	}
++	if res, err := client.Get(srv.URL + p.URL); err != nil || res.StatusCode != 404 {
++		t.Fatalf("closed page capability: %v %v, want 404", res, err)
++	}
++	res, err = client.Post(srv.URL+"/api/plugin-pages/open", "application/json", strings.NewReader(body))
++	if err != nil || res.StatusCode != 200 {
++		t.Fatalf("open page: %v %v", res, err)
++	}
++	var reopened pluginPage
++	if err := json.NewDecoder(res.Body).Decode(&reopened); err != nil {
++		t.Fatal(err)
++	}
++	res.Body.Close()
++	if reopened.URL == "" || pageTokenFromURL(reopened.URL) == pageTokenFromURL(p.URL) {
++		t.Fatalf("open did not issue a fresh page token: %+v (old %s)", reopened, p.URL)
++	}
++	if res, err := client.Get(srv.URL + reopened.URL); err != nil || res.StatusCode != 200 {
++		t.Fatalf("reopened page: %v %v", res, err)
++	}
++
++	// SSE consumes its one opening nonce, keeps streaming, and ends when the
++	// page session is closed; a reconnect needs a fresh nonce
++	p = reopened
++	base = serviceBase(srv, p)
++	n = decodeNonce(t, client, base, "POST", "/api/chat")
++	req, _ := http.NewRequest("POST", base+"api/chat", strings.NewReader("{}"))
++	req.Header.Set("Origin", "null")
++	req.Header.Set("Accept", "text/event-stream")
++	req.Header.Set(pageSessionNonceHeader, n)
++	sres, err := client.Do(req)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if sres.StatusCode != 200 {
++		b, _ := io.ReadAll(sres.Body)
++		sres.Body.Close()
++		t.Fatalf("SSE open: %d %s", sres.StatusCode, b)
++	}
++	lines := make(chan string, 4)
++	go func() {
++		sc := bufio.NewScanner(sres.Body)
++		for sc.Scan() {
++			lines <- sc.Text()
++		}
++		close(lines)
++	}()
++	select {
++	case l := <-lines:
++		if l != "data: first" {
++			t.Fatalf("SSE first line %q", l)
++		}
++	case <-time.After(3 * time.Second):
++		t.Fatal("SSE first event did not arrive")
++	}
++	if _, err := client.Post(srv.URL+"/api/plugin-pages/close", "application/json", strings.NewReader(body)); err != nil {
++		t.Fatal(err)
++	}
++	select {
++	case _, ok := <-lines:
++		if ok {
++			// drain until closed
++			for range lines {
++			}
++		}
++	case <-time.After(3 * time.Second):
++		t.Fatal("SSE stayed open after page session close")
++	}
++	sres.Body.Close()
++
++	// old nonce/token are dead; a fresh open + fresh nonce reconnects
++	res, err = client.Post(srv.URL+"/api/plugin-pages/open", "application/json", strings.NewReader(body))
++	if err != nil || res.StatusCode != 200 {
++		t.Fatalf("reopen after SSE close: %v %v", res, err)
++	}
++	res.Body.Close()
++	p = listed(t, h)
++	base = serviceBase(srv, p)
++	n2 := decodeNonce(t, client, base, "POST", "/api/chat")
++	if n2 == n {
++		t.Fatal("reconnect reused nonce")
++	}
++	if res, err := post("echo", n); err != nil || res.StatusCode != 403 {
++		t.Fatalf("old nonce after reconnect: %v %v, want 403", res, err)
++	}
++	// a fresh nonce opens a new stream
++	req2, _ := http.NewRequest("POST", base+"api/chat", strings.NewReader("{}"))
++	req2.Header.Set("Origin", "null")
++	req2.Header.Set(pageSessionNonceHeader, n2)
++	sres2, err := client.Do(req2)
++	if err != nil || sres2.StatusCode != 200 {
++		t.Fatalf("SSE reconnect: %v %v", sres2, err)
++	}
++	sres2.Body.Close()
++	_ = f
++}
++
++func TestPluginPageServiceNonceBindingEdgePaths(t *testing.T) {
++	_, h, p, srv := sessionSetup(t)
++	client := srv.Client()
++	res, err := client.Get(srv.URL + p.URL)
++	if err != nil || res.StatusCode != 200 {
++		t.Fatalf("page: %v %v", res, err)
++	}
++	res.Body.Close()
++	base := serviceBase(srv, p)
++
++	// Origin: null is the browser's sandbox marker, never authentication:
++	// without a live capability the service is simply not found.
++	for _, target := range []string{
++		srv.URL + pluginPagePrefix + "bad/" + pageServicePath,
++		srv.URL + pluginPagePrefix + strings.Repeat("a", pageSessionTokenLen) + "/" + pageServicePath,
++	} {
++		req, _ := http.NewRequest("GET", target, nil)
++		req.Header.Set("Origin", "null")
++		res, err := client.Do(req)
++		if err != nil {
++			t.Fatal(err)
++		}
++		res.Body.Close()
++		if res.StatusCode != 404 {
++			t.Fatalf("Origin null without live capability: %d, want 404", res.StatusCode)
++		}
++	}
++	req, _ := http.NewRequest("GET", base+"echo", nil)
++	req.Header.Set("Origin", "https://evil.example")
++	if res, err := client.Do(req); err != nil {
++		t.Fatal(err)
++	} else {
++		res.Body.Close()
++		if res.StatusCode != http.StatusForbidden {
++			t.Fatalf("another origin: %d, want 403", res.StatusCode)
++		}
++	}
++
++	// A nonce is bound to one canonical decoded path. Encoded slashes,
++	// double encoding, dot segments and suffix variants neither borrow
++	// another path's nonce nor remain reusable after a mismatch.
++	post := func(sent, nonce string) int {
++		t.Helper()
++		req, _ := http.NewRequest("POST", base+sent, strings.NewReader("{}"))
++		req.Header.Set("Origin", "null")
++		req.Header.Set(pageSessionNonceHeader, nonce)
++		res, err := client.Do(req)
++		if err != nil {
++			t.Fatal(err)
++		}
++		res.Body.Close()
++		return res.StatusCode
++	}
++	for _, tc := range []struct{ issued, sent string }{
++		{"/echo", "echo%2F..%2Fecho"},
++		{"/echo", "echo%252F..%252Fecho"},
++		{"/echo", "echo/"},
++		{"/echo", "echo%3Fignore"},
++	} {
++		n := decodeNonce(t, client, base, "POST", tc.issued)
++		if code := post(tc.sent, n); code != http.StatusForbidden {
++			t.Errorf("mismatched path %q for nonce %q: %d, want 403", tc.sent, tc.issued, code)
++		}
++		if code := post("echo", n); code != http.StatusForbidden {
++			t.Errorf("mismatched nonce for %q stayed reusable: %d", tc.sent, code)
++		}
++	}
++
++	// A literal dot segment is redirected by the HTTP mux before the service
++	// handler sees it; it cannot reach the upstream under the original path.
++	n := decodeNonce(t, client, base, "POST", "/echo")
++	noRedirect := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error {
++		return http.ErrUseLastResponse
++	}}
++	req, _ = http.NewRequest("POST", base+"api/../echo", strings.NewReader("{}"))
++	req.Header.Set("Origin", "null")
++	req.Header.Set(pageSessionNonceHeader, n)
++	redirected, err := noRedirect.Do(req)
++	if err != nil {
++		t.Fatal(err)
++	}
++	redirected.Body.Close()
++	if redirected.StatusCode != http.StatusTemporaryRedirect {
++		t.Fatalf("dot-segment path: %d, want mux redirect 307", redirected.StatusCode)
++	}
++	if code := post("echo", n); code != 200 {
++		t.Fatalf("canonical path after mux redirect with unconsumed nonce: %d, want 200", code)
++	}
++
++	// A valid encoded path matches its canonical decoded path exactly once.
++	n = decodeNonce(t, client, base, "POST", "/api/a/b")
++	if code := post("api/a%2Fb", n); code != 200 {
++		t.Fatalf("encoded path with its canonical nonce: %d, want 200", code)
++	}
++	if code := post("api/a%2Fb", n); code != http.StatusForbidden {
++		t.Fatalf("encoded path nonce replay: %d, want 403", code)
++	}
++	_ = h
++}
++
++func TestPluginPageReloadRotatesSessionHTTP(t *testing.T) {
++	_, _, p, srv := sessionSetup(t)
++	client := srv.Client()
++	oldTok := pageTokenFromURL(p.URL)
++	first, _ := http.NewRequest("GET", srv.URL+p.URL, nil)
++	first.Header.Set("Sec-Fetch-Mode", "navigate")
++	first.Header.Set("Sec-Fetch-Dest", "iframe")
++	res, err := srv.Client().Do(first)
++	if err != nil || res.StatusCode != 200 {
++		t.Fatalf("initial page load: %v %v", res, err)
++	}
++	res.Body.Close()
++
++	// The page loaded its boot asset, so the next document navigation is a
++	// real reload rather than a webview probe of the initial URL.
++	if res, err := srv.Client().Get(srv.URL + pluginPagePrefix + oldTok + "/app.js"); err != nil || res.StatusCode != 200 {
++		t.Fatalf("page boot asset: %v %v, want 200", res, err)
++	} else {
++		res.Body.Close()
++	}
++	base := serviceBase(srv, p)
++	oldNonce := decodeNonce(t, client, base, "POST", "/api/chat")
++	req, _ := http.NewRequest("POST", base+"api/chat", strings.NewReader("{}"))
++	req.Header.Set("Origin", "null")
++	req.Header.Set("Accept", "text/event-stream")
++	req.Header.Set(pageSessionNonceHeader, oldNonce)
++	sres, err := client.Do(req)
++	if err != nil || sres.StatusCode != 200 {
++		t.Fatalf("initial SSE open: %v %v", sres, err)
++	}
++	lines := make(chan struct{}, 1)
++	go func() {
++		defer close(lines)
++		sc := bufio.NewScanner(sres.Body)
++		for sc.Scan() {
++			if sc.Text() == "data: first" {
++				lines <- struct{}{}
++				break
++			}
++		}
++	}()
++	select {
++	case <-lines:
++	case <-time.After(3 * time.Second):
++		t.Fatal("initial SSE event did not arrive")
++	}
++
++	noRedirect := *srv.Client()
++	noRedirect.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
++	reload, _ := http.NewRequest("GET", srv.URL+p.URL, nil)
++	reload.Header.Set("Sec-Fetch-Mode", "navigate")
++	reload.Header.Set("Sec-Fetch-Dest", "iframe")
++	res, err = noRedirect.Do(reload)
++	if err != nil {
++		t.Fatal(err)
++	}
++	res.Body.Close()
++	if res.StatusCode != http.StatusFound {
++		t.Fatalf("reload status %d, want 302", res.StatusCode)
++	}
++	loc := res.Header.Get("Location")
++	if !strings.HasPrefix(loc, pluginPagePrefix) || pageTokenFromURL(loc) == oldTok || len(pageTokenFromURL(loc)) != pageSessionTokenLen {
++		t.Fatalf("reload Location %q did not carry a fresh page capability", loc)
++	}
++	if res, err := noRedirect.Get(srv.URL + p.URL); err != nil || res.StatusCode != 404 {
++		t.Fatalf("old capability after reload: %v %v, want 404", res, err)
++	}
++	if res, err := noRedirect.Get(srv.URL + pluginPagePrefix + oldTok + "/" + p.file); err != nil || res.StatusCode != 404 {
++		t.Fatalf("old page file after reload: %v %v, want 404", res, err)
++	}
++	if res, err := client.Get(srv.URL + pluginPagePrefix + oldTok + "/" + pageServicePath + "echo"); err != nil || res.StatusCode != 404 {
++		t.Fatalf("old page service after reload: %v %v, want 404", res, err)
++	}
++	if res, err := noRedirect.Get(srv.URL + loc); err != nil || res.StatusCode != 200 {
++		t.Fatalf("new capability page: %v %v, want 200", res, err)
++	}
++	select {
++	case _, ok := <-lines:
++		_ = ok
++	case <-time.After(3 * time.Second):
++		t.Fatal("SSE stayed open after page reload")
++	}
++	sres.Body.Close()
++	p2 := p
++	p2.URL = loc
++	newBase := serviceBase(srv, p2)
++	if res, err := client.Post(newBase+"echo", "application/json", strings.NewReader("{}")); err != nil || res.StatusCode != 403 {
++		t.Fatalf("new session POST without nonce: %v %v, want 403", res, err)
++	}
++	if res, err := client.Get(newBase + "echo"); err != nil || res.StatusCode != 200 {
++		t.Fatalf("new session safe read: %v %v, want 200", res, err)
++	}
++}
++
++func TestPluginPageDuplicateNavigationBeforeAssetsKeepsSessionHTTP(t *testing.T) {
++	_, _, p, srv := sessionSetup(t)
++	oldTok := pageTokenFromURL(p.URL)
++	noRedirect := *srv.Client()
++	noRedirect.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
++	nav := func() *http.Response {
++		r, _ := http.NewRequest("GET", srv.URL+p.URL, nil)
++		r.Header.Set("Sec-Fetch-Mode", "navigate")
++		r.Header.Set("Sec-Fetch-Dest", "iframe")
++		res, err := noRedirect.Do(r)
++		if err != nil {
++			t.Fatal(err)
++		}
++		return res
++	}
++	first := nav()
++	first.Body.Close()
++	if first.StatusCode != http.StatusOK {
++		t.Fatalf("first navigation %d, want 200", first.StatusCode)
++	}
++	// A webview may probe the same document URL again before it loads any
++	// asset. That probe must not rotate the page capability.
++	probe := nav()
++	probe.Body.Close()
++	if probe.StatusCode != http.StatusOK {
++		t.Fatalf("duplicate pre-load navigation %d, want 200", probe.StatusCode)
++	}
++	if pageTokenFromURL(probe.Request.URL.Path) != oldTok {
++		t.Fatalf("pre-load probe rotated capability to %q", pageTokenFromURL(probe.Request.URL.Path))
++	}
++}
++
++func TestPluginPageServiceNavigationRotatesSessionHTTP(t *testing.T) {
++	_, _, p, srv := sessionSetup(t)
++	oldTok := pageTokenFromURL(p.URL)
++	// The boot page loads first (its browser document navigation).
++	first, _ := http.NewRequest("GET", srv.URL+p.URL, nil)
++	first.Header.Set("Sec-Fetch-Mode", "navigate")
++	first.Header.Set("Sec-Fetch-Dest", "iframe")
++	if res, err := srv.Client().Do(first); err != nil || res.StatusCode != 200 {
++		t.Fatalf("initial page load: %v %v", res, err)
++	} else {
++		res.Body.Close()
++	}
++	serviceURL := srv.URL + pluginPagePrefix + oldTok + "/" + pageServicePath
++	// Plain HTTP clients (curl/health checks) are not browser navigations.
++	if res, err := srv.Client().Get(serviceURL); err != nil || res.StatusCode != 200 {
++		t.Fatalf("plain service root: %v %v, want 200", res, err)
++	} else {
++		res.Body.Close()
++	}
++	// The page's boot navigates its frame to the service root; that is a
++	// new page document and rotates the capability.
++	noRedirect := *srv.Client()
++	noRedirect.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
++	nav, _ := http.NewRequest("GET", serviceURL, nil)
++	nav.Header.Set("Sec-Fetch-Mode", "navigate")
++	nav.Header.Set("Sec-Fetch-Dest", "iframe")
++	res, err := noRedirect.Do(nav)
++	if err != nil {
++		t.Fatal(err)
++	}
++	res.Body.Close()
++	if res.StatusCode != http.StatusFound {
++		t.Fatalf("service navigation status %d, want 302", res.StatusCode)
++	}
++	loc := res.Header.Get("Location")
++	newTok := pageTokenFromURL(loc)
++	if !strings.HasPrefix(loc, pluginPagePrefix+newTok+"/"+pageServicePath) || newTok == oldTok || len(newTok) != pageSessionTokenLen {
++		t.Fatalf("service navigation Location %q did not carry a fresh page capability", loc)
++	}
++	if res, err := noRedirect.Get(srv.URL + pluginPagePrefix + oldTok + "/" + pageServicePath); err != nil || res.StatusCode != 404 {
++		t.Fatalf("old service capability after navigation: %v %v, want 404", res, err)
++	}
++	if res, err := srv.Client().Get(srv.URL + loc); err != nil || res.StatusCode != 200 {
++		t.Fatalf("new service capability: %v %v, want 200", res, err)
++	} else {
++		res.Body.Close()
++	}
++}
++
++func TestPluginPageSessionExpiryHTTP(t *testing.T) {
++	resetPageSessions(t)
++	t.Setenv(pageSessionTTLEnv, "120ms")
++	f := newFakeService(t)
++	servicePlugins(t, `{"port": `+strconv.Itoa(f.port)+`}`, nil)
++	t.Setenv("MAGPIE_ADDR", "127.0.0.1:3425")
++	h := serviceMux(true)
++	p := listed(t, h)
++	srv := httptest.NewServer(h)
++	t.Cleanup(srv.Close)
++	client := srv.Client()
++	if res, err := client.Get(srv.URL + p.URL); err != nil || res.StatusCode != 200 {
++		t.Fatalf("fresh page: %v %v", res, err)
++	}
++	time.Sleep(250 * time.Millisecond)
++	if res, err := client.Get(srv.URL + p.URL); err != nil || res.StatusCode != 404 {
++		t.Fatalf("expired page capability: %v %v, want 404", res, err)
++	}
++}
++
++func TestPluginPageSessionTwoPagesAndUnload(t *testing.T) {
++	resetPageSessions(t)
++	f := newFakeService(t)
++	servicePlugins(t, `{"port": `+strconv.Itoa(f.port)+`}`, nil)
++	// copy the hosted page plugin to a second plugin on the same service
++	on := filepath.Join(os.Getenv("HOME"), "src", "chat")
++	second := filepath.Join(filepath.Dir(on), "chat-two")
++	if err := os.CopyFS(second, os.DirFS(on)); err != nil {
++		t.Fatal(err)
++	}
++	pkgPath := filepath.Join(second, "package.json")
++	pkg, _ := os.ReadFile(pkgPath)
++	if err := os.WriteFile(pkgPath, bytes.Replace(pkg, []byte(`"page-chat"`), []byte(`"page-chat-two"`), 1), 0o644); err != nil {
++		t.Fatal(err)
++	}
++	b, _ := json.Marshal(map[string]any{"plugins": []map[string]any{{"spec": on}, {"spec": second}}})
++	if err := os.WriteFile(filepath.Join(settings.Dir(), "plugins.json"), b, 0o644); err != nil {
++		t.Fatal(err)
++	}
++	t.Setenv("MAGPIE_ADDR", "127.0.0.1:3425")
++	h := serviceMux(true)
++	var pages []pluginPage
++	w := do(h, httptest.NewRequest("GET", "/api/plugin-pages", nil))
++	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &pages) != nil || len(pages) != 2 {
++		t.Fatalf("two pages: %d %s", w.Code, w.Body)
++	}
++	a, bpage := pages[0], pages[1]
++	if pageTokenFromURL(a.URL) == pageTokenFromURL(bpage.URL) {
++		t.Fatal("two pages share a session token")
++	}
++	srv := httptest.NewServer(h)
++	t.Cleanup(srv.Close)
++	client := srv.Client()
++	for _, p := range []pluginPage{a, bpage} {
++		if res, err := client.Get(srv.URL + p.URL); err != nil || res.StatusCode != 200 {
++			t.Fatalf("page %s: %v %v", p.Name, res, err)
++		}
++	}
++	// closing one page leaves the other untouched
++	body := `{"spec":` + quoteJSON(a.Spec) + `,"key":` + quoteJSON(a.Key) + `}`
++	if res, err := client.Post(srv.URL+"/api/plugin-pages/close", "application/json", strings.NewReader(body)); err != nil || res.StatusCode != 200 {
++		t.Fatalf("close first: %v %v", res, err)
++	}
++	if res, err := client.Get(srv.URL + a.URL); err != nil || res.StatusCode != 404 {
++		t.Fatalf("closed first page: %v %v, want 404", res, err)
++	}
++	if res, err := client.Get(srv.URL + bpage.URL); err != nil || res.StatusCode != 200 {
++		t.Fatalf("second page after first closed: %v %v, want 200", res, err)
++	}
++	// unloading the plugin revokes its page session too
++	b, _ = json.Marshal(map[string]any{"plugins": []map[string]any{{"spec": on}}})
++	if err := os.WriteFile(filepath.Join(settings.Dir(), "plugins.json"), b, 0o644); err != nil {
++		t.Fatal(err)
++	}
++	w = do(h, httptest.NewRequest("GET", "/api/plugin-pages", nil))
++	if w.Code != 200 {
++		t.Fatalf("list after unload: %d", w.Code)
++	}
++	if res, err := client.Get(srv.URL + bpage.URL); err != nil || res.StatusCode != 404 {
++		t.Fatalf("unloaded plugin's page: %v %v, want 404", res, err)
++	}
++}
++
++func TestPageSessionLogRedaction(t *testing.T) {
++	resetPageSessions(t)
++	f := newFakeService(t)
++	servicePlugins(t, `{"port": `+strconv.Itoa(f.port)+`}`, nil)
++	t.Setenv("MAGPIE_ADDR", "127.0.0.1:3425")
++	h := serviceMux(true)
++	p := listed(t, h)
++	srv := httptest.NewServer(h)
++	t.Cleanup(srv.Close)
++	client := srv.Client()
++	base := serviceBase(srv, p)
++	nonce := decodeNonce(t, client, base, "POST", "/echo")
++
++	// close the plugin service, then use the valid nonce so the proxy logs
++	// an upstream failure. Neither the page capability nor the nonce may
++	// appear in that log.
++	f.srv.Close()
++	var buf bytes.Buffer
++	oldOut := log.Writer()
++	log.SetOutput(&buf)
++	defer log.SetOutput(oldOut)
++	req, _ := http.NewRequest("POST", base+"echo", strings.NewReader("{}"))
++	req.Header.Set("Origin", "null")
++	req.Header.Set(pageSessionNonceHeader, nonce)
++	res, err := client.Do(req)
++	if err == nil {
++		res.Body.Close()
++	}
++	tok := pageTokenFromURL(p.URL)
++	if tok == "" || strings.Contains(buf.String(), tok) || strings.Contains(buf.String(), nonce) {
++		t.Fatalf("log leaked page token or nonce: %q", buf.String())
++	}
++}
++
++func quoteJSON(s string) string {
++	b, _ := json.Marshal(s)
++	return string(b)
++}
++
++func pageTokenFromURL(u string) string {
++	rest := strings.TrimPrefix(u, pluginPagePrefix)
++	tok, _, _ := strings.Cut(rest, "/")
++	return tok
++}
+diff --git a/internal/gui/pluginpage.go b/internal/gui/pluginpage.go
+index 9a2cad6f251be4563d8b3b2e962f769e59a6bf36..7b9e6a392fef35b6fbcace4784daa9cedba6bafe 100644
+--- a/internal/gui/pluginpage.go
++++ b/internal/gui/pluginpage.go
+@@ -4,10 +4,7 @@ import (
+ 	"cmp"
+ 	"context"
+ 	"crypto/hmac"
+-	"crypto/rand"
+-	"crypto/sha256"
+ 	_ "embed"
+-	"encoding/hex"
+ 	"encoding/json"
+ 	"errors"
+ 	"fmt"
+@@ -51,22 +48,6 @@ const pluginBridgePath = "_magpie/bridge.js"
+ //go:embed pagebridge.js
+ var pageBridgeJS []byte
+ 
+-// pageSecret keys this run's tokens: a token from an earlier run, or one
+-// made up, serves nothing.
+-var pageSecret = func() []byte {
+-	b := make([]byte, 32)
+-	if _, err := rand.Read(b); err != nil {
+-		panic(err)
+-	}
+-	return b
+-}()
+-
+-func pageToken(spec string) string {
+-	m := hmac.New(sha256.New, pageSecret)
+-	m.Write([]byte(spec))
+-	return hex.EncodeToString(m.Sum(nil)[:16])
+-}
+-
+ // pluginPage is a plugin's page, of a plugin that is on.
+ type pluginPage struct {
+ 	Spec  string `json:"spec"`
+@@ -90,7 +71,9 @@ type pluginPage struct {
+ 	Service string `json:"service,omitempty"`
+ 	// KeepAlive keeps its frame while the reader is on another page
+ 	// (plugin.PageSpec); else the window lets it go after a while hidden
+-	KeepAlive bool `json:"keepAlive,omitempty"`
++	KeepAlive bool   `json:"keepAlive,omitempty"`
++	identity  string // the page instance's session identity
++	iconRel   string // its icon, relative to dir
+ 	token     string
+ 	dir       string
+ 	file      string // its HTML, relative to dir, with forward slashes
+@@ -124,6 +107,7 @@ type pluginPanel struct {
+ 	// provider's editor. Marvis's first-line panel was in every provider's
+ 	// editor, Kimi's among them, and in none of Marvis's own (11-21).
+ 	Providers []string `json:"providers,omitempty"`
++	identity  string
+ 	token     string
+ 	dir       string
+ 	file      string
+@@ -177,10 +161,9 @@ func windowParts() (pages []pluginPage, panels []pluginPanel) {
+ 			reads = []string{}
+ 		}
+ 		if spec := w.Page; spec != nil {
+-			tok := pageToken(e.Spec)
+ 			rel, _ := filepath.Rel(spec.Dir, spec.File)
+-			p := pluginPage{Spec: e.Spec, Name: name, Key: key, Title: spec.Title, Titles: spec.Titles, Reads: reads, token: tok, dir: spec.Dir,
+-				URL: pluginPagePrefix + tok + "/" + filepath.ToSlash(rel), file: filepath.ToSlash(rel), hosted: !only, options: e.Options, KeepAlive: spec.KeepAlive}
++			p := pluginPage{Spec: e.Spec, Name: name, Key: key, Title: spec.Title, Titles: spec.Titles, Reads: reads, identity: pageIdentity("page", e.Spec, 0), dir: spec.Dir,
++				file: filepath.ToSlash(rel), hosted: !only, options: e.Options, KeepAlive: spec.KeepAlive}
+ 			if !only {
+ 				p.service = spec.Service
+ 			}
+@@ -188,7 +171,7 @@ func windowParts() (pages []pluginPage, panels []pluginPanel) {
+ 				p.Title = cmp.Or(plugin.InstalledName(e.Spec), plugin.ShortName(name))
+ 			}
+ 			if spec.Icon != "" {
+-				p.Icon = pluginPagePrefix + tok + "/" + spec.Icon
++				p.iconRel = spec.Icon
+ 			}
+ 			if r := spec.Replaces; r != "" && !replaced[r] {
+ 				replaced[r] = true
+@@ -205,10 +188,9 @@ func windowParts() (pages []pluginPage, panels []pluginPanel) {
+ 			pages = append(pages, p)
+ 		}
+ 		for i, spec := range w.Panels {
+-			tok := pageToken(e.Spec + "\x00panel\x00" + strconv.Itoa(i))
+ 			rel, _ := filepath.Rel(spec.Dir, spec.File)
+ 			p := pluginPanel{Spec: e.Spec, Name: name, Key: fmt.Sprintf("%s-%d", key, i), Slot: spec.Slot, Title: spec.Title, Titles: spec.Titles, Reads: reads,
+-				token: tok, dir: spec.Dir, URL: pluginPagePrefix + tok + "/" + filepath.ToSlash(rel), file: filepath.ToSlash(rel), hosted: !only}
++				identity: pageIdentity("panel", e.Spec, i), dir: spec.Dir, file: filepath.ToSlash(rel), hosted: !only}
+ 			if p.Title == "" {
+ 				p.Title = cmp.Or(plugin.InstalledName(e.Spec), plugin.ShortName(name))
+ 			}
+@@ -218,6 +200,29 @@ func windowParts() (pages []pluginPage, panels []pluginPanel) {
+ 			panels = append(panels, p)
+ 		}
+ 	}
++	active := make(map[string]bool, len(pages)+len(panels))
++	for i := range pages {
++		active[pages[i].identity] = true
++	}
++	for i := range panels {
++		active[panels[i].identity] = true
++	}
++	pageSessions.keep(active)
++	for i := range pages {
++		p := &pages[i]
++		s := pageSessions.current(p.identity, p.Spec, "page", strconv.Itoa(p.servicePort()), p.Reads)
++		p.token = s.token
++		p.URL = pluginPagePrefix + p.token + "/" + p.file
++		if p.iconRel != "" {
++			p.Icon = pluginPagePrefix + p.token + "/" + p.iconRel
++		}
++	}
++	for i := range panels {
++		p := &panels[i]
++		s := pageSessions.current(p.identity, p.Spec, "panel", "", p.Reads)
++		p.token = s.token
++		p.URL = pluginPagePrefix + p.token + "/" + p.file
++	}
+ 	return pages, panels
+ }
+ 
+@@ -366,21 +371,42 @@ func pageHost(ctx context.Context) {
+ 
+ // servePluginPage serves a file of a plugin's page, by its token, and on
+ // a page served to a browser (web) the page's local service too.
++// isPageDocumentNavigation reports whether a browser is loading r as a
++// document (top-level or frame), rather than fetching an asset or service
++// response. Browsers send Fetch Metadata headers on such requests; plain
++// HTTP clients do not and must not rotate a page session.
++func isPageDocumentNavigation(r *http.Request) bool {
++	dest := r.Header.Get("Sec-Fetch-Dest")
++	return r.Method == http.MethodGet &&
++		strings.EqualFold(r.Header.Get("Sec-Fetch-Mode"), "navigate") &&
++		(dest == "" || dest == "document" || dest == "iframe" || dest == "frame")
++}
++
+ func servePluginPage(rw http.ResponseWriter, r *http.Request, web bool) {
+ 	rest := strings.TrimPrefix(r.URL.Path, pluginPagePrefix)
+ 	tok, rel, ok := strings.Cut(rest, "/")
+-	if !ok || len(tok) != 32 {
++	if !ok || len(tok) != pageSessionTokenLen {
+ 		http.NotFound(rw, r)
+ 		return
+ 	}
+ 	// the page's or the panel's folder, by its token
+ 	dir, entry, hosted := "", "", false
+ 	var page *pluginPage
++	var owner struct {
++		identity, spec, kind, serviceID string
++		reads                           []string
++		ok                              bool
++	}
+ 	pages, panels := windowParts()
+ 	for i, p := range pages {
+ 		if hmac.Equal([]byte(p.token), []byte(tok)) {
+ 			dir, entry, hosted = p.dir, p.file, p.hosted
+ 			page = &pages[i]
++			owner = struct {
++				identity, spec, kind, serviceID string
++				reads                           []string
++				ok                              bool
++			}{p.identity, p.Spec, "page", strconv.Itoa(p.servicePort()), p.Reads, true}
+ 		}
+ 	}
+ 	// the service's paths are never a file of the page's
+@@ -389,22 +415,87 @@ func servePluginPage(rw http.ResponseWriter, r *http.Request, web bool) {
+ 			http.NotFound(rw, r)
+ 			return
+ 		}
+-		servePageService(rw, r, page, tok)
++		sess, ok := pageSessions.active(tok, page.Spec, "page", strconv.Itoa(page.servicePort()))
++		if !ok {
++			http.NotFound(rw, r)
++			return
++		}
++		// The page's boot navigates itself to the service root, and a
++		// reload of that document is a new page instance too: rotate the
++		// capability and send the browser to the fresh service URL. Plain
++		// HTTP clients and service fetches never carry navigation headers.
++		if rel == pageServicePath && isPageDocumentNavigation(r) {
++			next, rotated := pageSessions.navigate(tok, owner.identity, owner.spec, owner.kind, owner.serviceID, owner.reads, false)
++			if next == nil {
++				http.NotFound(rw, r)
++				return
++			}
++			if rotated {
++				rw.Header().Set("Cache-Control", "no-store")
++				loc := pluginPagePrefix + next.token + "/" + pageServicePath
++				if r.URL.RawQuery != "" {
++					loc += "?" + r.URL.RawQuery
++				}
++				http.Redirect(rw, r, loc, http.StatusFound)
++				return
++			}
++		}
++		servePageService(rw, r, page, tok, sess.handle())
+ 		return
+ 	}
+ 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+ 		http.Error(rw, "method not allowed", http.StatusMethodNotAllowed)
+ 		return
+ 	}
++	if page != nil {
++		if _, ok := pageSessions.active(tok, page.Spec, "page", strconv.Itoa(page.servicePort())); !ok {
++			http.NotFound(rw, r)
++			return
++		}
++	}
+ 	for _, p := range panels {
+ 		if hmac.Equal([]byte(p.token), []byte(tok)) {
++			if _, ok := pageSessions.active(tok, p.Spec, "panel", ""); !ok {
++				http.NotFound(rw, r)
++				return
++			}
+ 			dir, entry, hosted = p.dir, p.file, p.hosted
++			owner = struct {
++				identity, spec, kind, serviceID string
++				reads                           []string
++				ok                              bool
++			}{p.identity, p.Spec, "panel", "", p.Reads, true}
+ 		}
+ 	}
+-	if dir == "" {
++	if dir == "" || !owner.ok {
+ 		http.NotFound(rw, r)
+ 		return
+ 	}
++	// A browser document reload or navigation is a new page instance:
++	// rotate the session and send the browser to its fresh capability URL.
++	// The first document load of a session is allowed through; assets,
++	// service calls, fetches and plain HTTP clients are not document
++	// navigations and never rotate.
++	if r.Method == http.MethodGet && isHTML(rel) && isPageDocumentNavigation(r) {
++		next, rotated := pageSessions.navigate(tok, owner.identity, owner.spec, owner.kind, owner.serviceID, owner.reads, true)
++		if next == nil {
++			http.NotFound(rw, r)
++			return
++		}
++		if rotated {
++			rw.Header().Set("Cache-Control", "no-store")
++			loc := pluginPagePrefix + next.token + "/" + rel
++			if r.URL.RawQuery != "" {
++				loc += "?" + r.URL.RawQuery
++			}
++			http.Redirect(rw, r, loc, http.StatusFound)
++			return
++		}
++	}
++	// A non-entry file request means the document really started loading.
++	if (r.Method == http.MethodGet || r.Method == http.MethodHead) && rel != entry {
++		pageSessions.markDocumentLoaded(tok)
++	}
+ 	// the page itself, of a plugin with a part for the host: that part is
+ 	// up before the page is (pageHost)
+ 	if hosted && rel == entry {
+@@ -518,6 +609,8 @@ func pluginPageRoutes(mux *http.ServeMux, web bool) {
+ 	// a picture a page drew, to the clipboard or to Downloads (pageimage.go)
+ 	pageImageRoutes(mux)
+ 	mux.HandleFunc("GET /api/plugin-pages", func(rw http.ResponseWriter, r *http.Request) {
++		// Listing a window's pages creates missing page instances but keeps
++		// their capabilities stable; an explicit open (below) rotates one.
+ 		out := pluginPages()
+ 		if out == nil {
+ 			out = []pluginPage{}
+@@ -630,6 +723,96 @@ func pluginPageRoutes(mux *http.ServeMux, web bool) {
+ 		}
+ 		writeJSON(rw, out)
+ 	})
++	// A page instance's explicit open and close lifecycle. Opening rotates
++	// the page or panel instance (a new capability and id, old revoked);
++	// closing revokes it immediately and makes any established SSE stream
++	// on that session stop. These are window API calls, not available to a
++	// sandboxed page (apiFramed).
++	mux.HandleFunc("POST /api/plugin-pages/close", func(rw http.ResponseWriter, r *http.Request) {
++		var in struct {
++			Spec  string `json:"spec"`
++			Key   string `json:"key"`
++			Panel bool   `json:"panel"`
++		}
++		if err := json.NewDecoder(http.MaxBytesReader(rw, r.Body, 64<<10)).Decode(&in); err != nil {
++			fail(rw, err)
++			return
++		}
++		if in.Spec == "" {
++			http.Error(rw, `send "spec"`, http.StatusBadRequest)
++			return
++		}
++		pages, panels := windowParts()
++		closed := false
++		if !in.Panel {
++			for _, p := range pages {
++				if p.Spec == in.Spec && (in.Key == "" || p.Key == in.Key) {
++					closed = pageSessions.revokeIdentity(p.identity, "closed") || closed
++				}
++			}
++		}
++		if in.Panel || in.Key != "" {
++			for _, p := range panels {
++				if p.Spec == in.Spec && (in.Key == "" || p.Key == in.Key) {
++					closed = pageSessions.revokeIdentity(p.identity, "closed") || closed
++				}
++			}
++		}
++		writeJSON(rw, map[string]any{"closed": closed})
++	})
++	mux.HandleFunc("POST /api/plugin-pages/open", func(rw http.ResponseWriter, r *http.Request) {
++		var in struct {
++			Spec  string `json:"spec"`
++			Key   string `json:"key"`
++			Panel bool   `json:"panel"`
++		}
++		if err := json.NewDecoder(http.MaxBytesReader(rw, r.Body, 64<<10)).Decode(&in); err != nil {
++			fail(rw, err)
++			return
++		}
++		if in.Spec == "" {
++			http.Error(rw, `send "spec"`, http.StatusBadRequest)
++			return
++		}
++		pages, panels := windowParts()
++		found := false
++		if !in.Panel {
++			for _, p := range pages {
++				if p.Spec == in.Spec && (in.Key == "" || p.Key == in.Key) {
++					pageSessions.rotate(p.identity, p.Spec, "page", strconv.Itoa(p.servicePort()), p.Reads)
++					found = true
++					break
++				}
++			}
++		}
++		if !found && (in.Panel || in.Key != "") {
++			for _, p := range panels {
++				if p.Spec == in.Spec && (in.Key == "" || p.Key == in.Key) {
++					pageSessions.rotate(p.identity, p.Spec, "panel", "", p.Reads)
++					found = true
++					break
++				}
++			}
++		}
++		if !found {
++			http.NotFound(rw, r)
++			return
++		}
++		pages, panels = windowParts()
++		for _, p := range pages {
++			if p.Spec == in.Spec && (in.Key == "" || p.Key == in.Key) {
++				writeJSON(rw, p)
++				return
++			}
++		}
++		for _, p := range panels {
++			if p.Spec == in.Spec && (in.Key == "" || p.Key == in.Key) {
++				writeJSON(rw, p)
++				return
++			}
++		}
++		http.NotFound(rw, r)
++	})
+ 	// what a page or a panel asked the window to read: only what its
+ 	// package declared, and never a secret
+ 	mux.HandleFunc("POST /api/plugin-pages/read", func(rw http.ResponseWriter, r *http.Request) {
+diff --git a/internal/gui/pluginpage_test.go b/internal/gui/pluginpage_test.go
+index 4255d338d05924a22d22439d882e86356965ce7c..8a09bf6e22384621ae9b7eb490003505fa1629a1 100644
+--- a/internal/gui/pluginpage_test.go
++++ b/internal/gui/pluginpage_test.go
+@@ -97,7 +97,7 @@ func do(h http.Handler, r *http.Request) *httptest.ResponseRecorder {
+ // page's folder is served, nor anything of a plugin switched off, nor
+ // anything by a token made up.
+ func TestPluginPageServedShutIn(t *testing.T) {
+-	on, off := pagePlugins(t)
++	on, _ := pagePlugins(t)
+ 	h := pageMux()
+ 	var pages []pluginPage
+ 	w := do(h, httptest.NewRequest("GET", "/api/plugin-pages", nil))
+@@ -139,7 +139,7 @@ func TestPluginPageServedShutIn(t *testing.T) {
+ 	for _, path := range []string{
+ 		pluginPagePrefix + tok + "/../package.json",
+ 		pluginPagePrefix + tok + "/link.txt",
+-		pluginPagePrefix + pageToken(off) + "/index.html",
++		pluginPagePrefix + strings.Repeat("a", pageSessionTokenLen) + "/index.html",
+ 		pluginPagePrefix + strings.Repeat("0", 32) + "/index.html",
+ 		pluginPagePrefix + tok,
+ 	} {
+diff --git a/internal/gui/pluginpanel_test.go b/internal/gui/pluginpanel_test.go
+index eff0ddd0da3022a7eef409027074c44596764382..20db5e258a1e2b83922703a2f3fed014c0901cfe 100644
+--- a/internal/gui/pluginpanel_test.go
++++ b/internal/gui/pluginpanel_test.go
+@@ -78,7 +78,7 @@ func panelPlugins(t *testing.T) (on, off, first, second string) {
+ // served by a token of its own, shut in as a page is: to its own folder,
+ // off the network, and none of a plugin switched off.
+ func TestPluginPanelsServedShutIn(t *testing.T) {
+-	on, off, _, _ := panelPlugins(t)
++	on, _, _, _ := panelPlugins(t)
+ 	h := pageMux()
+ 	var panels []pluginPanel
+ 	w := do(h, httptest.NewRequest("GET", "/api/plugin-panels", nil))
+@@ -96,7 +96,7 @@ func TestPluginPanelsServedShutIn(t *testing.T) {
+ 			t.Errorf("panel %d: %+v", i, p)
+ 		}
+ 		tok := strings.Split(strings.TrimPrefix(p.URL, pluginPagePrefix), "/")[0]
+-		if toks[tok] || tok == pageToken(on) {
++		if toks[tok] {
+ 			t.Errorf("panel %d shares a token: %s", i, tok)
+ 		}
+ 		toks[tok] = true
+@@ -127,7 +127,7 @@ func TestPluginPanelsServedShutIn(t *testing.T) {
+ 	}
+ 	// the switched-off copy's panels, by the token they would have
+ 	r := httptest.NewRequest("GET", "/", nil)
+-	r.URL.Path = pluginPagePrefix + pageToken(off+"\x00panel\x000") + "/notes.html"
++	r.URL.Path = pluginPagePrefix + strings.Repeat("a", pageSessionTokenLen) + "/notes.html"
+ 	w = httptest.NewRecorder()
+ 	servePluginPage(w, r, false)
+ 	if w.Code == 200 {
+diff --git a/internal/gui/plugins.go b/internal/gui/plugins.go
+index cc274b1b80aff23828210b3cd69285790052a1f4..9aeac0cf726363147c37eca7ad4a8c30a6c2f0b4 100644
+--- a/internal/gui/plugins.go
++++ b/internal/gui/plugins.go
+@@ -1136,6 +1136,10 @@ func pluginRoutes(mux *http.ServeMux, w Windows) {
+ 		if op := r.PathValue("op"); op == "add" || op == "update" || op == "upgrade" {
+ 			provider.HandOver(ctx, false)
+ 		}
++		// A plugin removed, turned off, or changed gives up its page and
++		// panel capabilities now, closing their open streams. Reconciling
++		// also keeps the unchanged plugins' sessions as they are.
++		windowParts()
+ 		writeJSON(rw, pluginsState(ctx, w))
+ 	})
+ 	// signing in to a plugin's provider: the method's questions one at a
+diff --git a/internal/gui/web_artifacts.go b/internal/gui/web_artifacts.go
+index 3bf3f547b2237803cc493207be0372eef94817c4..d875c3b5d681a95731486d09bb8384b7b5b49535 100644
+--- a/internal/gui/web_artifacts.go
++++ b/internal/gui/web_artifacts.go
+@@ -1,7 +1,11 @@
+ package gui
+ 
+ import (
++	"crypto/hmac"
++	"crypto/rand"
++	"crypto/sha256"
+ 	"crypto/subtle"
++	"encoding/hex"
+ 	"net"
+ 	"net/http"
+ 	"net/url"
+@@ -24,7 +28,7 @@ import (
+ // plugin's page's is (pluginPagePrefix).
+ //
+ // The token is this run's: an HMAC of the artifact's id (one artifact,
+-// every version of it) under pageSecret. It opens that artifact and
++// every version of it) under a process-random secret. It opens that artifact and
+ // nothing else, and a restart makes it worthless: a tab still on an old
+ // one is sent back to /a/, through the sign-in.
+ //
+@@ -43,10 +47,24 @@ import (
+ // <token>/<id>[@<version>]/<file>.
+ const webArtifactPrefix = "/_magpie/a/"
+ 
+-// webArtifactToken opens artifact id's files at webArtifactPrefix. A
+-// plugin's spec never holds a NUL, so no plugin's token is an
+-// artifact's.
+-func webArtifactToken(id string) string { return pageToken("artifact\x00" + id) }
++// webArtifactSecret keys artifact links for this process only. It is
++// separate from page session capabilities: artifacts are deterministic
++// per id during one process, while plugin pages receive CSPRNG per-instance
++// capabilities with expiry/revocation.
++var webArtifactSecret = func() []byte {
++	b := make([]byte, 32)
++	if _, err := rand.Read(b); err != nil {
++		panic(err)
++	}
++	return b
++}()
++
++// webArtifactToken opens artifact id's files at webArtifactPrefix.
++func webArtifactToken(id string) string {
++	m := hmac.New(sha256.New, webArtifactSecret)
++	m.Write([]byte("artifact\x00" + id))
++	return hex.EncodeToString(m.Sum(nil)[:16])
++}
+ 
+ // webArtifactPages serves webArtifactPrefix ahead of webGuard: with the
+ // artifact's token, the artifact with its runtime (or its files, read

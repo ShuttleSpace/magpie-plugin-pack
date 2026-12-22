@@ -1,0 +1,1679 @@
+diff --git a/internal/gui/assets/pluginopen.js b/internal/gui/assets/pluginopen.js
+new file mode 100644
+index 0000000..b06d4be
+--- /dev/null
++++ b/internal/gui/assets/pluginopen.js
+@@ -0,0 +1,34 @@
++// Frame lifecycle for a plugin page, loaded only when one is opened.
++import { refreshEntry } from "./pluginservice.js";
++
++export async function openPage(p, key, { api, framed, titled, t, HELLO_MS }) {
++  try {
++    const fresh = await api("plugin-pages/open", { spec: p.entry.spec, key: p.entry.key || "" });
++    if (fresh?.url) p.entry = { ...p.entry, ...fresh };
++  } catch {}
++  if (p.gone) return undefined;
++  const main = document.getElementById("view-" + key);
++  if (!main) return undefined;
++  const f = document.createElement("iframe");
++  f.className = "plugin-frame";
++  // scripts, and nothing else: no same origin (no cookie, no storage of
++  // the window's, no reach into it), no forms, popups or top navigation
++  f.setAttribute("sandbox", "allow-scripts");
++  f.setAttribute("referrerpolicy", "no-referrer");
++  f.setAttribute("allow", "");
++  f.title = titled(p.entry);
++  f.addEventListener("load", () => { refreshEntry(p).catch(() => {}); });
++  f.src = framed(p.entry.url);
++  p.frame = f;
++  p.streams = new Map();
++  p.hello = false;
++  p.shown = true;
++  p.busy = false;
++  p.ready = new Promise((resolve, reject) => {
++    p.said = resolve;
++    clearTimeout(p.timer);
++    p.timer = setTimeout(() => { if (!p.hello) reject(new Error(t("{name}'s page didn't answer", { name: titled(p.entry) }))); }, HELLO_MS);
++  });
++  main.replaceChildren(f);
++  return p.ready;
++}
+diff --git a/internal/gui/assets/pluginpages.js b/internal/gui/assets/pluginpages.js
+index 05eccb6..e69e6d2 100644
+--- a/internal/gui/assets/pluginpages.js
++++ b/internal/gui/assets/pluginpages.js
+@@ -51,7 +51,12 @@
+   }
+ 
+   function post(win, msg) { win?.postMessage({ magpie: 1, ...msg }, "*"); }
+-
++  let svc;
++  const service = () => (svc ||= import("./pluginservice.js"));
++  function stopStreams(p) {
++    for (const c of p.streams?.values() || []) { try { c.abort(); } catch { /* gone */ } }
++    p.streams?.clear();
++  }
+   // the theme or the language changed: every page open is told
+   function pushTheme() {
+     const data = theme();
+@@ -107,39 +112,9 @@
+     clearTimeout(p.idle);
+     if (p.frame?.isConnected) { seen(p, true); return p.ready; }
+     if (p.opening) return p.opening;
+-    p.opening = (async () => {
+-      try {
+-        try {
+-          const fresh = await api("plugin-pages/open", { spec: p.entry.spec, key: p.entry.key || "" });
+-          if (fresh?.url) p.entry = { ...p.entry, ...fresh };
+-        } catch {}
+-        if (p.gone) return undefined;
+-        const main = $("#view-" + key);
+-        if (!main) return undefined;
+-        const f = document.createElement("iframe");
+-        f.className = "plugin-frame";
+-        // scripts, and nothing else: no same origin (no cookie, no storage of
+-        // the window's, no reach into it), no forms, popups or top navigation
+-        f.setAttribute("sandbox", "allow-scripts");
+-        f.setAttribute("referrerpolicy", "no-referrer");
+-        f.setAttribute("allow", "");
+-        f.title = titled(p.entry);
+-        f.src = framed(p.entry.url);
+-        p.frame = f;
+-        p.hello = false;
+-        p.shown = true;
+-        p.busy = false;
+-        p.ready = new Promise((resolve, reject) => {
+-          p.said = resolve;
+-          clearTimeout(p.timer);
+-          p.timer = setTimeout(() => { if (!p.hello) reject(new Error(t("{name}'s page didn't answer", { name: titled(p.entry) }))); }, HELLO_MS);
+-        });
+-        main.replaceChildren(f);
+-        return p.ready;
+-      } finally {
+-        p.opening = null;
+-      }
+-    })();
++    p.opening = import("./pluginopen.js")
++      .then((m) => m.openPage(p, key, { api, framed, titled, t, HELLO_MS }))
++      .finally(() => { p.opening = null; });
+     return p.opening;
+   }
+ 
+@@ -156,6 +131,7 @@
+     p.idle = setTimeout(() => {
+       if (view === key || !p.frame || p.busy) return;
+       clearTimeout(p.timer);
++      stopStreams(p);
+       closeSession(p.entry);
+       p.frame.remove();
+       p.frame = null;
+@@ -163,19 +139,27 @@
+     }, IDLE_MS);
+   }
+ 
+-  async function answer(p, m) {
++  async function answer(p, m, src) {
+     const e = p.entry;
+     switch (m.method) {
+-      case "hello":
++      case "service.request":
++        return (await service()).handleRequest(p, m);
++      case "service.stream.open":
++        return (await service()).handleStreamOpen(p, m, src, post);
++      case "service.abort":
++        return (await service()).handleAbort(p, m);
++      case "hello": {
+         p.hello = true;
+         clearTimeout(p.timer);
+         p.said?.();
++        if (e.service) await (await service()).refreshEntry(p);
+         // pageframed.js: a service that keeps this window out of its frame
+         if (!p.context && !e.service) import("./pageframed.js").then(() => framedCheck(p, titled, broke), () => {});
+         // a panel is told where it is: the provider whose editor it is in;
+         // a page served to a browser, where its local service is through
+         // this server (pageservice.go), relative to the page
+-        return { ...theme(), context: p.context || {}, service: (!p.context && e.service) || "", visible: p.shown ?? true };
++        return { ...theme(), context: p.context || {}, service: (!p.context && e.service) ? (await service()).serviceAddress(p.entry) : "", visible: p.shown ?? true };
++      }
+       case "theme":
+         return theme();
+       case "options.get":
+@@ -183,7 +167,9 @@
+       case "options.set": {
+         const o = m.params?.options;
+         if (!o || typeof o !== "object" || Array.isArray(o)) throw new Error(t("A page's options are an object"));
+-        return api("plugin-pages/options", { spec: e.spec, options: o });
++        const out = await api("plugin-pages/options", { spec: e.spec, options: o });
++        load();
++        return out;
+       }
+       case "read": {
+         const name = String(m.params?.name || "");
+@@ -239,7 +225,7 @@
+     }
+     const src = ev.source;
+     try {
+-      post(src, { id: m.id, result: await answer(p, m) });
++      post(src, { id: m.id, result: await answer(p, m, src) });
+     } catch (err) {
+       // with its code, when it has one a page can act on (options_too_large)
+       post(src, { id: m.id, error: String(err?.message || err), ...(typeof err?.code === "string" && { code: err.code }) });
+@@ -309,6 +295,7 @@
+     replaced = replacing;
+     for (const [k, p] of pages) {
+       if (keys.has(k)) continue;
++      stopStreams(p);
+       p.frame?.remove();
+       p.frame = null;
+       p.gone = true;
+@@ -335,6 +322,7 @@
+         ctx.slots.add("page", { key: e.key, title: titled(e), html: "", mount(main) { main.classList.add("plugin-page"); p.frame = null; }, open: () => open(e.key), leave: () => leave(e.key) });
+       } else if (p.entry.url !== e.url || p.gone) {
+         const wasOpen = p.frame?.isConnected;
++        stopStreams(p);
+         p.frame?.remove();
+         p.frame = null;
+         if (wasOpen) reopen = e.key;
+@@ -416,6 +404,7 @@
+     if (p.broken) return;
+     p.broken = true;
+     clearTimeout(p.timer);
++    stopStreams(p);
+     closeSession(p.entry, true);
+     panels.delete(p.frame);
+     const card = el("div", "plugin-panel-broke");
+@@ -452,7 +441,7 @@
+     f.setAttribute("referrerpolicy", "no-referrer");
+     f.setAttribute("allow", "");
+     f.title = titled(e);
+-    const p = { entry: e, frame: f, context, body, hello: false, broken: false };
++    const p = { entry: e, frame: f, context, body, hello: false, broken: false, streams: new Map() };
+     panels.set(f, p);
+     const wait = new ResizeObserver(([r]) => {
+       if (!r.contentRect.width) return;
+diff --git a/internal/gui/assets/pluginservice.js b/internal/gui/assets/pluginservice.js
+new file mode 100644
+index 0000000..9df18c4
+--- /dev/null
++++ b/internal/gui/assets/pluginservice.js
+@@ -0,0 +1,137 @@
++// Service bridge for a plugin page: kept out of the window's core scripts
++// and loaded only when a page actually talks to its own service.
++export function bytesToBase64(bytes) {
++    let bin = "";
++    for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
++    return btoa(bin);
++  }
++function serviceTarget(e, path) {
++    if (!e.service) throw new Error("This page has no service");
++    if (typeof path !== "string" || !path.startsWith("/") || path.startsWith("//") || /[\\#\u0000-\u001f]/.test(path)) {
++      throw new Error("Invalid service request path");
++    }
++    const clean = path.split(/[?#]/)[0];
++    if (clean.split("/").some((seg) => seg === "." || seg === "..")) throw new Error("Invalid service request path");
++    const pageURL = new URL(e.url, location.href);
++    const base = new URL(e.service, pageURL);
++    const basePath = base.pathname.endsWith("/") ? base.pathname : base.pathname + "/";
++    const target = new URL(base.pathname + clean.replace(/^\/+/, ""), base.origin);
++    if (target.origin !== base.origin || !target.pathname.startsWith(basePath)) throw new Error("Service request escaped its root");
++    const q = path.indexOf("?");
++    if (q >= 0) target.search = path.slice(q);
++    return { base, target, upPath: "/" + target.pathname.slice(basePath.length) };
++  }
++export function responseHeaders(res) {
++    const out = {};
++    for (const [k, v] of res.headers.entries()) {
++      const low = k.toLowerCase();
++      if (low === "set-cookie" || low === "content-length" || low === "content-encoding" || low === "transfer-encoding") continue;
++      out[k] = v;
++    }
++    return out;
++  }
++  export async function serviceFetch(p, m, stream, refreshEntry) {
++    for (let attempt = 0; ; attempt++) {
++    if (attempt === 0 || !p.entry?.capability) await refreshEntry(p);
++    const e = p.entry;
++    const q = m.params || {};
++    const method = String(q.method || "GET").toUpperCase();
++    const { base, target, upPath } = serviceTarget(e, String(q.path || ""));
++    const headers = {};
++    for (const [k, v] of Object.entries(q.headers || {})) {
++      const low = k.toLowerCase();
++      if (["cookie", "set-cookie", "origin", "proxy-authorization", "x-magpie-account", "x-magpie-request-nonce", "x-magpie-page-capability", "x-magpie-host-secret"].includes(low)) continue;
++      headers[k] = String(v);
++    }
++    const cap = String(e.capability || "");
++    if (!cap) throw new Error("This page has no live capability");
++    headers["X-Magpie-Page-Capability"] = cap;
++    const accepts = Object.entries(headers).some(([k, v]) => k.toLowerCase() === "accept" && String(v).toLowerCase().includes("text/event-stream"));
++    const needsNonce = (method !== "GET" && method !== "HEAD" && method !== "OPTIONS") || accepts;
++    if (needsNonce) {
++      const nonceURL = new URL(base.origin + base.pathname + "_magpie/nonce");
++      nonceURL.searchParams.set("method", method);
++      nonceURL.searchParams.set("path", upPath);
++      const nr = await fetch(nonceURL, {
++        method: "GET", headers: { Accept: "application/json", "X-Magpie-Page-Capability": cap },
++        credentials: "omit", cache: "no-store", redirect: "manual",
++      });
++      if (!nr.ok) throw new Error(`Request nonce failed with status ${nr.status}`);
++      const payload = await nr.json().catch(() => null);
++      if (!payload || typeof payload.nonce !== "string" || !/^[0-9a-f]{64}$/.test(payload.nonce)) throw new Error("Invalid request nonce response");
++      headers["X-Magpie-Request-Nonce"] = payload.nonce;
++    }
++    const body = method === "GET" || method === "HEAD" ? undefined : (q.body == null ? "" : String(q.body));
++    const ctrl = new AbortController();
++    if (stream) { p.streams ||= new Map(); p.streams.set(stream.sid, ctrl); }
++    let res;
++    try {
++      res = await fetch(target, { method, headers, body, credentials: "omit", cache: "no-store", redirect: "manual", signal: ctrl.signal });
++    } catch (err) {
++      if (stream) p.streams?.delete(stream.sid);
++      throw err;
++    }
++    if (res.status === 403 && attempt === 0) {
++      try { await res.body?.cancel(); } catch {}
++      if (stream) p.streams?.delete(stream.sid);
++      continue;
++    }
++    return { res, ctrl };
++    }
++  }
++
++
++export async function refreshEntry(p) {
++  try {
++    const list = await api("plugin-pages");
++    if (!Array.isArray(list)) return;
++    const fresh = list.find((e) => e.key === p.entry?.key);
++    if (fresh && fresh.url) p.entry = { ...p.entry, ...fresh };
++  } catch {}
++}
++
++export function serviceAddress(e) {
++  if (!e?.service || !e?.url) return "";
++  try {
++    const u = new URL(e.url, location.href);
++    return u.pathname.slice(0, u.pathname.lastIndexOf("/") + 1) + "_magpie/service/";
++  } catch { return ""; }
++}
++
++export async function handleRequest(p, m) {
++  const { res } = await serviceFetch(p, m, undefined, refreshEntry);
++  const body = bytesToBase64(new Uint8Array(await res.arrayBuffer()));
++  return { status: res.status, headers: responseHeaders(res), body };
++}
++
++export async function handleStreamOpen(p, m, src, post) {
++  const sid = String(m.params?.sid || "");
++  if (!sid) throw new Error("Missing stream id");
++  const { res, ctrl } = await serviceFetch(p, m, { sid }, refreshEntry);
++  const meta = { status: res.status, headers: responseHeaders(res) };
++  (async () => {
++    try {
++      if (!res.body) { post(src, { event: "service.stream", sid, done: true }); return; }
++      const reader = res.body.getReader();
++      for (;;) {
++        const { done, value } = await reader.read();
++        if (done) break;
++        if (!p.frame || !p.frame.isConnected) { ctrl.abort(); break; }
++        post(src, { event: "service.stream", sid, chunk: bytesToBase64(value) });
++      }
++      post(src, { event: "service.stream", sid, done: true });
++    } catch (err) {
++      post(src, { event: "service.stream", sid, error: String(err?.message || err) });
++    } finally {
++      p.streams?.delete(sid);
++    }
++  })();
++  return meta;
++}
++
++export function handleAbort(p, m) {
++  const sid = String(m.params?.sid || "");
++  p.streams?.get(sid)?.abort();
++  p.streams?.delete(sid);
++  return { aborted: true };
++}
+diff --git a/internal/gui/pagebridge.js b/internal/gui/pagebridge.js
+index e653f57..fe4ad84 100644
+--- a/internal/gui/pagebridge.js
++++ b/internal/gui/pagebridge.js
+@@ -41,13 +41,15 @@
+ //   magpie.context                where a panel is (P5): { provider: {
+ //                                 id, name } } in a provider's editor,
+ //                                 else {}; set once magpie.ready is
+-//   magpie.service               the address of the page's local service
+-//                                 (package.json's magpie.page.service)
+-//                                 through magpie, set once magpie.ready
+-//                                 is, on a page a browser opened through
+-//                                 magpie web; "" where 127.0.0.1 is the
+-//                                 service's own computer (the app's
+-//                                 window) or magpie is older
++//   magpie.service               the same-origin path of the page's local
++//                                 service (package.json's magpie.page.service)
++//                                 through the Host bridge, set once
++//                                 magpie.ready is; "" when the page has no
++//                                 service
++//   magpie.bridge.request(path, init)
++//                                 performs a same-origin service request through
++//                                 the Host, which holds the page capability and
++//                                 adds a fresh Request Nonce where needed
+ //   magpie.onAction(fn)           fn({ id, provider | agent: { id, name } })
+ //                                 when one of its magpie.actions is picked
+ //                                 in a row's menu (P6); one picked before
+@@ -101,6 +103,69 @@
+       parent.postMessage({ magpie: 1, id, method, params }, "*");
+     });
+   }
++  function bytesToBase64(bytes) {
++    let bin = "";
++    for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
++    return btoa(bin);
++  }
++  function base64ToBytes(text) {
++    const bin = atob(String(text || ""));
++    const bytes = new Uint8Array(bin.length);
++    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
++    return bytes;
++  }
++  const serviceStreams = new Map();
++  let nextStream = 0;
++  function openServiceStream(method, path, headers, body, signal) {
++    const sid = "s" + (++nextStream);
++    let controller;
++    let aborted = false;
++    const stream = new ReadableStream({
++      start(c) { controller = c; },
++      cancel() {
++        aborted = true;
++        serviceStreams.delete(sid);
++        call("service.abort", { sid }).catch(() => {});
++      },
++    });
++    serviceStreams.set(sid, { controller });
++    if (signal) {
++      if (signal.aborted) aborted = true;
++      else signal.addEventListener("abort", () => {
++        aborted = true;
++        serviceStreams.delete(sid);
++        call("service.abort", { sid }).catch(() => {});
++        try { controller?.error(new DOMException("Aborted", "AbortError")); } catch { /* already closed */ }
++      }, { once: true });
++    }
++    return call("service.stream.open", { sid, method, path, headers, body }).then((meta) => {
++      if (aborted) throw new DOMException("Aborted", "AbortError");
++      return new Response(stream, { status: meta.status || 502, headers: meta.headers || {} });
++    }, (err) => {
++      serviceStreams.delete(sid);
++      try { controller?.error(err); } catch { /* already closed */ }
++      throw err;
++    });
++  }
++  async function serviceRequest(path, init = {}) {
++    const method = String(init.method || "GET").toUpperCase();
++    const rawHeaders = {};
++    if (init.headers) new Headers(init.headers).forEach((v, k) => { rawHeaders[k] = v; });
++    const headers = {};
++    for (const [k, v] of Object.entries(rawHeaders)) {
++      const low = k.toLowerCase();
++      if (["cookie", "set-cookie", "origin", "proxy-authorization", "x-magpie-account", "x-magpie-request-nonce", "x-magpie-page-capability", "x-magpie-host-secret"].includes(low)) continue;
++      headers[k] = String(v);
++    }
++    if (typeof path !== "string" || !path.startsWith("/") || path.startsWith("//") || /[\\#\u0000-\u001f]/.test(path)) {
++      throw new Error("Invalid service request path");
++    }
++    const body = init.body == null ? "" : String(init.body);
++    const accepts = Object.entries(headers).some(([k, v]) => k.toLowerCase() === "accept" && String(v).toLowerCase().includes("text/event-stream"));
++    if (accepts) return openServiceStream(method, path, headers, body, init.signal);
++    const res = await call("service.request", { method, path, headers, body });
++    return new Response(base64ToBytes(res.body || ""), { status: res.status || 502, headers: res.headers || {} });
++  }
+   // A page that came as one document (pageinline.go) can't ask for its
+   // other files itself: a proxy that signs readers in by cookie turns away
+   // a sandboxed frame's requests. A script it adds is fetched by the
+@@ -161,6 +226,22 @@
+       if (acting) act(m.data); else acted.push(m.data);
+       return;
+     }
++    if (m.event === "service.stream") {
++      const entry = serviceStreams.get(m.sid);
++      if (!entry) return;
++      if (m.done) {
++        serviceStreams.delete(m.sid);
++        try { entry.controller.close(); } catch { /* already closed */ }
++        return;
++      }
++      if (m.error) {
++        serviceStreams.delete(m.sid);
++        try { entry.controller.error(new Error(String(m.error))); } catch { /* already closed */ }
++        return;
++      }
++      try { entry.controller.enqueue(base64ToBytes(m.chunk)); } catch { /* closed */ }
++      return;
++    }
+     const w = waiting.get(m.id);
+     if (!w) return;
+     waiting.delete(m.id);
+@@ -229,6 +310,7 @@
+     },
+     read: (name, params) => call("read", { name, params }),
+     openPlugin: (name) => call("plugin.open", { name }),
++    bridge: { request: serviceRequest },
+     copy: (text) => call("text.copy", { text }),
+     // nothing answers: an older magpie, which has no pill, says it has no
+     // such call to an id no one waits on
+@@ -238,6 +320,12 @@
+       save: (png, name) => call("image.save", { png, name }),
+     },
+   };
++  addEventListener("pagehide", () => {
++    for (const sid of [...serviceStreams.keys()]) {
++      serviceStreams.delete(sid);
++      call("service.abort", { sid }).catch(() => {});
++    }
++  });
+   api.ready = call("hello").then(({ context, service, visible, ...theme }) => {
+     api.theme = theme;
+     if (visible === false) api.visible = false;
+diff --git a/internal/gui/pageservice.go b/internal/gui/pageservice.go
+index 72ef066..730b700 100644
+--- a/internal/gui/pageservice.go
++++ b/internal/gui/pageservice.go
+@@ -8,11 +8,15 @@ import (
+ 	"net/http"
+ 	"net/http/httputil"
+ 	"net/url"
++	"os"
++	"path"
++	"slices"
+ 	"strconv"
+ 	"strings"
+ 	"time"
+ 
+ 	"github.com/yetone/magpie/internal/gateway"
++	"github.com/yetone/magpie/internal/plugin"
+ )
+ 
+ // A plugin's page can be the way into a local service its host part runs
+@@ -34,6 +38,11 @@ import (
+ // pluginPagePrefix + token + "/" + pageServicePath + the service's path.
+ const pageServicePath = "_magpie/service/"
+ 
++// pluginServiceSecretHeader authenticates the Host proxy to a plugin
++// service. The value is the per-process secret given to plugin hosts in
++// MAGPIE_SERVICE_SECRET; the page never sees it.
++const pluginServiceSecretHeader = "X-Magpie-Host-Secret"
++
+ // pageServicePolicy is added to everything the service sends: whatever
+ // it serves runs sandboxed, in an origin of its own, as the page's frame
+ // does, even opened by itself in a tab. On this server's own origin, the
+@@ -115,13 +124,6 @@ func (p *pluginPage) servicePort() int {
+ // the page will request next. The nonce is only issued for the reserved
+ // service-root path, never forwarded to the plugin's service.
+ func servePageNonce(rw http.ResponseWriter, r *http.Request, p *pluginPage, tok string) {
+-	// A sandboxed service page has an opaque origin ("null"), so its fetch
+-	// of this endpoint is cross-origin and needs CORS; no other origin may
+-	// read a nonce. servePageService already rejected non-null origins.
+-	if origin := r.Header.Get("Origin"); origin == "null" {
+-		rw.Header().Set("Access-Control-Allow-Origin", "null")
+-		rw.Header().Add("Vary", "Origin")
+-	}
+ 	if r.Method != http.MethodGet {
+ 		rw.Header().Set("Allow", "GET")
+ 		http.Error(rw, "method not allowed", http.StatusMethodNotAllowed)
+@@ -136,8 +138,9 @@ func servePageNonce(rw http.ResponseWriter, r *http.Request, p *pluginPage, tok
+ 			break
+ 		}
+ 	}
+-	if !validMethod || path == "" || !strings.HasPrefix(path, "/") || strings.ContainsAny(path, "?#") || len(path) > 2048 {
+-		http.Error(rw, "send method and an absolute path", http.StatusBadRequest)
++	canonical, canonicalOK := canonicalServicePath(path, true)
++	if !validMethod || path == "" || !strings.HasPrefix(path, "/") || strings.ContainsAny(path, "?#") || len(path) > 2048 || !canonicalOK || canonical != path {
++		http.Error(rw, "send method and a canonical absolute path", http.StatusBadRequest)
+ 		return
+ 	}
+ 	nonce, expiresAt, ok := pageSessions.issueNonce(tok, p.Spec, strconv.Itoa(p.servicePort()), method, path)
+@@ -151,6 +154,133 @@ func servePageNonce(rw http.ResponseWriter, r *http.Request, p *pluginPage, tok
+ 	writeJSON(rw, map[string]any{"nonce": nonce, "expiresAt": expiresAt.UTC().Format(time.RFC3339Nano)})
+ }
+ 
++// serviceHostAllowed accepts only a Host that names this Magpie instance:
++// loopback, local container names, the configured public gateway host, or
++// the gateway's own address. A request with another Host must not reach a
++// plugin service even when it carries a valid page capability.
++func serviceHostAllowed(host string) bool {
++	h := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(host)), ".")
++	if h == "" {
++		return false
++	}
++	if hh, _, err := net.SplitHostPort(h); err == nil {
++		h = strings.Trim(hh, "[]")
++	}
++	if h == "localhost" || h == "127.0.0.1" || h == "::1" || h == "wails" || h == "wails.localhost" {
++		return true
++	}
++	if slices.Contains([]string{"host.docker.internal", "gateway.docker.internal", "host.containers.internal", "host.orb.internal", "docker.for.mac.localhost"}, h) {
++		return true
++	}
++	if strings.EqualFold(h, gateway.PublicHost()) {
++		return true
++	}
++	if hh, _, err := net.SplitHostPort(gateway.Addr()); err == nil && strings.EqualFold(h, hh) {
++		return true
++	}
++	if name, err := os.Hostname(); err == nil {
++		name = strings.TrimSuffix(strings.ToLower(name), ".local")
++		if name != "" && (h == name || h == name+".local") {
++			return true
++		}
++	}
++	return false
++}
++
++// serviceOriginAllowed allows no Origin (same-origin GET, server-side proxy,
++// non-browser client) or the Host window's own origin. It never treats
++// "null" as authentication; a sandboxed page reaches the Host bridge instead
++// of fetching this endpoint with an opaque origin.
++func serviceOriginAllowed(r *http.Request) bool {
++	vals, sent := r.Header["Origin"]
++	if !sent {
++		return true
++	}
++	if len(vals) != 1 || vals[0] == "" || strings.EqualFold(vals[0], "null") {
++		return false
++	}
++	if strings.EqualFold(vals[0], r.Host) {
++		return true
++	}
++	if u, err := url.Parse(vals[0]); err == nil && u.Host != "" && strings.EqualFold(u.Host, r.Host) {
++		return true
++	}
++	if o := browserOrigin(r); o != "" && strings.EqualFold(o, vals[0]) {
++		return true
++	}
++	return false
++}
++
++// canonicalServicePath returns the decoded path to forward only when it has
++// one unambiguous representation: no encoded path separators, no double
++// encoding, no dot segments and no backslashes. The same canonical form is
++// used for nonce binding and for forwarding.
++// serviceOriginOpaque reports the literal opaque origin a sandboxed
++// document sends for subresource fetches. It authorises nothing: it is
++// allowed only beside a capability-free static GET/HEAD below.
++func serviceOriginOpaque(r *http.Request) bool {
++	vals, sent := r.Header["Origin"]
++	return sent && len(vals) == 1 && strings.EqualFold(vals[0], "null")
++}
++
++// serviceStaticRead reports whether a request is a capability-free read
++// of the service's document or a static asset. API paths, nonces and any
++// state-changing method are never included.
++func serviceStaticRead(method, upPath string) bool {
++	if method != http.MethodGet && method != http.MethodHead {
++		return false
++	}
++	if upPath == "/" {
++		return true
++	}
++	if strings.HasPrefix(upPath, "/api/") || upPath == "/api" || upPath == "/"+pageServiceNoncePath {
++		return false
++	}
++	switch strings.ToLower(path.Ext(upPath)) {
++	case ".html", ".htm", ".css", ".js", ".mjs", ".map", ".svg", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".woff", ".woff2", ".ttf":
++		return true
++	}
++	return false
++}
++
++func canonicalServicePath(escaped string, unescape bool) (string, bool) {
++	raw := escaped
++	lower := strings.ToLower(raw)
++	if strings.Contains(lower, "%2f") || strings.Contains(lower, "%5c") || strings.Contains(lower, "%25") {
++		return "", false
++	}
++	if unescape {
++		u, err := url.PathUnescape(raw)
++		if err != nil {
++			return "", false
++		}
++		raw = u
++	} else if strings.ContainsAny(raw, "%") {
++		u, err := url.PathUnescape(raw)
++		if err != nil || u != raw {
++			return "", false
++		}
++	}
++	if !strings.HasPrefix(raw, "/") {
++		raw = "/" + raw
++	}
++	if strings.Contains(raw, "\\") || strings.Contains(raw, "//") || strings.ContainsAny(raw, "?#") || hasControlByte(raw) || path.Clean(raw) != raw {
++		return "", false
++	}
++	return raw, true
++}
++
++// hasControlByte rejects bytes a URL path must never carry decoded, so the
++// nonce binding and the forwarded path cannot disagree about invisible input.
++func hasControlByte(s string) bool {
++	for i := 0; i < len(s); i++ {
++		if s[i] < 0x20 || s[i] == 0x7f {
++			return true
++		}
++	}
++	return false
++}
++
+ // servePageService passes r, a request under p's pageServicePath, to p's
+ // service on 127.0.0.1, as a request from this computer: Host is the
+ // service's own, which its DNS-rebinding check wants; the window's cookie
+@@ -159,25 +289,38 @@ func servePageNonce(rw http.ResponseWriter, r *http.Request, p *pluginPage, tok
+ // on this server, sends no Referer on (the address holds the token), and
+ // streams as it comes (an event stream, a WebSocket).
+ func servePageService(rw http.ResponseWriter, r *http.Request, p *pluginPage, tok string, sess pageSessionHandle) {
+-	// a sandboxed page's requests carry Origin: null, and a navigation
+-	// none; another site's page has no business here
+-	if o, sent := r.Header["Origin"]; sent && (len(o) != 1 || o[0] != "null") {
+-		http.Error(rw, "this is a plugin page's service: only its page asks it", http.StatusForbidden)
++	if !serviceHostAllowed(r.Host) {
++		http.Error(rw, "invalid host for plugin page service", http.StatusForbidden)
+ 		return
+ 	}
+ 	port := p.servicePort()
+ 	serviceID := strconv.Itoa(port)
+ 	target := net.JoinHostPort("127.0.0.1", serviceID)
+ 	root := pluginPagePrefix + tok + "/" + pageServicePath
+-	raw := strings.TrimPrefix(r.URL.EscapedPath(), root)
+-	if raw == r.URL.EscapedPath() {
+-		raw = strings.TrimPrefix(r.URL.Path, root)
++	escapedPath := r.URL.EscapedPath()
++	if !strings.HasPrefix(escapedPath, root) {
++		http.Error(rw, "bad path", http.StatusBadRequest)
++		return
+ 	}
+-	upPath, err := url.PathUnescape("/" + raw)
+-	if err != nil {
++	raw := strings.TrimPrefix(escapedPath, root)
++	upPath, ok := canonicalServicePath("/"+raw, true)
++	if !ok {
+ 		http.Error(rw, "bad path", http.StatusBadRequest)
+ 		return
+ 	}
++	raw = strings.TrimPrefix(upPath, "/")
++	staticRead := serviceStaticRead(r.Method, upPath)
++	// A sandboxed document's module/style fetch can carry Origin: null.
++	// That is not authentication; only a capability-free static read may
++	// use it. API, nonce, SSE and state-changing requests never do.
++	if !serviceOriginAllowed(r) && !(staticRead && serviceOriginOpaque(r)) {
++		http.Error(rw, "this is a plugin page's service: only its window asks it", http.StatusForbidden)
++		return
++	}
++	if !staticRead && !sess.authorized(strings.TrimSpace(r.Header.Get(pageSessionCapabilityHeader))) {
++		http.Error(rw, "a valid page capability is required", http.StatusForbidden)
++		return
++	}
+ 	// The service-root nonce endpoint is magpie's own: a page asks for a
+ 	// short-lived Request Nonce, which the Host binds to this session,
+ 	// method and path. It never reaches the plugin's service.
+@@ -196,14 +339,11 @@ func servePageService(rw http.ResponseWriter, r *http.Request, p *pluginPage, to
+ 	// a fresh nonce. OPTIONS is a browser preflight and stays nonce-free.
+ 	needsNonce := (r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions) ||
+ 		strings.Contains(strings.ToLower(r.Header.Get("Accept")), "text/event-stream")
+-	nonce := strings.TrimSpace(r.Header.Get(pageSessionNonceHeader))
+-	if q := r.URL.Query().Get(pageSessionNonceQuery); q != "" {
+-		if nonce != "" && nonce != q {
+-			http.Error(rw, "conflicting request nonces", http.StatusForbidden)
+-			return
+-		}
+-		nonce = q
++	if r.URL.Query().Has(pageSessionNonceQuery) {
++		http.Error(rw, "request nonces must be sent in a header", http.StatusBadRequest)
++		return
+ 	}
++	nonce := strings.TrimSpace(r.Header.Get(pageSessionNonceHeader))
+ 	if needsNonce && nonce == "" {
+ 		http.Error(rw, "a request nonce is required", http.StatusForbidden)
+ 		return
+@@ -242,22 +382,14 @@ func servePageService(rw http.ResponseWriter, r *http.Request, p *pluginPage, to
+ 			pr.Out.URL.Host = target
+ 			pr.Out.URL.Path = upPath
+ 			pr.Out.URL.RawPath = ""
+-			if "/"+raw != upPath {
+-				pr.Out.URL.RawPath = "/" + raw
+-			}
+-			if q := pr.In.URL.Query(); len(q) > 0 {
+-				if _, ok := q[pageSessionNonceQuery]; ok {
+-					q.Del(pageSessionNonceQuery)
+-					pr.Out.URL.RawQuery = q.Encode()
+-				} else {
+-					pr.Out.URL.RawQuery = pr.In.URL.RawQuery
+-				}
+-			} else {
+-				pr.Out.URL.RawQuery = pr.In.URL.RawQuery
+-			}
++			pr.Out.URL.RawQuery = pr.In.URL.RawQuery
+ 			pr.Out.Host = target
+ 			pr.Out.Header.Del("Cookie")
++			pr.Out.Header.Del("Origin")
+ 			pr.Out.Header.Del(pageSessionNonceHeader)
++			pr.Out.Header.Del(pageSessionCapabilityHeader)
++			pr.Out.Header.Del(pluginServiceSecretHeader)
++			pr.Out.Header.Set(pluginServiceSecretHeader, plugin.ServiceSecret())
+ 		},
+ 		FlushInterval: -1,
+ 		ModifyResponse: func(res *http.Response) error {
+@@ -266,7 +398,7 @@ func servePageService(rw http.ResponseWriter, r *http.Request, p *pluginPage, to
+ 			// the service's own policy, its 'self' named for WebKit
+ 			// (serviceSelf); then magpie's sandbox
+ 			if v := h.Values("Content-Security-Policy"); len(v) > 0 {
+-				self := ownSources(r, root)
++				self := append(ownSources(r, root), ownSources(r, pluginPagePrefix+tok+"/")...)
+ 				out := make([]string, len(v))
+ 				for i, policy := range v {
+ 					out[i] = serviceSelf(policy, self)
+diff --git a/internal/gui/pageservice_test.go b/internal/gui/pageservice_test.go
+index 3cc436b..03c84a0 100644
+--- a/internal/gui/pageservice_test.go
++++ b/internal/gui/pageservice_test.go
+@@ -133,28 +133,47 @@ func listed(t *testing.T, h http.Handler) pluginPage {
+ 	return pages[0]
+ }
+ 
+-// aigcfree on Discord: `magpie web` on a server, opened from a Windows
+-// PC's browser, sent the chat page's frame to 127.0.0.1, the PC itself. A
+-// page served to a browser is told where its service is on magpie web's
+-// own address, and the desktop window is told nothing and keeps going
+-// to 127.0.0.1 itself.
+-func TestPluginPageServiceListedToBrowserOnly(t *testing.T) {
++// A hosted service is listed through both the browser's and the desktop
++// window's routes: neither path navigates to loopback. The locator URL is
++// public routing only; the capability required by APIs is listed separately
++// and never placed in the URL.
++func TestPluginPageServiceListedForBrowserAndDesktop(t *testing.T) {
+ 	f := newFakeService(t)
+ 	servicePlugins(t, `{"port": `+strconv.Itoa(f.port)+`, "option": "port"}`, nil)
+ 	p := listed(t, serviceMux(true))
+ 	if p.Service != pageServicePath {
+ 		t.Errorf("a browser's page: service %q, want %q (relative to the page's own address)", p.Service, pageServicePath)
+ 	}
+-	if d := listed(t, serviceMux(false)); d.Service != "" {
+-		t.Errorf("the desktop window's page: service %q, want none", d.Service)
++	d := listed(t, serviceMux(false))
++	if d.Service != pageServicePath {
++		t.Errorf("the desktop window's page: service %q, want %q", d.Service, pageServicePath)
+ 	}
+-	// the desktop window serves no service path at all
+-	svc := strings.TrimSuffix(p.URL, "index.html") + pageServicePath
+-	if w := do(serviceMux(false), httptest.NewRequest("GET", svc, nil)); w.Code != 404 {
+-		t.Errorf("the service through the desktop window's routes: %d, want 404", w.Code)
++	if d.Capability == "" || strings.Contains(d.URL, d.Capability) {
++		t.Errorf("desktop capability missing or placed in URL: %+v", d)
++	}
++	svc := strings.TrimSuffix(d.URL, "index.html") + pageServicePath
++	req := httptest.NewRequest("GET", svc, nil)
++	req.Host = "127.0.0.1"
++	w := do(serviceMux(false), req)
++	if w.Code != 200 || !strings.Contains(w.Body.String(), "<title>chat</title>") {
++		t.Errorf("the service root through the desktop window's routes: %d %s", w.Code, w.Body)
++	}
++	// The desktop route is not a weaker path: Origin: null alone cannot call
++	// its API, while the in-memory capability can.
++	req = httptest.NewRequest("GET", svc+"echo", nil)
++	req.Host = "127.0.0.1"
++	req.Header.Set("Origin", "null")
++	if w = do(serviceMux(false), req); w.Code != http.StatusForbidden {
++		t.Errorf("desktop Origin null API without capability: %d, want 403", w.Code)
++	}
++	req = httptest.NewRequest("GET", svc+"echo", nil)
++	req.Host = "127.0.0.1"
++	req.Header.Set(pageSessionCapabilityHeader, d.Capability)
++	if w = do(serviceMux(false), req); w.Code != 200 {
++		t.Errorf("desktop API with capability: %d, want 200", w.Code)
+ 	}
+-	if _, _, path := f.last(); path != "" {
+-		t.Errorf("the service was reached from the desktop window's routes: %q", path)
++	if _, _, path := f.last(); path != "/echo" {
++		t.Errorf("the service saw path %q, want /echo", path)
+ 	}
+ }
+ 
+@@ -211,11 +230,11 @@ func TestPluginPageServiceSpec(t *testing.T) {
+ 	}
+ }
+ 
+-// The service through `magpie web`'s whole chain, with no cookie (a
+-// sandboxed frame sends none): the page's token lets it in, a made-up one
+-// doesn't; the service sees its own Host and no cookie; what comes back
+-// is sandboxed, sets no cookie here, and an event stream arrives as it is
+-// sent, not when it ends.
++// The service through `magpie web`'s whole chain and the desktop routes:
++// static documents are readable without a capability (Origin: null is only
++// a sandbox marker there), while every API/SSE request needs the in-memory
++// page capability and a one-time header nonce. The service sees its own
++// Host and the Host secret, never the page's cookie/capability/nonce.
+ func TestPluginPageServiceProxied(t *testing.T) {
+ 	f := newFakeService(t)
+ 	servicePlugins(t, `{"port": `+strconv.Itoa(f.port)+`}`, nil)
+@@ -240,6 +259,8 @@ func TestPluginPageServiceProxied(t *testing.T) {
+ 		return res
+ 	}
+ 
++	// A sandboxed document fetch carries Origin: null. That is not
++	// authentication; it is tolerated only for capability-free static reads.
+ 	res := get(base, "Cookie", "magpie_web_3430=the-window", "Origin", "null")
+ 	body, _ := io.ReadAll(res.Body)
+ 	if res.StatusCode != 200 || !strings.Contains(string(body), "<title>chat</title>") {
+@@ -255,6 +276,9 @@ func TestPluginPageServiceProxied(t *testing.T) {
+ 	if seen.Get("Cookie") != "" {
+ 		t.Errorf("the window's cookie reached the service: %q", seen.Get("Cookie"))
+ 	}
++	if seen.Get(pluginServiceSecretHeader) == "" {
++		t.Errorf("the service did not receive the Host secret")
++	}
+ 	if res.Header.Get("Set-Cookie") != "" {
+ 		t.Errorf("the service set a cookie on magpie web's address: %q", res.Header.Get("Set-Cookie"))
+ 	}
+@@ -264,54 +288,100 @@ func TestPluginPageServiceProxied(t *testing.T) {
+ 	if res.Header.Get("Referrer-Policy") != "no-referrer" {
+ 		t.Errorf("Referrer-Policy %q", res.Header.Get("Referrer-Policy"))
+ 	}
+-	// the service's own 'self' named with its scheme, for WebKit's
+-	// sandboxed frame (#4198); magpie's sandbox still after it
+-	root := strings.TrimPrefix(srv.URL, "http://") + strings.TrimSuffix(p.URL, "index.html") + pageServicePath
++	rootSvc := strings.TrimPrefix(srv.URL, "http://") + strings.TrimSuffix(p.URL, "index.html") + pageServicePath
++	rootPage := strings.TrimPrefix(srv.URL, "http://") + strings.TrimSuffix(p.URL, "index.html")
+ 	if v := res.Header.Values("Content-Security-Policy"); len(v) != 2 || v[1] != pageServicePolicy ||
+-		v[0] != "default-src 'self' https://"+root+" http://"+root+" wss://"+root+" ws://"+root+
+-			"; connect-src 'self' https://"+root+" http://"+root+" wss://"+root+" ws://"+root+
+-			"; img-src 'self' https://"+root+" http://"+root+" data:" {
++		!strings.Contains(v[0], "default-src 'self'") || !strings.Contains(v[0], "connect-src 'self'") ||
++		!strings.Contains(v[0], "https://"+rootSvc) || !strings.Contains(v[0], "http://"+rootSvc) ||
++		!strings.Contains(v[0], "wss://"+rootSvc) || !strings.Contains(v[0], "ws://"+rootSvc) ||
++		!strings.Contains(v[0], "https://"+rootPage) || !strings.Contains(v[0], "http://"+rootPage) ||
++		strings.Contains(v[0], "allow-same-origin") {
+ 		t.Errorf("the service's policy: %q", v)
+ 	}
+ 
+-	// a path and query of the service's own
+-	res = get(base + "api/icon/a%2Fb.png?size=2")
+-	if _, _, path := f.last(); path != "/api/icon/a%2Fb.png?size=2" {
++	// An API request with Origin: null and no capability gets nowhere.
++	lastPath := "/"
++	if res = get(base+"echo", "Origin", "null"); res.StatusCode != http.StatusForbidden {
++		t.Errorf("Origin null API without capability: %d, want 403", res.StatusCode)
++	}
++	if _, _, path := f.last(); path != lastPath {
++		t.Errorf("rejected API request reached the service: %q", path)
++	}
++	// The same request with the page capability succeeds.
++	res = get(base+"echo", pageSessionCapabilityHeader, p.Capability)
++	if res.StatusCode != 200 {
++		t.Fatalf("capability API GET: %d", res.StatusCode)
++	}
++	if _, _, path := f.last(); path != "/echo" {
++		t.Errorf("the service saw path %q, want /echo", path)
++	}
++	lastPath = "/echo"
++
++	// Encoded separators/double encoding never reach the service.
++	for _, bad := range []string{"api/icon/a%2Fb.png?size=2", "api/icon/a%252Fb.png"} {
++		res = get(base+bad, pageSessionCapabilityHeader, p.Capability)
++		if res.StatusCode != http.StatusBadRequest {
++			t.Errorf("ambiguous path %q: %d, want 400", bad, res.StatusCode)
++		}
++		if _, _, path := f.last(); path != lastPath {
++			t.Errorf("ambiguous path %q reached the service as %q", bad, path)
++		}
++	}
++	// A canonical path and query still reach the service exactly once.
++	res = get(base+"api/icon/a.png?size=2", pageSessionCapabilityHeader, p.Capability)
++	if res.StatusCode != 200 {
++		t.Fatalf("static asset with query: %d", res.StatusCode)
++	}
++	if _, _, path := f.last(); path != "/api/icon/a.png?size=2" {
+ 		t.Errorf("the service saw %q", path)
+ 	}
+ 
+-	// another site's page, or a made-up token, gets nowhere
++	// Another origin or a made-up locator gets nowhere.
+ 	if res = get(base, "Origin", "https://evil.example"); res.StatusCode != http.StatusForbidden {
+ 		t.Errorf("another site's Origin: %d, want 403", res.StatusCode)
+ 	}
+-	if res = get(srv.URL + pluginPagePrefix + strings.Repeat("a", 32) + "/" + pageServicePath); res.StatusCode != 404 {
++	if res = get(srv.URL + pluginPagePrefix + strings.Repeat("a", pageSessionTokenLen) + "/" + pageServicePath); res.StatusCode != 404 {
+ 		t.Errorf("a made-up token: %d, want 404", res.StatusCode)
+ 	}
+ 
+-	// redirects to the service's own address stay on magpie web's
+-	res = get(base + "go")
++	// Redirects to the service's own address stay on magpie web's.
++	res = get(base+"go", pageSessionCapabilityHeader, p.Capability)
+ 	if loc := res.Header.Get("Location"); loc != "api/x?a=1" {
+ 		t.Errorf("a redirect to the service's own address: Location %q, want api/x?a=1", loc)
+ 	}
+-	res = get(base + "away")
++	res = get(base+"away", pageSessionCapabilityHeader, p.Capability)
+ 	if loc := res.Header.Get("Location"); loc != "https://example.com/elsewhere" {
+ 		t.Errorf("a redirect elsewhere: Location %q", loc)
+ 	}
+ 
+-	// a Request Nonce for the stream's opening POST
+-	nres := get(base+pageServiceNoncePath+"?method=POST&path="+url.QueryEscape("/api/chat"), "Origin", "null")
++	// A Request Nonce for the stream's opening POST needs the capability
++	// and must not be accepted from an opaque origin or a URL query.
++	if res = get(base+pageServiceNoncePath+"?method=POST&path="+url.QueryEscape("/api/chat")); res.StatusCode != http.StatusForbidden {
++		t.Errorf("nonce without capability: %d, want 403", res.StatusCode)
++	}
++	if res = get(base+pageServiceNoncePath+"?method=POST&path="+url.QueryEscape("/api/chat"), pageSessionCapabilityHeader, p.Capability, "Origin", "null"); res.StatusCode != http.StatusForbidden {
++		t.Errorf("nonce from Origin null: %d, want 403", res.StatusCode)
++	}
++	if res = get(base+"echo?_magpie_nonce=leak", pageSessionCapabilityHeader, p.Capability); res.StatusCode != http.StatusBadRequest {
++		t.Errorf("query nonce: %d, want 400", res.StatusCode)
++	}
++	nres := get(base+pageServiceNoncePath+"?method=POST&path="+url.QueryEscape("/api/chat"), pageSessionCapabilityHeader, p.Capability)
+ 	var nonceBody struct {
+ 		Nonce string `json:"nonce"`
+ 	}
+ 	if nres.StatusCode != 200 || json.NewDecoder(nres.Body).Decode(&nonceBody) != nil || len(nonceBody.Nonce) != 64 {
+ 		t.Fatalf("a request nonce: %d", nres.StatusCode)
+ 	}
++	if got := nres.Header.Get("Access-Control-Allow-Origin"); got != "" {
++		t.Errorf("nonce endpoint CORS: %q, want none", got)
++	}
+ 
+-	// the event stream: the first event arrives while the service still
+-	// holds the response open
++	// The event stream: the first event arrives while the service still
++	// holds the response open. It consumes its opening nonce once.
+ 	req, _ := http.NewRequest("POST", base+"api/chat", strings.NewReader(`{}`))
+ 	req.Header.Set("Accept-Encoding", "gzip")
+-	req.Header.Set("Origin", "null")
++	req.Header.Set("Accept", "text/event-stream")
++	req.Header.Set(pageSessionCapabilityHeader, p.Capability)
+ 	req.Header.Set(pageSessionNonceHeader, nonceBody.Nonce)
+ 	sres, err := http.DefaultTransport.RoundTrip(req)
+ 	if err != nil {
+@@ -324,6 +394,10 @@ func TestPluginPageServiceProxied(t *testing.T) {
+ 	if sres.Header.Get("X-Accel-Buffering") != "no" {
+ 		t.Errorf("X-Accel-Buffering %q, want no (nginx would hold the stream)", sres.Header.Get("X-Accel-Buffering"))
+ 	}
++	seen, _, _ = f.last()
++	if seen.Get(pageSessionCapabilityHeader) != "" || seen.Get(pageSessionNonceHeader) != "" || seen.Get("Cookie") != "" {
++		t.Errorf("page credentials reached the service: %v", seen)
++	}
+ 	lines := make(chan string, 8)
+ 	var readErr error
+ 	go func() {
+@@ -351,12 +425,65 @@ func TestPluginPageServiceProxied(t *testing.T) {
+ 		f.mu.Lock()
+ 		cut := f.cut
+ 		f.mu.Unlock()
+-		// #6370: which side ended it, the client's read or the
+-		// service's request (cancelled, and by what)
+ 		t.Errorf("the rest of the stream: %q (the client's read: %v; the service's request ended: %v)", got, readErr, cut)
+ 	}
+ }
+ 
++// Two concurrent HTTP requests with the same nonce: exactly one reaches
++// the service; the nonce is consumed atomically before forwarding.
++func TestPluginPageServiceNonceConcurrentHTTP(t *testing.T) {
++	resetPageSessions(t)
++	f := newFakeService(t)
++	servicePlugins(t, `{"port": `+strconv.Itoa(f.port)+`}`, nil)
++	t.Setenv("MAGPIE_ADDR", "127.0.0.1:3425")
++	page := serviceMux(false)
++	p := listed(t, page)
++	srv := httptest.NewServer(page)
++	t.Cleanup(srv.Close)
++	base := srv.URL + strings.TrimSuffix(p.URL, "index.html") + pageServicePath
++
++	req, _ := http.NewRequest("GET", base+pageServiceNoncePath+"?method=POST&path="+url.QueryEscape("/echo"), nil)
++	req.Header.Set(pageSessionCapabilityHeader, p.Capability)
++	res, err := http.DefaultClient.Do(req)
++	if err != nil {
++		t.Fatal(err)
++	}
++	var body struct {
++		Nonce string `json:"nonce"`
++	}
++	if res.StatusCode != 200 || json.NewDecoder(res.Body).Decode(&body) != nil || len(body.Nonce) != 64 {
++		t.Fatalf("nonce response: %d", res.StatusCode)
++	}
++	res.Body.Close()
++
++	start := make(chan struct{})
++	statuses := make(chan int, 2)
++	for i := 0; i < 2; i++ {
++		go func() {
++			<-start
++			r, _ := http.NewRequest("POST", base+"echo", strings.NewReader(`{}`))
++			r.Header.Set(pageSessionCapabilityHeader, p.Capability)
++			r.Header.Set(pageSessionNonceHeader, body.Nonce)
++			r.Header.Set("Origin", srv.URL)
++			resp, err := http.DefaultClient.Do(r)
++			if err != nil {
++				statuses <- 0
++				return
++			}
++			resp.Body.Close()
++			statuses <- resp.StatusCode
++		}()
++	}
++	close(start)
++	got := map[int]int{}
++	for i := 0; i < 2; i++ {
++		got[<-statuses]++
++	}
++	if got[200] != 1 || got[http.StatusForbidden] != 1 {
++		t.Fatalf("concurrent nonce statuses %v, want one 200 and one 403", got)
++	}
++}
++
+ // A service that isn't up yet (the plugin's host still starting) gets
+ // the page's frame a page that tries again, and a call an error.
+ func TestPluginPageServiceDown(t *testing.T) {
+@@ -364,8 +491,6 @@ func TestPluginPageServiceDown(t *testing.T) {
+ 	if err != nil {
+ 		t.Fatal(err)
+ 	}
+-	// held, not freed (a freed port can be handed to anything next): it
+-	// hangs up on every connection, as a service not serving yet would
+ 	t.Cleanup(func() { l.Close() })
+ 	go func() {
+ 		for {
+@@ -382,7 +507,9 @@ func TestPluginPageServiceDown(t *testing.T) {
+ 	page := serviceMux(true)
+ 	p := listed(t, page)
+ 	base := strings.TrimSuffix(p.URL, "index.html") + pageServicePath
+-	w := do(page, httptest.NewRequest("GET", base, nil))
++	req := httptest.NewRequest("GET", base, nil)
++	req.Host = "127.0.0.1"
++	w := do(page, req)
+ 	if w.Code != http.StatusBadGateway || !strings.Contains(w.Body.String(), `http-equiv="refresh"`) {
+ 		t.Errorf("the frame before the service is up: %d %s", w.Code, w.Body)
+ 	}
+@@ -390,7 +517,8 @@ func TestPluginPageServiceDown(t *testing.T) {
+ 		t.Errorf("the retry page's CSP %q", csp)
+ 	}
+ 	nreq := httptest.NewRequest("GET", base+pageServiceNoncePath+"?method=POST&path="+url.QueryEscape("/api/chat"), nil)
+-	nreq.Header.Set("Origin", "null")
++	nreq.Host = "127.0.0.1"
++	nreq.Header.Set(pageSessionCapabilityHeader, p.Capability)
+ 	nw := do(page, nreq)
+ 	var nonceBody struct {
+ 		Nonce string `json:"nonce"`
+@@ -399,6 +527,8 @@ func TestPluginPageServiceDown(t *testing.T) {
+ 		t.Fatalf("a request nonce: %d %s", nw.Code, nw.Body)
+ 	}
+ 	preq := httptest.NewRequest("POST", base+"api/chat", strings.NewReader("{}"))
++	preq.Host = "127.0.0.1"
++	preq.Header.Set(pageSessionCapabilityHeader, p.Capability)
+ 	preq.Header.Set(pageSessionNonceHeader, nonceBody.Nonce)
+ 	w = do(page, preq)
+ 	if w.Code != http.StatusBadGateway || strings.Contains(w.Body.String(), "refresh") {
+diff --git a/internal/gui/pagesession.go b/internal/gui/pagesession.go
+index ac6223c..c6b6e0e 100644
+--- a/internal/gui/pagesession.go
++++ b/internal/gui/pagesession.go
+@@ -2,6 +2,7 @@ package gui
+ 
+ import (
+ 	"crypto/rand"
++	"crypto/subtle"
+ 	"encoding/hex"
+ 	"os"
+ 	"slices"
+@@ -32,9 +33,11 @@ const (
+ 	pageSessionDefaultTTL      = 15 * time.Minute
+ 	pageSessionDefaultNonceTTL = 60 * time.Second
+ 
+-	pageServiceNoncePath   = "_magpie/nonce"
+-	pageSessionNonceHeader = "X-Magpie-Request-Nonce"
+-	pageSessionNonceQuery  = "_magpie_nonce"
++	pageServiceNoncePath        = "_magpie/nonce"
++	pageSessionNonceHeader      = "X-Magpie-Request-Nonce"
++	pageSessionCapabilityHeader = "X-Magpie-Page-Capability"
++	pageSessionNonceQuery       = "_magpie_nonce"
++	pageSessionMaxNonces        = 1024
+ )
+ 
+ // pageNonce is one unconsumed request nonce issued for a page session.
+@@ -47,7 +50,8 @@ type pageNonce struct {
+ // pageSession is one live page or panel instance. Its token is the URL
+ // capability and is never logged.
+ type pageSession struct {
+-	token       string
++	token       string // public page-instance locator, not an auth secret
++	capability  string // secret bound to the page instance; never put in a URL
+ 	identity    string
+ 	spec        string
+ 	kind        string // "page" or "panel"
+@@ -149,6 +153,7 @@ func (m *pageSessionManager) issueLocked(identity, spec, kind, serviceID string,
+ 	ttl := pageSessionDuration(pageSessionTTLEnv, pageSessionDefaultTTL)
+ 	s := &pageSession{
+ 		token:       randomCapability(pageSessionTokenBytes),
++		capability:  randomCapability(pageSessionTokenBytes),
+ 		identity:    identity,
+ 		spec:        spec,
+ 		kind:        kind,
+@@ -322,6 +327,9 @@ func (m *pageSessionManager) issueNonce(tok, spec, serviceID, method, path strin
+ 			delete(s.nonces, k)
+ 		}
+ 	}
++	if len(s.nonces) >= pageSessionMaxNonces {
++		return "", time.Time{}, false
++	}
+ 	nonce := randomCapability(pageSessionNonceBytes)
+ 	expiresAt := now.Add(ttl)
+ 	s.nonces[nonce] = pageNonce{method: strings.ToUpper(method), path: path, expiresAt: expiresAt}
+@@ -357,12 +365,20 @@ func (m *pageSessionManager) consumeNonce(tok, spec, serviceID, method, path, no
+ 	return n.method == strings.ToUpper(method) && n.path == path
+ }
+ 
+-// pageSessionHandle exposes only what the proxy needs to cancel a stream
+-// when its session is revoked or expires.
++// pageSessionHandle exposes what the proxy needs to authorize a service
++// request and cancel a stream when its session is revoked or expires.
+ type pageSessionHandle struct {
+-	done <-chan struct{}
++	done       <-chan struct{}
++	capability string
+ }
+ 
+ func (s *pageSession) handle() pageSessionHandle {
+-	return pageSessionHandle{done: s.done}
++	return pageSessionHandle{done: s.done, capability: s.capability}
++}
++
++func (h pageSessionHandle) authorized(provided string) bool {
++	if len(provided) == 0 || len(h.capability) == 0 || len(provided) != len(h.capability) {
++		return false
++	}
++	return subtle.ConstantTimeCompare([]byte(provided), []byte(h.capability)) == 1
+ }
+diff --git a/internal/gui/pagesession_test.go b/internal/gui/pagesession_test.go
+index d41187e..0328413 100644
+--- a/internal/gui/pagesession_test.go
++++ b/internal/gui/pagesession_test.go
+@@ -106,6 +106,12 @@ func TestPageSessionManagerCapabilityLifecycle(t *testing.T) {
+ 	if s := m.current("page\x00spec1", "spec1", "page", "111", []string{"read:b"}); s == rotated {
+ 		t.Fatal("expired session was reused")
+ 	}
++	if len(rotated.capability) != pageSessionTokenLen || rotated.capability == rotated.token {
++		t.Fatal("page locator and capability must be distinct CSPRNG values")
++	}
++	if !rotated.handle().authorized(rotated.capability) || rotated.handle().authorized(rotated.token) || rotated.handle().authorized("") {
++		t.Fatal("capability authorization accepted locator or empty value")
++	}
+ }
+ 
+ func TestPageSessionRestartIsolatesTokens(t *testing.T) {
+@@ -279,10 +285,10 @@ func serviceBase(srv *httptest.Server, p pluginPage) string {
+ 	return srv.URL + strings.TrimSuffix(p.URL, "index.html") + pageServicePath
+ }
+ 
+-func decodeNonce(t *testing.T, client *http.Client, base, method, path string) string {
++func decodeNonce(t *testing.T, client *http.Client, base string, p pluginPage, method, path string) string {
+ 	t.Helper()
+ 	req, _ := http.NewRequest("GET", base+pageServiceNoncePath+"?method="+url.QueryEscape(method)+"&path="+url.QueryEscape(path), nil)
+-	req.Header.Set("Origin", "null")
++	req.Header.Set(pageSessionCapabilityHeader, p.Capability)
+ 	res, err := client.Do(req)
+ 	if err != nil {
+ 		t.Fatal(err)
+@@ -296,8 +302,8 @@ func decodeNonce(t *testing.T, client *http.Client, base, method, path string) s
+ 		b, _ := io.ReadAll(res.Body)
+ 		t.Fatalf("nonce endpoint: %d %s %q", res.StatusCode, out, b)
+ 	}
+-	if got := res.Header.Get("Access-Control-Allow-Origin"); got != "null" {
+-		t.Fatalf("nonce endpoint CORS for sandboxed page: %q, want null", got)
++	if got := res.Header.Get("Access-Control-Allow-Origin"); got != "" {
++		t.Fatalf("nonce endpoint CORS: %q, want none", got)
+ 	}
+ 	return out.Nonce
+ }
+@@ -313,7 +319,10 @@ func TestPluginPageSessionLifecycleAndNonceHTTP(t *testing.T) {
+ 	}
+ 	res.Body.Close()
+ 	if len(pageTokenFromURL(p.URL)) != pageSessionTokenLen {
+-		t.Fatalf("page capability length in %q", p.URL)
++		t.Fatalf("page locator length in %q", p.URL)
++	}
++	if p.Capability == "" || strings.Contains(p.URL, p.Capability) {
++		t.Fatalf("capability missing or placed in page URL: %+v", p)
+ 	}
+ 
+ 	// explicit open is a refresh: it issues a new page instance and
+@@ -341,12 +350,17 @@ func TestPluginPageSessionLifecycleAndNonceHTTP(t *testing.T) {
+ 	base := serviceBase(srv, p)
+ 
+ 	// safe reads need no nonce; a side-effecting request needs one
+-	if res, err := client.Get(base + "echo"); err != nil || res.StatusCode != 200 {
++	get := func(target string) (*http.Response, error) {
++		req, _ := http.NewRequest("GET", target, nil)
++		req.Header.Set(pageSessionCapabilityHeader, p.Capability)
++		return client.Do(req)
++	}
++	if res, err := get(base + "echo"); err != nil || res.StatusCode != 200 {
+ 		t.Fatalf("safe service GET: %v %v", res, err)
+ 	}
+ 	post := func(path, nonce string) (*http.Response, error) {
+ 		req, _ := http.NewRequest("POST", base+path, strings.NewReader("{}"))
+-		req.Header.Set("Origin", "null")
++		req.Header.Set(pageSessionCapabilityHeader, p.Capability)
+ 		if nonce != "" {
+ 			req.Header.Set(pageSessionNonceHeader, nonce)
+ 		}
+@@ -355,7 +369,7 @@ func TestPluginPageSessionLifecycleAndNonceHTTP(t *testing.T) {
+ 	if res, err := post("echo", ""); err != nil || res.StatusCode != 403 {
+ 		t.Fatalf("POST without nonce: %v %v, want 403", res, err)
+ 	}
+-	n := decodeNonce(t, client, base, "POST", "/echo")
++	n := decodeNonce(t, client, base, p, "POST", "/echo")
+ 	if res, err := post("echo", n); err != nil || res.StatusCode != 200 {
+ 		t.Fatalf("POST with nonce: %v %v, want 200", res, err)
+ 	}
+@@ -364,20 +378,20 @@ func TestPluginPageSessionLifecycleAndNonceHTTP(t *testing.T) {
+ 	}
+ 
+ 	// wrong path/method rejects and consumes the nonce
+-	n = decodeNonce(t, client, base, "POST", "/echo")
++	n = decodeNonce(t, client, base, p, "POST", "/echo")
+ 	if res, err := post("other", n); err != nil || res.StatusCode != 403 {
+ 		t.Fatalf("nonce for another path: %v %v, want 403", res, err)
+ 	}
+ 	if res, err := post("echo", n); err != nil || res.StatusCode != 403 {
+ 		t.Fatalf("mismatched nonce reused: %v %v, want 403", res, err)
+ 	}
+-	n = decodeNonce(t, client, base, "GET", "/echo")
++	n = decodeNonce(t, client, base, p, "GET", "/echo")
+ 	if res, err := post("echo", n); err != nil || res.StatusCode != 403 {
+ 		t.Fatalf("nonce for another method: %v %v, want 403", res, err)
+ 	}
+ 
+ 	// concurrent requests carrying one nonce: exactly one passes
+-	n = decodeNonce(t, client, base, "POST", "/echo")
++	n = decodeNonce(t, client, base, p, "POST", "/echo")
+ 	var wins atomic.Int32
+ 	var wg sync.WaitGroup
+ 	for i := 0; i < 16; i++ {
+@@ -427,9 +441,9 @@ func TestPluginPageSessionLifecycleAndNonceHTTP(t *testing.T) {
+ 	// page session is closed; a reconnect needs a fresh nonce
+ 	p = reopened
+ 	base = serviceBase(srv, p)
+-	n = decodeNonce(t, client, base, "POST", "/api/chat")
++	n = decodeNonce(t, client, base, p, "POST", "/api/chat")
+ 	req, _ := http.NewRequest("POST", base+"api/chat", strings.NewReader("{}"))
+-	req.Header.Set("Origin", "null")
++	req.Header.Set(pageSessionCapabilityHeader, p.Capability)
+ 	req.Header.Set("Accept", "text/event-stream")
+ 	req.Header.Set(pageSessionNonceHeader, n)
+ 	sres, err := client.Do(req)
+@@ -480,7 +494,7 @@ func TestPluginPageSessionLifecycleAndNonceHTTP(t *testing.T) {
+ 	res.Body.Close()
+ 	p = listed(t, h)
+ 	base = serviceBase(srv, p)
+-	n2 := decodeNonce(t, client, base, "POST", "/api/chat")
++	n2 := decodeNonce(t, client, base, p, "POST", "/api/chat")
+ 	if n2 == n {
+ 		t.Fatal("reconnect reused nonce")
+ 	}
+@@ -489,7 +503,7 @@ func TestPluginPageSessionLifecycleAndNonceHTTP(t *testing.T) {
+ 	}
+ 	// a fresh nonce opens a new stream
+ 	req2, _ := http.NewRequest("POST", base+"api/chat", strings.NewReader("{}"))
+-	req2.Header.Set("Origin", "null")
++	req2.Header.Set(pageSessionCapabilityHeader, p.Capability)
+ 	req2.Header.Set(pageSessionNonceHeader, n2)
+ 	sres2, err := client.Do(req2)
+ 	if err != nil || sres2.StatusCode != 200 {
+@@ -537,13 +551,35 @@ func TestPluginPageServiceNonceBindingEdgePaths(t *testing.T) {
+ 		}
+ 	}
+ 
+-	// A nonce is bound to one canonical decoded path. Encoded slashes,
+-	// double encoding, dot segments and suffix variants neither borrow
+-	// another path's nonce nor remain reusable after a mismatch.
++	// Encoded separators and double encoding are rejected before a request
++	// can reach the service or consume a nonce.
++	req, _ = http.NewRequest("POST", base+"echo%2Ffoo", strings.NewReader("{}"))
++	req.Header.Set(pageSessionCapabilityHeader, p.Capability)
++	if res, err := client.Do(req); err != nil {
++		t.Fatal(err)
++	} else {
++		res.Body.Close()
++		if res.StatusCode != http.StatusBadRequest {
++			t.Fatalf("encoded slash: %d, want 400", res.StatusCode)
++		}
++	}
++	req, _ = http.NewRequest("POST", base+"echo%252Ffoo", strings.NewReader("{}"))
++	req.Header.Set(pageSessionCapabilityHeader, p.Capability)
++	if res, err := client.Do(req); err != nil {
++		t.Fatal(err)
++	} else {
++		res.Body.Close()
++		if res.StatusCode != http.StatusBadRequest {
++			t.Fatalf("double-encoded slash: %d, want 400", res.StatusCode)
++		}
++	}
++
++	// A nonce is bound to one canonical decoded path. A canonical suffix
++	// mismatch still consumes it.
+ 	post := func(sent, nonce string) int {
+ 		t.Helper()
+ 		req, _ := http.NewRequest("POST", base+sent, strings.NewReader("{}"))
+-		req.Header.Set("Origin", "null")
++		req.Header.Set(pageSessionCapabilityHeader, p.Capability)
+ 		req.Header.Set(pageSessionNonceHeader, nonce)
+ 		res, err := client.Do(req)
+ 		if err != nil {
+@@ -552,29 +588,78 @@ func TestPluginPageServiceNonceBindingEdgePaths(t *testing.T) {
+ 		res.Body.Close()
+ 		return res.StatusCode
+ 	}
+-	for _, tc := range []struct{ issued, sent string }{
+-		{"/echo", "echo%2F..%2Fecho"},
+-		{"/echo", "echo%252F..%252Fecho"},
+-		{"/echo", "echo/"},
+-		{"/echo", "echo%3Fignore"},
+-	} {
+-		n := decodeNonce(t, client, base, "POST", tc.issued)
+-		if code := post(tc.sent, n); code != http.StatusForbidden {
+-			t.Errorf("mismatched path %q for nonce %q: %d, want 403", tc.sent, tc.issued, code)
++	n := decodeNonce(t, client, base, p, "POST", "/echo")
++	if code := post("echo/", n); code != http.StatusBadRequest {
++		t.Errorf("non-canonical trailing slash: %d, want 400", code)
++	}
++	// A canonical but different path is rejected and consumes the nonce.
++	if code := post("other", n); code != http.StatusForbidden {
++		t.Errorf("mismatched path: %d, want 403", code)
++	}
++	if code := post("echo", n); code != http.StatusForbidden {
++		t.Errorf("mismatched nonce stayed reusable: %d, want 403", code)
++	}
++	n = decodeNonce(t, client, base, p, "POST", "/echo")
++	if code := post("echo%3Fignore", n); code != http.StatusBadRequest {
++		t.Errorf("encoded question mark: %d, want 400", code)
++	}
++	if code := post("echo", n); code != 200 {
++		t.Errorf("unconsumed nonce after rejected path: %d, want 200", code)
++	}
++
++	// Origin: null with a capability is still not an authenticated browser
++	// request for a dynamic API; a nonce query is rejected.
++	req, _ = http.NewRequest("POST", base+"echo", strings.NewReader("{}"))
++	req.Header.Set(pageSessionCapabilityHeader, p.Capability)
++	req.Header.Set("Origin", "null")
++	if res, err := client.Do(req); err != nil {
++		t.Fatal(err)
++	} else {
++		res.Body.Close()
++		if res.StatusCode != http.StatusForbidden {
++			t.Fatalf("Origin null dynamic request: %d, want 403", res.StatusCode)
+ 		}
+-		if code := post("echo", n); code != http.StatusForbidden {
+-			t.Errorf("mismatched nonce for %q stayed reusable: %d", tc.sent, code)
++	}
++	req, _ = http.NewRequest("POST", base+"echo?_magpie_nonce=leak", strings.NewReader("{}"))
++	req.Header.Set(pageSessionCapabilityHeader, p.Capability)
++	if res, err := client.Do(req); err != nil {
++		t.Fatal(err)
++	} else {
++		res.Body.Close()
++		if res.StatusCode != http.StatusBadRequest {
++			t.Fatalf("query nonce: %d, want 400", res.StatusCode)
++		}
++	}
++	req, _ = http.NewRequest("GET", base+"echo", nil)
++	req.Header.Set(pageSessionCapabilityHeader, "wrong")
++	if res, err := client.Do(req); err != nil {
++		t.Fatal(err)
++	} else {
++		res.Body.Close()
++		if res.StatusCode != http.StatusForbidden {
++			t.Fatalf("wrong capability: %d, want 403", res.StatusCode)
++		}
++	}
++	req, _ = http.NewRequest("GET", base+"echo", nil)
++	req.Header.Set(pageSessionCapabilityHeader, p.Capability)
++	req.Host = "evil.example"
++	if res, err := client.Do(req); err != nil {
++		t.Fatal(err)
++	} else {
++		res.Body.Close()
++		if res.StatusCode != http.StatusForbidden {
++			t.Fatalf("invalid Host with capability: %d, want 403", res.StatusCode)
+ 		}
+ 	}
+ 
+ 	// A literal dot segment is redirected by the HTTP mux before the service
+ 	// handler sees it; it cannot reach the upstream under the original path.
+-	n := decodeNonce(t, client, base, "POST", "/echo")
++	n = decodeNonce(t, client, base, p, "POST", "/echo")
+ 	noRedirect := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error {
+ 		return http.ErrUseLastResponse
+ 	}}
+ 	req, _ = http.NewRequest("POST", base+"api/../echo", strings.NewReader("{}"))
+-	req.Header.Set("Origin", "null")
++	req.Header.Set(pageSessionCapabilityHeader, p.Capability)
+ 	req.Header.Set(pageSessionNonceHeader, n)
+ 	redirected, err := noRedirect.Do(req)
+ 	if err != nil {
+@@ -588,19 +673,19 @@ func TestPluginPageServiceNonceBindingEdgePaths(t *testing.T) {
+ 		t.Fatalf("canonical path after mux redirect with unconsumed nonce: %d, want 200", code)
+ 	}
+ 
+-	// A valid encoded path matches its canonical decoded path exactly once.
+-	n = decodeNonce(t, client, base, "POST", "/api/a/b")
+-	if code := post("api/a%2Fb", n); code != 200 {
++	// An encoded non-separator path uses the same canonical form once.
++	n = decodeNonce(t, client, base, p, "POST", "/api/a b")
++	if code := post("api/a%20b", n); code != 200 {
+ 		t.Fatalf("encoded path with its canonical nonce: %d, want 200", code)
+ 	}
+-	if code := post("api/a%2Fb", n); code != http.StatusForbidden {
++	if code := post("api/a%20b", n); code != http.StatusForbidden {
+ 		t.Fatalf("encoded path nonce replay: %d, want 403", code)
+ 	}
+ 	_ = h
+ }
+ 
+ func TestPluginPageReloadRotatesSessionHTTP(t *testing.T) {
+-	_, _, p, srv := sessionSetup(t)
++	_, h, p, srv := sessionSetup(t)
+ 	client := srv.Client()
+ 	oldTok := pageTokenFromURL(p.URL)
+ 	first, _ := http.NewRequest("GET", srv.URL+p.URL, nil)
+@@ -620,9 +705,9 @@ func TestPluginPageReloadRotatesSessionHTTP(t *testing.T) {
+ 		res.Body.Close()
+ 	}
+ 	base := serviceBase(srv, p)
+-	oldNonce := decodeNonce(t, client, base, "POST", "/api/chat")
++	oldNonce := decodeNonce(t, client, base, p, "POST", "/api/chat")
+ 	req, _ := http.NewRequest("POST", base+"api/chat", strings.NewReader("{}"))
+-	req.Header.Set("Origin", "null")
++	req.Header.Set(pageSessionCapabilityHeader, p.Capability)
+ 	req.Header.Set("Accept", "text/event-stream")
+ 	req.Header.Set(pageSessionNonceHeader, oldNonce)
+ 	sres, err := client.Do(req)
+@@ -682,13 +767,17 @@ func TestPluginPageReloadRotatesSessionHTTP(t *testing.T) {
+ 		t.Fatal("SSE stayed open after page reload")
+ 	}
+ 	sres.Body.Close()
+-	p2 := p
+-	p2.URL = loc
+-	newBase := serviceBase(srv, p2)
++	p = listed(t, h)
++	if p.URL != loc {
++		t.Fatalf("fresh page URL %q, want %q", p.URL, loc)
++	}
++	newBase := serviceBase(srv, p)
+ 	if res, err := client.Post(newBase+"echo", "application/json", strings.NewReader("{}")); err != nil || res.StatusCode != 403 {
+ 		t.Fatalf("new session POST without nonce: %v %v, want 403", res, err)
+ 	}
+-	if res, err := client.Get(newBase + "echo"); err != nil || res.StatusCode != 200 {
++	req, _ = http.NewRequest("GET", newBase+"echo", nil)
++	req.Header.Set(pageSessionCapabilityHeader, p.Capability)
++	if res, err := client.Do(req); err != nil || res.StatusCode != 200 {
+ 		t.Fatalf("new session safe read: %v %v, want 200", res, err)
+ 	}
+ }
+@@ -868,7 +957,7 @@ func TestPageSessionLogRedaction(t *testing.T) {
+ 	t.Cleanup(srv.Close)
+ 	client := srv.Client()
+ 	base := serviceBase(srv, p)
+-	nonce := decodeNonce(t, client, base, "POST", "/echo")
++	nonce := decodeNonce(t, client, base, p, "POST", "/echo")
+ 
+ 	// close the plugin service, then use the valid nonce so the proxy logs
+ 	// an upstream failure. Neither the page capability nor the nonce may
+@@ -879,15 +968,15 @@ func TestPageSessionLogRedaction(t *testing.T) {
+ 	log.SetOutput(&buf)
+ 	defer log.SetOutput(oldOut)
+ 	req, _ := http.NewRequest("POST", base+"echo", strings.NewReader("{}"))
+-	req.Header.Set("Origin", "null")
++	req.Header.Set(pageSessionCapabilityHeader, p.Capability)
+ 	req.Header.Set(pageSessionNonceHeader, nonce)
+ 	res, err := client.Do(req)
+ 	if err == nil {
+ 		res.Body.Close()
+ 	}
+ 	tok := pageTokenFromURL(p.URL)
+-	if tok == "" || strings.Contains(buf.String(), tok) || strings.Contains(buf.String(), nonce) {
+-		t.Fatalf("log leaked page token or nonce: %q", buf.String())
++	if tok == "" || strings.Contains(buf.String(), tok) || strings.Contains(buf.String(), p.Capability) || strings.Contains(buf.String(), nonce) {
++		t.Fatalf("log leaked page locator, capability or nonce: %q", buf.String())
+ 	}
+ }
+ 
+diff --git a/internal/gui/pluginpage.go b/internal/gui/pluginpage.go
+index 7b9e6a3..2509cd4 100644
+--- a/internal/gui/pluginpage.go
++++ b/internal/gui/pluginpage.go
+@@ -69,6 +69,10 @@ type pluginPage struct {
+ 	// (plugin.ServiceSpec) through this server, relative to the page's own
+ 	// address: only on a page served to a browser (servePageService)
+ 	Service string `json:"service,omitempty"`
++	// Capability is the secret bound to this page instance. It is returned
++	// only to the trusted window API (/api/plugin-pages), never URL, logs,
++	// or the page document. The window attaches it to Host-bridge requests.
++	Capability string `json:"capability,omitempty"`
+ 	// KeepAlive keeps its frame while the reader is on another page
+ 	// (plugin.PageSpec); else the window lets it go after a while hidden
+ 	KeepAlive bool   `json:"keepAlive,omitempty"`
+@@ -93,14 +97,15 @@ type pluginAction struct {
+ // pluginPanel is a panel a plugin that is on adds to one of magpie's own
+ // pages (plugin.PanelSlots).
+ type pluginPanel struct {
+-	Spec   string            `json:"spec"`
+-	Name   string            `json:"name"`  // its package's
+-	Key    string            `json:"key"`   // the panel's, among every plugin's
+-	Slot   string            `json:"slot"`  // the page it is in
+-	Title  string            `json:"title"` // the panel's, or the package's magpie.name or short name
+-	Titles map[string]string `json:"titles,omitempty"`
+-	URL    string            `json:"url"`   // the panel, under pluginPagePrefix
+-	Reads  []string          `json:"reads"` // what it may read, of plugin.PageReads
++	Spec       string            `json:"spec"`
++	Name       string            `json:"name"`  // its package's
++	Key        string            `json:"key"`   // the panel's, among every plugin's
++	Slot       string            `json:"slot"`  // the page it is in
++	Title      string            `json:"title"` // the panel's, or the package's magpie.name or short name
++	Titles     map[string]string `json:"titles,omitempty"`
++	URL        string            `json:"url"`   // the panel, under pluginPagePrefix
++	Reads      []string          `json:"reads"` // what it may read, of plugin.PageReads
++	Capability string            `json:"capability,omitempty"`
+ 	// Providers are, for a provider panel of a plugin that gives
+ 	// providers, the ids magpie knows them by: its panels are in their
+ 	// editors only. A plugin that gives none has its panels in every
+@@ -212,6 +217,7 @@ func windowParts() (pages []pluginPage, panels []pluginPanel) {
+ 		p := &pages[i]
+ 		s := pageSessions.current(p.identity, p.Spec, "page", strconv.Itoa(p.servicePort()), p.Reads)
+ 		p.token = s.token
++		p.Capability = s.capability
+ 		p.URL = pluginPagePrefix + p.token + "/" + p.file
+ 		if p.iconRel != "" {
+ 			p.Icon = pluginPagePrefix + p.token + "/" + p.iconRel
+@@ -221,6 +227,7 @@ func windowParts() (pages []pluginPage, panels []pluginPanel) {
+ 		p := &panels[i]
+ 		s := pageSessions.current(p.identity, p.Spec, "panel", "", p.Reads)
+ 		p.token = s.token
++		p.Capability = s.capability
+ 		p.URL = pluginPagePrefix + p.token + "/" + p.file
+ 	}
+ 	return pages, panels
+@@ -411,7 +418,7 @@ func servePluginPage(rw http.ResponseWriter, r *http.Request, web bool) {
+ 	}
+ 	// the service's paths are never a file of the page's
+ 	if strings.HasPrefix(rel, pageServicePath) {
+-		if !web || page == nil || page.servicePort() == 0 {
++		if page == nil || page.servicePort() == 0 {
+ 			http.NotFound(rw, r)
+ 			return
+ 		}
+@@ -433,9 +440,6 @@ func servePluginPage(rw http.ResponseWriter, r *http.Request, web bool) {
+ 			if rotated {
+ 				rw.Header().Set("Cache-Control", "no-store")
+ 				loc := pluginPagePrefix + next.token + "/" + pageServicePath
+-				if r.URL.RawQuery != "" {
+-					loc += "?" + r.URL.RawQuery
+-				}
+ 				http.Redirect(rw, r, loc, http.StatusFound)
+ 				return
+ 			}
+@@ -631,7 +635,7 @@ func pluginPageRoutes(mux *http.ServeMux, web bool) {
+ 			return ra - rb
+ 		})
+ 		for i := range out {
+-			if web && out[i].servicePort() > 0 {
++			if out[i].servicePort() > 0 {
+ 				out[i].Service = strings.Repeat("../", strings.Count(out[i].file, "/")) + pageServicePath
+ 			}
+ 		}
+diff --git a/internal/plugin/host.go b/internal/plugin/host.go
+index 763c766..86f17dc 100644
+--- a/internal/plugin/host.go
++++ b/internal/plugin/host.go
+@@ -2768,13 +2768,13 @@ func hostEnv(env []string) []string {
+ 			out = append(out, "MAGPIE_"+k+"="+v)
+ 		case "MAGPIE_ADDR":
+ 			// an empty one is Settings' (hostAddr)
+-		case "MAGPIE_EXE", "MAGPIE_LOCAL_KEY":
++		case "MAGPIE_EXE", "MAGPIE_LOCAL_KEY", "MAGPIE_SERVICE_SECRET":
+ 			// this magpie's own, below
+ 		default:
+ 			out = append(out, e)
+ 		}
+ 	}
+-	out = append(out, "MAGPIE_ADDR="+addr)
++	out = append(out, "MAGPIE_ADDR="+addr, "MAGPIE_SERVICE_SECRET="+ServiceSecret())
+ 	// the key a plugin's own calls to the gateway send (MAGPIE_KEY, as
+ 	// page-usage-board's and page-account-map's servers read it), while
+ 	// one is asked of this computer's apps too; a key of the user's own
+diff --git a/internal/plugin/service_secret.go b/internal/plugin/service_secret.go
+new file mode 100644
+index 0000000..c74e7f2
+--- /dev/null
++++ b/internal/plugin/service_secret.go
+@@ -0,0 +1,22 @@
++package plugin
++
++import (
++	"crypto/rand"
++	"encoding/hex"
++)
++
++// hostServiceSecret authenticates this Magpie process to plugin services
++// that opt in by declaring a secret environment. It is generated once per
++// process and never reused across restarts.
++var hostServiceSecret = newHostServiceSecret()
++
++func newHostServiceSecret() string {
++	b := make([]byte, 32)
++	if _, err := rand.Read(b); err != nil {
++		panic("magpie plugin host: crypto/rand: " + err.Error())
++	}
++	return hex.EncodeToString(b)
++}
++
++// ServiceSecret is the per-process secret given to plugin host processes.
++func ServiceSecret() string { return hostServiceSecret }

@@ -1,0 +1,11 @@
+# Live service hardening probes (Desktop build, plugin service 127.0.0.1:3490)
+# date: 2026-12-21T09:13:50Z
+# binary sha256: daa152e107d93ef0031ae67538b12506259d675cda6acc35122736d174178f9e (magpie 0.1.6863 + 3 patches)
+
+no-secret -> HTTP 403
+origin-null -> HTTP 403
+bad-host -> HTTP 403
+bad-secret -> HTTP 403
+
+## CORS header on /api (must be absent)
+absent

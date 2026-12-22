@@ -26,7 +26,7 @@
 
 | 插件 | 是什么 | 安装 |
 | --- | --- | --- |
-| **`magpie-nest`** | 一个零依赖合订包，覆盖 **27 家网页版 / IDE AI 渠道**（`config` / `auth` / `provider`）；入口导出 27 个插件函数，内置 **Coding-Agent 工具调用桥**、**RiskGuard v2 防封护栏**与 **一键 OAuth / 浏览器登录**——**一次安装，27 个渠道各自登录、互不影响** | `magpie plugin add <仓库路径>/plugins/magpie-nest` |
+| **`magpie-nest`** | 一个零依赖合订包，覆盖 **27 家网页版 / IDE AI 渠道**（`config` / `auth` / `provider`）；入口导出 27 个渠道插件函数 + 1 个管理页插件函数（共 28 个），内置 **Coding-Agent 工具调用桥**、**RiskGuard v2 防封护栏**与 **一键 OAuth / 浏览器登录**——**一次安装，27 个渠道各自登录、互不影响** | `magpie plugin add <仓库路径>/plugins/magpie-nest` |
 | **`magpie-hud`** | 本机 AI coding agent 的桌面 HUD：一个插件两半——**面板**（105+ Agent 对齐、27 类本地会话扫描、全量厂商额度、用量花费、风控冷却状态、消息投递链）+ **7 个 MCP 工具**（`list_sessions` / `send_message` / `start_session` / `get_message` / `list_quotas` / `get_usage_summary` / `update_hud_settings`）；Windows 装好即拉起常驻桌面窗口 | `magpie plugin add <仓库路径>/plugins/magpie-hud` |
 
 多账号、故障切换、额度展示、自动更新都由 `magpie` 负责。
@@ -250,7 +250,7 @@ npm --workspace=plugins/magpie-hud run check   # 诚实不变量与打包自检
 npm run smoke:nest                             # 离线渠道冒烟检查
 ```
 
-各包的装载回归都在 `test/pack-install.test.mjs`：`magpie-nest` 入口恰好导出 27 个插件函数、`magpie-hud` 入口只导出一个插件函数，`files` 白名单复制后整包可装载（含 deepseek 的 wasm 资产、hud 的前端与发布 exe）。
+各包的装载回归都在 `test/pack-install.test.mjs`：`magpie-nest` 入口恰好导出 27 个渠道插件函数 + 1 个管理页插件函数（共 28 个）、`magpie-hud` 入口只导出一个插件函数，`files` 白名单复制后整包可装载（含 deepseek 的 wasm 资产、hud 的前端与发布 exe）。
 
 GitHub Actions（[.github/workflows/test.yml](./.github/workflows/test.yml)）在每次 push / PR 自动在 **ubuntu + windows** 双平台跑全部测试。`magpie-hud` 声明了运行时依赖（`fzstd`，解 DSH 的 `.jsonl.zstd` 转录），CI 先 `npm ci` 再跑测试；`magpie-nest` 仍零依赖。
 
@@ -274,7 +274,7 @@ magpie-plugin-pack/
 ├── scripts/test-all.mjs                # 跑全部测试
 └── plugins/
     ├── magpie-nest/                    # 27 渠道合订（零运行时依赖）
-    │   ├── index.mjs                   # 只导出 27 个插件函数（宿主各跑各的）
+    │   ├── index.mjs                   # 导出 27 个渠道插件函数 + 1 个管理页插件函数
     │   ├── lib/<id>/                   # 各渠道协议实现 + README
     │   ├── assets/                     # deepseek-web 的 sha3 wasm
     │   ├── test/                       # 单测

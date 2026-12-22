@@ -142,7 +142,7 @@ export async function inspectChannels({
 
   const results = [];
   for (const [exportName, factory] of Object.entries(plugins)) {
-    if (typeof factory !== "function") continue;
+    if (typeof factory !== "function" || exportName === "MagpieNestManagerPlugin") continue;
     const cfg = { provider: {} };
     let plugin;
     try {

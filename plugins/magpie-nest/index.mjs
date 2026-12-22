@@ -1,4 +1,5 @@
-// One package, twenty-seven providers.
+// One package: twenty-seven providers plus the optional magpie-nest-manager
+// page service (gated by the showTab option).
 //
 // magpie runs every exported function as its own plugin (the qoder pattern),
 // so each provider below keeps its own failure isolation, its own auth hook
@@ -41,3 +42,5 @@ export { TraeCnPlugin } from "./lib/trae/index.mjs";
 export { TraeGlobalPlugin } from "./lib/trae/index.mjs";
 export { ZaiPlugin } from "./lib/zai/index.mjs";
 export { MiniMaxPlugin } from "./lib/minimax/index.mjs";
+
+export { MagpieNestManagerPlugin } from "./manager/index.mjs";
