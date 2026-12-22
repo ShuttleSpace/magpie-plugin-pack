@@ -165,7 +165,8 @@ input {
   align-items: center;
   gap: 10px;
   color: var(--ink);
-  flex: 0 0 auto;
+  /* 允许标题在极窄屏被压缩省略，而不是把右侧按钮挤出视口 */
+  flex: 0 1 auto;
   min-width: 0;
 }
 
@@ -189,6 +190,9 @@ input {
   font-weight: 600;
   letter-spacing: 0.01em;
   white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .version-pill {
@@ -236,6 +240,219 @@ input {
 /* 10 个章节的编号保留在正文与页脚；头部只放短标签，避免窄屏横向溢出 */
 .nav-links .nav-num {
   display: none;
+}
+
+/* 顶部菜单折叠：#siteNav 只放 5 个高频入口，其余收进「更多」下拉，
+   避免 14 项挤成一行后在窄屏被横向滚动藏掉 */
+.nav-more {
+  position: relative;
+  display: inline-flex;
+  align-items: stretch;
+}
+
+.nav-more-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 6px;
+  border: 1px solid transparent;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.nav-more-btn:hover,
+.nav-more-btn[aria-expanded='true'] {
+  color: var(--ink);
+  border-color: var(--rule);
+  background: var(--paper-2);
+}
+
+.nav-more-caret {
+  font-size: 9px;
+  color: var(--ink-3);
+  transition: transform 0.15s ease;
+}
+
+.nav-more-btn[aria-expanded='true'] .nav-more-caret {
+  transform: rotate(180deg);
+}
+
+.nav-more-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 45;
+  min-width: 208px;
+  padding: 4px;
+  background: var(--paper);
+  border: 1px solid var(--rule-2);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.18);
+}
+
+.nav-more-panel[hidden] {
+  display: none;
+}
+
+.nav-more-panel a {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 7px 10px;
+  font-size: 12px;
+  color: var(--ink-2);
+  border: 0;
+}
+
+/* 下拉里恢复章节编号：一眼能对上正文的 § 序号 */
+.nav-more-panel .nav-num {
+  display: inline-block;
+  min-width: 16px;
+  flex: none;
+}
+
+.nav-more-panel a:hover {
+  color: var(--ink);
+  background: var(--paper-2);
+}
+
+/* 汉堡按钮：只在折叠断点出现。
+   用 .icon-btn.nav-toggle 提高权重，否则会被后面的 .icon-btn { display: inline-flex } 覆盖 */
+.icon-btn.nav-toggle {
+  display: none;
+}
+
+.nav-toggle-bars {
+  display: grid;
+  gap: 3px;
+  width: 15px;
+}
+
+.nav-toggle-bars i {
+  display: block;
+  height: 1.5px;
+  background: currentColor;
+}
+
+/* 窄屏导航抽屉（内容由 site.js 从 #siteNav 克隆） */
+.nav-drawer {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+}
+
+.nav-drawer[hidden] {
+  display: none;
+}
+
+.nav-drawer-backdrop {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--ink) 45%, transparent);
+}
+
+.nav-drawer-panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(360px, 86vw);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  background: var(--paper);
+  border-left: 1px solid var(--rule-2);
+  box-shadow: -18px 0 48px rgba(0, 0, 0, 0.24);
+  animation: nav-drawer-in 0.22s ease;
+}
+
+@keyframes nav-drawer-in {
+  from {
+    transform: translateX(18px);
+    opacity: 0.5;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.nav-drawer-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--paper);
+  border-bottom: 1px solid var(--rule);
+}
+
+.nav-drawer-title {
+  font-size: 9.5px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.nav-drawer-close {
+  appearance: none;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--rule);
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.nav-drawer-close:hover,
+.nav-drawer-close:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
+  outline: none;
+}
+
+.nav-drawer-list {
+  display: grid;
+  gap: 2px;
+  padding: 6px 12px 20px;
+}
+
+.nav-drawer-link {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--rule);
+  color: var(--ink);
+  font-size: 13.5px;
+}
+
+.nav-drawer-link:hover {
+  background: var(--paper-2);
+}
+
+.nav-drawer-link .nav-num {
+  display: inline-block;
+  flex: none;
+  min-width: 20px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--accent);
+}
+
+body.is-nav-open {
+  overflow: hidden;
 }
 
 .header-actions {
@@ -2702,15 +2919,16 @@ html[lang='zh-CN'] .hero-title-2 {
   .header-inner {
     gap: 10px;
   }
+  /* 收窄间距而不是开横向滚动：滚动条会把后面的入口藏起来，等于看不到 */
   .nav-links {
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .nav-links::-webkit-scrollbar {
-    display: none;
+    gap: 0;
   }
   .nav-links a {
     flex: 0 0 auto;
+    padding: 7px 4px;
+    font-size: 11.5px;
+  }
+  .nav-more-btn {
     padding: 7px 4px;
     font-size: 11.5px;
   }
@@ -2718,33 +2936,19 @@ html[lang='zh-CN'] .hero-title-2 {
 
 @media (max-width: 1120px) {
   html {
-    scroll-padding-top: 132px;
+    scroll-padding-top: 100px;
   }
-  /* 窄屏不隐藏主导航：换行到第二行横向滚动，保证 390px 等任意宽度都能直达全部锚点 */
+  /* 折叠断点：主栏导航整体收起，交给汉堡抽屉（14 个入口一个不少） */
   .header-inner {
-    flex-wrap: wrap;
-    height: auto;
-    padding: 10px 0 0;
-    row-gap: 6px;
+    gap: 8px;
   }
   .nav-links {
-    order: 4;
-    display: flex;
-    width: 100%;
-    gap: 6px;
-    overflow-x: auto;
-    padding: 4px 0 8px;
-    border-top: 1px solid var(--rule);
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-  }
-  .nav-links::-webkit-scrollbar {
     display: none;
   }
-  .nav-links a {
-    flex: 0 0 auto;
-    white-space: nowrap;
-    padding: 5px 6px;
+  .icon-btn.nav-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
   }
 }
 
@@ -2805,6 +3009,13 @@ html[lang='zh-CN'] .hero-title-2 {
 @media (max-width: 640px) {
   .container {
     padding: 0 18px;
+  }
+  /* 手机宽度：标题让步给按钮，保证汉堡 / 搜索 / 语言 / 主题都留在视口内 */
+  .brand-word {
+    font-size: 14px;
+  }
+  .header-actions .icon-btn {
+    padding: 0 6px;
   }
   .hero {
     padding: 26px 0 6px;

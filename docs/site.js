@@ -148,6 +148,10 @@
       navDocs: 'Docs',
       navFeedback: 'Feedback',
       navSponsor: 'Sponsor',
+      navMore: 'More',
+      navOpen: 'Open navigation menu',
+      navClose: 'Close navigation menu',
+      navTitle: 'Contents',
 
       secTagOverview: 'OVERVIEW',
       secTagPackages: 'PACKAGES',
@@ -443,6 +447,10 @@
       navDocs: '文档',
       navFeedback: '留言',
       navSponsor: '赞助',
+      navMore: '更多',
+      navOpen: '打开导航菜单',
+      navClose: '关闭导航菜单',
+      navTitle: '目录',
 
       secTagOverview: '概览',
       secTagPackages: '插件包',
@@ -1528,9 +1536,15 @@
     return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || Boolean(target && target.isContentEditable)
   }
 
+  // 抽屉关闭钩子：抽屉的 DOM 绑定在 init() 里，模块级函数只能通过钩子调用，
+  // 否则会踩 ReferenceError（openSearchPalette 在模块作用域）
+  let closeNavDrawerHook = null
+
   function openSearchPalette() {
     const palette = document.getElementById('searchPalette')
     if (!palette) return
+    // 抽屉与命令面板都盖住页面，同时开着会互相遮挡（层级 95 vs 90）
+    if (typeof closeNavDrawerHook === 'function') closeNavDrawerHook()
     palette.hidden = false
     document.body.classList.add('is-search-open')
     const toggle = document.getElementById('searchToggle')
@@ -1983,6 +1997,125 @@
         closeSearchPalette()
       }
     })
+
+    // ── 顶部导航折叠：桌面「更多」下拉 + 窄屏汉堡抽屉 ─────────────────────
+    // 14 个章节入口不再挤成一行；窄屏改由抽屉列全，不用横向滚动把入口藏掉
+    const navMore = document.getElementById('navMore')
+    const navMoreBtn = document.getElementById('navMoreBtn')
+    const navMorePanel = document.getElementById('navMorePanel')
+    const navToggle = document.getElementById('navToggle')
+    const navDrawer = document.getElementById('navDrawer')
+    const navDrawerList = document.getElementById('navDrawerList')
+    const NAV_COLLAPSE_QUERY = '(min-width: 1121px)'
+
+    function setNavMore(open) {
+      if (!navMoreBtn || !navMorePanel) return
+      navMoreBtn.setAttribute('aria-expanded', String(!!open))
+      navMorePanel.hidden = !open
+    }
+
+    function navMoreIsOpen() {
+      return !!(navMoreBtn && navMoreBtn.getAttribute('aria-expanded') === 'true')
+    }
+
+    // 抽屉内容从 #siteNav 克隆：菜单只有一份数据源，改 HTML 不会漏改抽屉
+    function buildNavDrawer() {
+      if (!navDrawerList) return
+      const links = Array.from(document.querySelectorAll('#siteNav a'))
+      if (!links.length) return
+      const items = links.map((link) => {
+        const clone = link.cloneNode(true)
+        clone.className = 'nav-drawer-link'
+        // 克隆保留 data-i18n，切中英文时抽屉标签自动跟着变
+        const numEl = clone.querySelector('.nav-num')
+        const num = numEl ? numEl.textContent.trim() : ''
+        return { order: parseInt(num, 10) || 0, clone }
+      })
+      // 「更多」里的条目在 DOM 中排在后面，按编号重排回 01…14
+      items.sort((a, b) => a.order - b.order)
+      navDrawerList.replaceChildren(...items.map((item) => item.clone))
+    }
+
+    function openNavDrawer() {
+      if (!navDrawer) return
+      // 命令面板优先级更高，先收起再开抽屉，避免两层遮罩叠在一起
+      closeSearchPalette()
+      buildNavDrawer()
+      setNavMore(false)
+      navDrawer.hidden = false
+      document.body.classList.add('is-nav-open')
+      if (navToggle) navToggle.setAttribute('aria-expanded', 'true')
+      const closeBtn = document.getElementById('navDrawerClose')
+      if (closeBtn) closeBtn.focus({ preventScroll: true })
+    }
+
+    function closeNavDrawer() {
+      if (!navDrawer || navDrawer.hidden) return
+      navDrawer.hidden = true
+      document.body.classList.remove('is-nav-open')
+      if (navToggle) {
+        navToggle.setAttribute('aria-expanded', 'false')
+        navToggle.focus({ preventScroll: true })
+      }
+    }
+
+    if (navToggle) navToggle.addEventListener('click', () => openNavDrawer())
+    closeNavDrawerHook = closeNavDrawer
+    if (navDrawer) {
+      navDrawer.addEventListener('click', (e) => {
+        const target = e.target
+        if (!target || !target.closest) return
+        if (target.closest('[data-nav-close]')) {
+          closeNavDrawer()
+          return
+        }
+        if (target.closest('a')) closeNavDrawer()
+      })
+    }
+    const navDrawerCloseBtn = document.getElementById('navDrawerClose')
+    if (navDrawerCloseBtn) navDrawerCloseBtn.addEventListener('click', () => closeNavDrawer())
+
+    if (navMoreBtn) {
+      navMoreBtn.addEventListener('click', (e) => {
+        e.stopPropagation()
+        setNavMore(!navMoreIsOpen())
+      })
+    }
+    if (navMorePanel) {
+      navMorePanel.addEventListener('click', (e) => {
+        const target = e.target
+        if (target && target.closest && target.closest('a')) setNavMore(false)
+      })
+    }
+    document.addEventListener('click', (e) => {
+      if (!navMoreIsOpen()) return
+      if (navMore && e.target && navMore.contains(e.target)) return
+      setNavMore(false)
+    })
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return
+      if (navMoreIsOpen()) {
+        setNavMore(false)
+        if (navMoreBtn) navMoreBtn.focus({ preventScroll: true })
+        return
+      }
+      const drawer = document.getElementById('navDrawer')
+      if (drawer && !drawer.hidden) {
+        e.preventDefault()
+        closeNavDrawer()
+      }
+    })
+    // 拉宽窗口回到桌面断点时，抽屉的入口已经回到顶栏，收起来避免挡住页面
+    if (typeof window.matchMedia === 'function') {
+      const navWide = window.matchMedia(NAV_COLLAPSE_QUERY)
+      const onNavWide = (e) => {
+        if (e.matches) closeNavDrawer()
+      }
+      if (typeof navWide.addEventListener === 'function') navWide.addEventListener('change', onNavWide)
+      else if (typeof navWide.addListener === 'function') navWide.addListener(onNavWide)
+    }
+
+    buildNavDrawer()
 
     document.querySelectorAll('[data-install-tab]').forEach((btn) => {
       btn.addEventListener('click', () => {

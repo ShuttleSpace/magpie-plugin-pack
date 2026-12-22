@@ -16,6 +16,7 @@ import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 import { checkDualDeploy, checkSiteLinks } from "./dual-deploy-gate.mjs";
 import { checkSponsorSurface } from "./sponsor-gate.mjs";
+import { checkNavCollapse } from "./nav-gate.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const jsonMode = process.argv.includes("--json");
@@ -627,6 +628,12 @@ check("双托管入口统一（site-links.js 单一数据源 + 官网页脚双�
   const issues = checkSiteLinks(root);
   assert(issues.length === 0, `site-links 门禁失败：${issues.join("; ")}`);
   return "docs/site-links.js / 4 份 README / docs/RELEASE.md / index.html footer";
+});
+
+check("顶部导航折叠（≤5 直链 + 「更多」下拉 + 窄屏抽屉，不再横向滚动藏入口）", () => {
+  const issues = checkNavCollapse(root);
+  assert(issues.length === 0, `nav 门禁失败：${issues.join("; ")}`);
+  return "docs/index.html / site.css / site.js";
 });
 
 check("赞助与商业推荐披露（#sponsor 章节 + 可关闭横幅 + rel=sponsored + 四份 README 标注）", () => {
