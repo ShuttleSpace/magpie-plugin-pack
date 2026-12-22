@@ -25,3 +25,5 @@ export * from "./magpie-page/index.js";
 export * from "./fallback/contracts.js";
 export * from "./fallback/provider-capability-mapping.js";
 export * from "./fallback/model-registry.js";
+export * from "./fallback/process-client.js";
+export * from "./fallback/omnichat-adapter.js";
