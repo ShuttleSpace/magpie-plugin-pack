@@ -197,7 +197,7 @@ test("plugin refuses to adopt an existing listener and leaves it running", async
       res.end(JSON.stringify(payload));
     });
     try {
-      await assert.rejects(startNestManagerPlugin({ options: { port } }), /already in use/);
+      await assert.rejects(startNestManagerPlugin({ options: { port }, bindRetryAttempts: 1 }), /already in use/);
       assert.equal(foreign.listening, true, "the existing listener must not be stopped");
     } finally {
       await new Promise((resolve) => foreign.close(resolve));

@@ -36,7 +36,10 @@ function fakeRuntime() {
     reason: null,
   };
   return {
-    engineStore: { listEngines: () => [engine] },
+    engineStore: {
+      listEngines: () => [engine],
+      preferredEngine: () => ({ engineId: "system-chrome", source: "system", requiresDownload: false }),
+    },
     processManager: { list: () => [{ processId: "proc_1", engineId: "system-chrome", pid: 4242, state: "running" }] },
     cdpManager: { list: () => [{ connectionId: "cdp_1", state: "open", processId: "proc_1" }] },
     sessionManager: { list: () => [{ browserSessionId: "bs_1", status: "ready", code: null }] },
@@ -102,6 +105,7 @@ test("runtime status is honestly unavailable when unconfigured and validates man
   assert.deepEqual(snapshot.cdpConnections, []);
   assert.deepEqual(snapshot.sessions, []);
   assert.equal(snapshot.health, null);
+  assert.equal(snapshot.preferredEngine, null);
   assert.equal(Object.isFrozen(snapshot), true);
   assert.throws(() => createBrowserRuntimeStatus({ engineStore: {} }), (error) => error instanceof ContractError && error.code === ERROR_CODES.INVALID_CONTRACT);
   assert.throws(() => createBrowserRuntimeStatus({ processManager: { list: "nope" } }), ContractError);
@@ -126,6 +130,7 @@ test("runtime status snapshot exposes only safe bounded fields", () => {
     reason: null,
   });
   assert.deepEqual(snapshot.processes.map((p) => ({ processId: p.processId, engineId: p.engineId, state: p.state })), [{ processId: "proc_1", engineId: "system-chrome", state: "running" }]);
+  assert.deepEqual(snapshot.preferredEngine, { engineId: "system-chrome", source: "system", requiresDownload: false });
   assert.equal("pid" in snapshot.processes[0], false);
   assert.equal(snapshot.cdpConnections.length, 1);
   assert.equal(snapshot.sessions.length, 1);
@@ -205,6 +210,7 @@ test("browser view model reports live engines and the page stays read-only", asy
   assert.equal(view.connectionCount, 1);
   assert.equal(view.sessionCount, 1);
   assert.equal(view.at, "2026-12-22T12:00:00.000Z");
+  assert.deepEqual(view.preferredEngine, { id: "system-chrome", source: "system", requiresDownload: false });
   const systemChrome = view.engines.find((engine) => engine.name === "System Chrome" || engine.id === "system-chrome");
   assert.equal(systemChrome.installation, "已检测到 · 131.0.0.0");
   assert.equal(systemChrome.verification, "未做运行时探测");

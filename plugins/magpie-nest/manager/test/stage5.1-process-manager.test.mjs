@@ -132,6 +132,8 @@ test("launch is fail-closed until runtime, policy, install, integrity and artifa
   const root = makeTempDir();
   try {
     const disabledConfig = cloneDefaults();
+    disabledConfig.browserRuntime.engines["playwright-chromium"].enabled = false;
+    disabledConfig.browserRuntime.defaultEngine = "system-chrome";
     const disabledStore = createEngineStore({ config: disabledConfig, rootDir: path.join(root, "disabled"), platform: PLATFORM, arch: ARCH });
     const disabledManager = createBrowserProcessManager({ store: disabledStore, config: disabledConfig, isArtifactTrusted: () => true });
     await assert.rejects(disabledManager.launch({ engineId: "playwright-chromium" }), (error) => expectCode(error, ERROR_CODES.ENGINE_DISABLED));

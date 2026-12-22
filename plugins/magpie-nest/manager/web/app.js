@@ -1718,8 +1718,22 @@ function renderBrowser() {
     obscura: "Ob",
   };
 
+  const preferred = runtime.preferredEngine;
+  const preferredSourceLabels = {
+    system: "系统引擎（优先使用，不下载）",
+    installed: "已安装引擎",
+    "download-required": "需要下载（仅此引擎会下载到共享缓存目录）",
+  };
+  const preferredName = preferred
+    ? (runtime.engines.find((engine) => engine.id === preferred.id)?.name ?? preferred.id)
+    : "无可用引擎";
+  const preferredText = preferred
+    ? `${preferredName} · ${preferredSourceLabels[preferred.source] ?? preferred.source}`
+    : (runtime.available ? "无可用引擎" : "运行时未接入");
+
   const cards = runtime.engines.map((engine) => {
     const configured = engine.configured.includes("Enabled");
+    const isPreferred = preferred?.id === engine.id;
     return h(
       "article",
       { class: "engine-card" },
@@ -1730,6 +1744,7 @@ function renderBrowser() {
         "div",
         { class: "account-meta" },
         badge(configured ? "配置已启用" : "配置未启用", configured ? "enabled" : "disabled", engine.configured),
+        isPreferred ? badge("首选引擎", "enabled", preferredText) : null,
         badge(runtime.available ? `安装状态：${engine.installation}` : "安装状态未知", "neutral", engine.installation),
         badge(runtime.available ? engine.verification : "未验证", "neutral", engine.verification),
       ),
@@ -1744,9 +1759,9 @@ function renderBrowser() {
     h(
       "div",
       { class: "detail-list" },
-      detailRow("默认引擎", "Chrome（建议默认）"),
-      detailRow("路由策略", "能力匹配后启用（未实现）"),
-      detailRow("安装来源", "随包预置 / 首次使用下载（未启用）"),
+      detailRow("当前首选引擎", preferredText),
+      detailRow("选择顺序", "系统 Chrome/Chromium 优先 → 已安装引擎 → 仅按需下载一个默认引擎"),
+      detailRow("下载目录", "共享用户目录：Linux ~/.local/share · macOS Application Support · Windows LOCALAPPDATA"),
       detailRow("安全校验", "版本锁定 · SHA-256 · 原子安装（设计与测试目标）"),
     ),
   );

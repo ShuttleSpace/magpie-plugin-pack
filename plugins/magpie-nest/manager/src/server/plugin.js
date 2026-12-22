@@ -44,6 +44,8 @@ export async function startNestManagerPlugin({
   fetchImpl = globalThis.fetch,
   hostSecret = process.env.MAGPIE_SERVICE_SECRET,
   browserRuntime,
+  bindRetryAttempts = 20,
+  bindRetryDelayMs = 250,
 } = {}) {
   const port = resolvePort(options);
   if (runningHandle?.running) {
@@ -66,8 +68,8 @@ export async function startNestManagerPlugin({
       await server.start();
       break;
     } catch (error) {
-      if (error?.code === "EADDRINUSE" && attempt < 4) {
-        await new Promise((resolve) => setTimeout(resolve, 250));
+      if (error?.code === "EADDRINUSE" && attempt < bindRetryAttempts) {
+        await new Promise((resolve) => setTimeout(resolve, bindRetryDelayMs));
         continue;
       }
       if (error?.code === "EADDRINUSE") throw new Error(`magpie-nest-manager port ${port} is already in use`);

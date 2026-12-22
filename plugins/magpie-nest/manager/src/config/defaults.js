@@ -1,7 +1,7 @@
 /**
- * Conservative, serializable defaults. Browser launch and chat auto-routing are
- * disabled until their Stage 1 contracts have live coverage; installs always
- * require an explicit user action (auto-install and auto-download are off).
+ * Conservative, serializable defaults. Browser runtime status is enabled so the
+ * Browser Runtime page reflects live engine detection; installs still require
+ * an explicit user action (auto-install and auto-download are off).
  */
 export const DEFAULT_CONFIG = Object.freeze({
   configVersion: 1,
@@ -23,7 +23,7 @@ export const DEFAULT_CONFIG = Object.freeze({
     }),
   }),
   browserRuntime: Object.freeze({
-    enabled: false,
+    enabled: true,
     defaultEngine: "playwright-chromium",
     selectionStrategy: "capability-first",
     acquisition: Object.freeze({

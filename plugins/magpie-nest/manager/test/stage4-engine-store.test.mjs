@@ -470,6 +470,38 @@ test("listEngines reports system Chrome detection read-only and never installs i
   assert.equal(missing.executablePath, null);
 });
 
+test("preferredEngine prefers detected system Chrome, then an installed engine, else the single download candidate", async () => {
+  const root = makeTempDir();
+  const missingDetect = () => ({ engineId: "system-chrome", ownership: "system-detected-read-only", found: false, executablePath: null, version: null, source: null, platform: PLATFORM });
+  const detectedDetect = () => ({ engineId: "system-chrome", ownership: "system-detected-read-only", found: true, executablePath: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", version: "131.0.1", source: "detected", platform: PLATFORM });
+  try {
+    const store = createEngineStore({ config: configWith(), rootDir: path.join(root, "store"), now: FIXED_NOW, platform: PLATFORM, arch: ARCH, detectSystemChrome: missingDetect });
+    assert.deepEqual(store.preferredEngine(), { engineId: "playwright-chromium", source: "download-required", requiresDownload: true });
+
+    const detectedStore = createEngineStore({ config: configWith(), rootDir: path.join(root, "store-detected"), now: FIXED_NOW, platform: PLATFORM, arch: ARCH, detectSystemChrome: detectedDetect });
+    assert.deepEqual(detectedStore.preferredEngine(), { engineId: "system-chrome", source: "system", requiresDownload: false });
+
+    const bundleDir = path.join(root, "bundle");
+    makeBundle(bundleDir);
+    await store.installBundle({ engineId: "playwright-chromium", bundleDirectory: bundleDir });
+    assert.deepEqual(store.preferredEngine(), { engineId: "playwright-chromium", source: "installed", requiresDownload: false });
+
+    const systemDisabled = createEngineStore({
+      config: configWith((runtime) => { runtime.engines["system-chrome"].enabled = false; }),
+      rootDir: path.join(root, "store"), now: FIXED_NOW, platform: PLATFORM, arch: ARCH, detectSystemChrome: detectedDetect,
+    });
+    assert.equal(systemDisabled.preferredEngine().source, "installed");
+
+    const noneEnabled = createEngineStore({
+      config: configWith((runtime) => { runtime.defaultEngine = "system-chrome"; runtime.engines["playwright-chromium"].enabled = false; }),
+      rootDir: path.join(root, "store-none"), now: FIXED_NOW, platform: PLATFORM, arch: ARCH, detectSystemChrome: missingDetect,
+    });
+    assert.equal(noneEnabled.preferredEngine(), null);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("resolveEngineStoreRoot honours the environment override and per-OS defaults", () => {
   assert.equal(resolveEngineStoreRoot({ env: { MAGPIE_NEST_RUNTIME_DIR: "/tmp/nest-runtime" }, platform: "darwin", home: "/Users/x" }), path.resolve("/tmp/nest-runtime"));
   assert.equal(resolveEngineStoreRoot({ env: {}, platform: "darwin", home: "/Users/x" }), "/Users/x/Library/Application Support/magpie-nest/browser-runtime");

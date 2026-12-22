@@ -379,10 +379,22 @@ export function describeBrowserRuntime(browserStatus = null, config = DEFAULT_CO
       unknown: Number.isInteger(rawCounts.unknown) ? rawCounts.unknown : 0,
     })
     : null;
+  const preferred = available
+    && browserStatus.preferredEngine
+    && typeof browserStatus.preferredEngine === "object"
+    && typeof browserStatus.preferredEngine.engineId === "string"
+    && ["system", "installed", "download-required"].includes(browserStatus.preferredEngine.source)
+    ? Object.freeze({
+      id: browserStatus.preferredEngine.engineId,
+      source: browserStatus.preferredEngine.source,
+      requiresDownload: browserStatus.preferredEngine.requiresDownload === true,
+    })
+    : null;
   return Object.freeze({
     available,
     reason: available ? null : (typeof browserStatus?.reason === "string" && browserStatus.reason ? browserStatus.reason : "浏览器运行时尚未接入。"),
     engines: Object.freeze(engines),
+    preferredEngine: preferred,
     runtimeConfigured: runtime.runtimeConfigured,
     healthStatus: health && typeof health.status === "string" ? health.status : "unknown",
     counts,

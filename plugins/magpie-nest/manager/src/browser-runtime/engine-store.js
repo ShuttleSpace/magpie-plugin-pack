@@ -746,6 +746,36 @@ export function createEngineStore({
     });
   }
 
+  /**
+   * Pick the engine that should be used without touching the network: a detected
+   * system engine first, then an installed managed engine, and only then the one
+   * configured default engine as the single download candidate. Other engines
+   * are never pre-downloaded.
+   */
+  function preferredEngine() {
+    const listed = listEngines();
+    const byId = new Map(listed.map((engine) => [engine.engineId, engine]));
+    const system = byId.get("system-chrome");
+    if (system && system.enabled && system.status === "detected") {
+      return { engineId: "system-chrome", source: "system", requiresDownload: false };
+    }
+    const configuredDefault = config?.browserRuntime?.defaultEngine;
+    const ordered = [configuredDefault, ...ENGINE_IDS.filter((engineId) => engineId !== configuredDefault)];
+    for (const engineId of ordered) {
+      const engine = byId.get(engineId);
+      if (engine && engine.enabled && engine.status === "installed") {
+        return { engineId, source: "installed", requiresDownload: false };
+      }
+    }
+    for (const engineId of ordered) {
+      const engine = byId.get(engineId);
+      if (engine && engine.enabled && engine.management === "managed") {
+        return { engineId, source: "download-required", requiresDownload: true };
+      }
+    }
+    return null;
+  }
+
   return {
     rootDir: root,
     policy,
@@ -756,5 +786,6 @@ export function createEngineStore({
     uninstallEngine,
     getActiveEngine,
     listEngines,
+    preferredEngine,
   };
 }

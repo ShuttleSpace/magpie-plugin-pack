@@ -46,6 +46,7 @@ export function createBrowserRuntimeStatus({
         reason: "browser runtime is not configured",
         at,
         engines: Object.freeze([]),
+        preferredEngine: null,
         processes: Object.freeze([]),
         cdpConnections: Object.freeze([]),
         sessions: Object.freeze([]),
@@ -97,11 +98,32 @@ export function createBrowserRuntimeStatus({
         health = Object.freeze({ at: null, status: "unknown", counts: Object.freeze({ healthy: 0, degraded: 0, unhealthy: 0, unknown: 0 }) });
       }
     }
+    let preferredEngine = null;
+    if (engineStore && typeof engineStore.preferredEngine === "function") {
+      try {
+        const preferred = engineStore.preferredEngine();
+        if (
+          preferred
+          && typeof preferred === "object"
+          && typeof preferred.engineId === "string"
+          && ["system", "installed", "download-required"].includes(preferred.source)
+        ) {
+          preferredEngine = Object.freeze({
+            engineId: preferred.engineId,
+            source: preferred.source,
+            requiresDownload: preferred.requiresDownload === true,
+          });
+        }
+      } catch {
+        preferredEngine = null;
+      }
+    }
     return Object.freeze({
       available: true,
       reason: null,
       at,
       engines,
+      preferredEngine,
       processes,
       cdpConnections,
       sessions,

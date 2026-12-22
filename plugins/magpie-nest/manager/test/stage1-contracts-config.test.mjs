@@ -124,13 +124,13 @@ test("config defaults are conservative, validated and isolate mutations", () => 
   assert.equal(validateConfig(defaults), true);
   assert.equal(defaults.magpieControlCenter.chat.enabled, false);
   assert.equal(defaults.magpieControlCenter.chat.allowToolExecution, false);
-  assert.equal(defaults.browserRuntime.enabled, false);
+  assert.equal(defaults.browserRuntime.enabled, true);
   assert.equal(defaults.browserRuntime.acquisition.promptBeforeFirstDownload, true);
   assert.equal(defaults.browserRuntime.acquisition.autoDownloadWhenSelected, false);
   assert.equal(defaults.browserRuntime.privacy.lightpandaTelemetry, false);
   const copy = cloneDefaults();
-  copy.browserRuntime.enabled = true;
-  assert.equal(DEFAULT_CONFIG.browserRuntime.enabled, false);
+  copy.browserRuntime.enabled = false;
+  assert.equal(DEFAULT_CONFIG.browserRuntime.enabled, true);
 });
 
 test("config migration fills defaults, validates enums and rejects unknown/future settings", () => {
