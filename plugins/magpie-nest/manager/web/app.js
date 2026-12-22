@@ -343,7 +343,7 @@ function currentProviderView(options = {}) {
     accountsResult: snapshot?.sources?.accounts,
     modelsResult: snapshot?.sources?.models,
     quotasResult: snapshot?.sources?.quotas,
-    providerCatalogue: snapshot?.nestProviders ?? bootContext.providers,
+    providerCatalogue: snapshot?.nestProviders ?? [],
     nowMs: Date.now(),
     ...options,
   });
