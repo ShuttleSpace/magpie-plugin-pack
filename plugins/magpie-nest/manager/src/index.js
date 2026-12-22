@@ -14,6 +14,7 @@ export * from "./browser-runtime/engine-store.js";
 export * from "./browser-runtime/process-manager.js";
 export * from "./browser-runtime/cdp-connection-manager.js";
 export * from "./browser-runtime/capability-detector.js";
+export * from "./browser-runtime/session-manager.js";
 export { DEFAULT_CONFIG } from "./config/defaults.js";
 export { CURRENT_CONFIG_VERSION, cloneDefaults, validateConfig } from "./config/schema.js";
 export { CONFIG_MIGRATIONS, migrateConfig, parseConfig, parseConfigJson } from "./config/migrations.js";
