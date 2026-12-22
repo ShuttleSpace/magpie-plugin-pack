@@ -6,7 +6,7 @@
 import { api } from "../shared/api.mjs";
 import { agentAvatar, askCard, attachTooltip, el, equalizer, linearMeter } from "../shared/components.mjs";
 import { ago, fmtMoney, fmtPct, freshnessInfo, phaseText, quotaMetric, shortNum, until, upcomingResets } from "../shared/format.mjs";
-import { clientMeta, uiIcon } from "../shared/icons.mjs";
+import { clientBadgeText, clientMeta, uiIcon } from "../shared/icons.mjs";
 import { computeAdaptiveBudget, stopCarousel, wireScrollStrip } from "./adaptive.mjs";
 import { buildEngineChip, STATUS_LEGEND, statusLabel } from "./engine-bar.mjs";
 import { bindGestures, buildHudContextMenu } from "./interaction.mjs";
@@ -223,7 +223,7 @@ export function buildDrawer(ctx) {
         sendBtn.disabled = false;
         if (res?.ok !== false && !res?.error && res?.state !== "refused") {
           inp.value = "";
-          statusLine.textContent = `✓ 已投递给 ${activeEng.short}（${res?.state || "queued"}）`;
+          statusLine.textContent = `已投递给 ${activeEng.short}（${res?.state || "queued"}）`;
           statusLine.style.color = "var(--ok)";
           statusLine.hidden = false;
         } else {
@@ -306,7 +306,21 @@ export function buildDrawer(ctx) {
     quotaPane.append(alert);
   }
 
-  // 3. 活跃与最近会话
+  // 3. 实时态势摘要条 + 活跃与最近会话
+  const allEngines = engines?.all ?? [];
+  const waitEngCount = allEngines.filter((e) => e.status === "waiting").length;
+  const workEngCount = allEngines.filter((e) => e.status === "working").length;
+  const doneEngCount = allEngines.filter((e) => e.status === "done").length;
+  const onlineEngCount = allEngines.filter((e) => e.status === "online").length;
+  if (!activeEng && (waitEngCount || workEngCount || doneEngCount || onlineEngCount)) {
+    const liveBar = el("div", "hd-live-bar");
+    if (waitEngCount) liveBar.append(el("span", "hd-live-pill warn", `${waitEngCount} 待审批`));
+    if (workEngCount) liveBar.append(el("span", "hd-live-pill ok", `${workEngCount} 运行中`));
+    if (doneEngCount) liveBar.append(el("span", "hd-live-pill done", `${doneEngCount} 刚完成`));
+    if (onlineEngCount) liveBar.append(el("span", "hd-live-pill online", `${onlineEngCount} 挂机在线`));
+    workPane.append(liveBar);
+  }
+
   const scoped = activeEng
     ? sessions.filter((s) => (s.client === "deepseek" ? "dsh" : s.client) === activeEng.id)
     : sessions;
@@ -332,28 +346,46 @@ export function buildDrawer(ctx) {
     ul.append(empty);
   } else {
     for (const s of shown) {
-      const li = el("li", "hd-srow");
+      const meta = clientMeta(s.client);
+      const li = el("li", `hd-srow${s.pending ? " is-waiting" : s.state === "running" ? " is-running" : ""}`);
+      li.style.setProperty("--eng-color", meta.color);
       li.addEventListener("click", () => onOpenSession(s.id));
       li.append(agentAvatar(s.client, 22));
       const mid = el("div");
       mid.style.minWidth = "0";
-      mid.append(el("div", "hd-stitle", s.title || s.id));
-      const meta = clientMeta(s.client);
-      const srcMap = { events: "事件流", tap: "实时流", transcript: "转录", registry: "签到", mtime: "文件脉冲", none: "静态" };
+      const titleRow = el("div", "hd-stitle-row");
+      const platTag = el("span", "hd-plat-tag", clientBadgeText(s.client, 8));
+      platTag.style.setProperty("--eng-color", meta.color);
+      titleRow.append(platTag, el("span", "hd-stitle", s.title || s.id));
+      mid.append(titleRow);
+      const srcMap = { events: "事件流", tap: "实时流", transcript: "转录", registry: "签到", mtime: "脉冲", none: "静态" };
       const srcTag = srcMap[s.source?.kind] || "本地";
-      const subBits = [meta.short, srcTag];
+      const subBits = [srcTag];
       if (s.folder || s.project) subBits.push(s.folder || s.project);
       mid.append(el("div", "hd-ssub", subBits.join(" · ")));
       li.append(mid);
 
       const right = el("div", "hd-sright");
       if (s.pending) {
-        right.append(el("span", "mh-pill warn", "等你"));
+        right.append(el("span", "hd-state-pill warn", s.pending?.kind === "question" ? "等你回答" : "待审批"));
       } else if (s.state === "running") {
-        right.append(equalizer("var(--ok)"), el("span", "", "工作中"));
+        const act = s.truth?.activity;
+        const runLbl = act?.kind === "tool" && act?.tool
+          ? `工具·${String(act.tool).slice(0, 10)}`
+          : act?.kind === "thinking"
+            ? "思考中"
+            : "工作中";
+        const pill = el("span", "hd-state-pill ok");
+        pill.append(equalizer("var(--ok)"), el("span", "", runLbl));
+        right.append(pill);
       } else {
         const ts = s.evidence?.mtimeMs || s.recent?.lastWriteMs || s.mtimeMs;
-        right.append(el("span", "", ts ? ago(ts) : phaseText(s)));
+        const isRecentDone = ts && Date.now() - ts < 3 * 60_000;
+        if (isRecentDone) {
+          right.append(el("span", "hd-state-pill done", "刚完成"));
+        } else {
+          right.append(el("span", "hd-state-pill idle", ts ? ago(ts) : phaseText(s)));
+        }
       }
       const jumpBtn = el("button", "hd-jump-btn");
       jumpBtn.type = "button";
@@ -709,13 +741,16 @@ export function renderBarMode(root, ctx) {
 
   const engStrip = el("div", "eng-strip");
   const shown = engines?.shown ?? [];
-  const showLabels = shown.length <= 3 && budget.tier !== "compact";
+  // 所有 Agent 均清晰显示平台名称，超多时平滑横向滚轮切换
+  const showLabels = shown.length <= 5;
+  const compactChip = shown.length > 3;
   if (shown.length) {
     for (const eng of shown) {
       engStrip.append(buildEngineChip(eng, {
         selected: selectedEngine === eng.id,
-        size: showLabels ? 22 : (budget.tier === "compact" ? 26 : 28),
+        size: showLabels ? 18 : 22,
         showLabel: showLabels,
+        compact: compactChip,
         onSelect: (e) => onSelectEngine(e.id),
         onLaunch: (e) => onLaunchEngine(e),
         onHold: (e) => onHoldEngine?.(e),
@@ -726,7 +761,7 @@ export function renderBarMode(root, ctx) {
     const standby = el("button", "bar-pill standby");
     standby.type = "button";
     standby.append(el("i", "standby-dot"), el("span", "", "待命"));
-    attachTooltip(standby, "当前无活跃 Agent · 单击展开快捷启动 · 双击空白切刘海屏 · 右键菜单");
+    attachTooltip(standby, "当前无活跃 Agent · 单击展开快捷启动 · 双击空白切刘海屏 · 贴左右边变竖状屏");
     standby.addEventListener("click", (ev) => {
       ev.stopPropagation();
       onToggleExpand(true);
@@ -807,11 +842,11 @@ export function renderBarMode(root, ctx) {
   }
 
   root.replaceChildren(shell);
-  const perChip = showLabels ? 74 : 32;
-  const chipW = shown.length ? shown.length * perChip : 64;
-  const dynamicW = Math.min(budget.barMaxW, Math.max(210, 68 + telemetryW + chipW + (asksCount > 0 ? 68 : 0)));
+  const perChip = showLabels ? (compactChip ? 64 : 84) : 28;
+  const chipW = shown.length ? shown.length * perChip : 58;
+  const dynamicW = Math.min(budget.barMaxW, Math.max(176, 56 + telemetryW + chipW + (asksCount > 0 ? 58 : 0)));
   const needW = expanded
-    ? Math.min(budget.barExpandedW, Math.max(dynamicW, Math.min(520, budget.barExpandedW)))
+    ? Math.min(budget.barExpandedW, Math.max(dynamicW, Math.min(500, budget.barExpandedW)))
     : menuEl || draftEl
       ? Math.max(dynamicW, 276)
       : dynamicW;

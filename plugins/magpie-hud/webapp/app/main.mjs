@@ -3,12 +3,14 @@
 // 2. 彻底修复 Magpie 三个嵌入式面板槽位（#focus=agents | usage | settings）；
 // 3. 统一数据拉取与先写 store 再渲染（杜绝首屏卡片闪现消失竞态）。
 import { api } from "../shared/api.mjs";
+import { collabApi } from "./collab-api.mjs";
 import { el } from "../shared/components.mjs";
 import { effectiveTheme, summarizeProviders } from "../shared/format.mjs";
 import { uiIcon } from "../shared/icons.mjs";
 import { pendingReplies, quotaAlerts, STATE_TEXT } from "../shared/notify.mjs";
 import { renderOverview } from "./view-overview.mjs";
 import { renderSessionsView } from "./view-sessions.mjs";
+import { renderCollabView } from "./view-collab.mjs";
 import { renderQuotasView } from "./view-quotas.mjs";
 import { renderUsageView } from "./view-usage.mjs";
 import { renderMessagesView } from "./view-messages.mjs";
@@ -74,13 +76,14 @@ function reportHeight() {
 }
 
 const NAV_ITEMS = [
-  { id: "overview", label: "总览", sub: "全局态势与待办优先", icon: "overview" },
-  { id: "sessions", label: "会话", sub: "实时会话检视与统一回话", icon: "sessions" },
-  { id: "quotas", label: "额度", sub: "全量厂商套餐、掉速与防爆建议", icon: "quotas" },
-  { id: "usage", label: "用量与性能", sub: "Token、费用估算、缓存省钱与网关延迟", icon: "usage" },
-  { id: "intel", label: "情报雷达", sub: "多源重置对比、AI 日报、热点榜与免费算力羊毛", icon: "radar" },
-  { id: "messages", label: "消息协作", sub: "Agent 间消息链路与回复审计", icon: "messages" },
-  { id: "settings", label: "设置", sub: "桌面 HUD 形态、外观、币种与回话通道", icon: "settings" },
+  { id: "overview", label: "总览", sub: "实时工作台与待批优先", icon: "overview" },
+  { id: "sessions", label: "会话", sub: "活跃会话检视与统一指令", icon: "sessions" },
+  { id: "collab", label: "协作室", sub: "多 Bot 群聊、单聊与工作区", icon: "collab" },
+  { id: "quotas", label: "额度", sub: "套餐窗口与备用切换", icon: "quotas" },
+  { id: "usage", label: "用量", sub: "Token 账单与缓存节省", icon: "usage" },
+  { id: "intel", label: "情报", sub: "8 家重置监控与免费算力", icon: "radar" },
+  { id: "messages", label: "消息", sub: "Agent 间消息链路", icon: "messages" },
+  { id: "settings", label: "设置", sub: "桌面 HUD、远控配对与偏好", icon: "settings" },
 ];
 
 const initialView = (() => {
@@ -114,6 +117,7 @@ const store = {
   lifecycle: null,
   doctor: null,
   network: null,
+  collab: null,
   loading: true,
   error: null,
 };
@@ -212,6 +216,8 @@ function applyThemeAndFlags() {
 
 function getVisibleSessions() {
   let rows = Array.isArray(store.state?.sessions) ? store.state.sessions : [];
+  const hidden = new Set(store.collab?.hiddenSessionIds ?? []);
+  if (hidden.size) rows = rows.filter((r) => !hidden.has(r.id));
   const want = Array.isArray(store.settings?.agents) ? store.settings.agents : [];
   if (want.length) rows = rows.filter((r) => want.includes(r.client));
   if (store.settings?.onlyActive) {
@@ -315,6 +321,7 @@ function renderActiveView() {
   const runners = {
     overview: renderOverview,
     sessions: renderSessionsView,
+    collab: renderCollabView,
     quotas: renderQuotasView,
     usage: renderUsageView,
     intel: renderIntelView,
@@ -339,6 +346,9 @@ const actions = {
     }
     if (viewId === "intel" && !store.intel) {
       actions.refreshIntel(false);
+    }
+    if ((viewId === "collab" || viewId === "sessions") && !store.collab) {
+      actions.refreshCollab();
     }
     if (viewId === "settings" && !store.lifecycle) {
       actions.refreshLifecycle(false);
@@ -488,6 +498,14 @@ const actions = {
     }
     return st;
   },
+  async refreshCollab() {
+    const res = await collabApi.collabState();
+    if (res) {
+      store.collab = res;
+      if (store.view === "collab" || store.view === "sessions") renderActiveView();
+    }
+    return res;
+  },
   async runHeal() {
     const res = await api.heal();
     if (res?.after) store.doctor = res.after;
@@ -514,7 +532,7 @@ async function refreshAll() {
   refreshInflight = (async () => {
     try {
       const scope = store.settings?.usageScope || "all";
-      const [state, quotas, history, quotaHistory, tokens, agents, channel, settings, displays, desktop, recommendations, network] =
+      const [state, quotas, history, quotaHistory, tokens, agents, channel, settings, displays, desktop, recommendations, network, collab] =
         await Promise.all([
           api.state(),
           api.quotas(),
@@ -528,6 +546,7 @@ async function refreshAll() {
           api.desktop(),
           api.recommendations(),
           api.network(false),
+          collabApi.collabState(),
         ]);
 
       // 先全部写入 store 再统一渲染，彻底消除「首屏 15 张卡，30 秒后消失 13 张」的竞态
@@ -543,6 +562,7 @@ async function refreshAll() {
       store.desktop = desktop;
       store.recommendations = recommendations;
       if (network) store.network = network;
+      if (collab) store.collab = collab;
       store.loading = false;
       store.error = null;
       retryCount = 0;
@@ -604,8 +624,169 @@ async function refreshAll() {
 }
 
 // 顶栏与侧栏快捷按钮接线
-document.getElementById("sb-logo")?.append(uiIcon("sparkles", 15));
+document.getElementById("sb-logo")?.append(uiIcon("magpie", 17));
 document.getElementById("btn-refresh")?.append(uiIcon("refresh", 14));
+
+function openCommandPalette() {
+  const existing = document.getElementById("cmdk-backdrop");
+  if (existing) {
+    existing.remove();
+    return;
+  }
+  const cmds = [
+    ...NAV_ITEMS.map((item, idx) => ({
+      id: `nav:${item.id}`,
+      label: `前往 ${item.label}`,
+      hint: `Alt+${idx + 1}`,
+      icon: item.icon,
+      run: () => actions.navigate(item.id),
+    })),
+    {
+      id: "act:pair",
+      label: "手机远控配对（生成二维码）",
+      hint: "Settings",
+      icon: "server",
+      run: () => {
+        actions.navigate("settings");
+        setTimeout(() => document.getElementById("sec-remote")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
+      },
+    },
+    {
+      id: "act:refresh",
+      label: "立即刷新全部数据",
+      hint: "Sync",
+      icon: "refresh",
+      run: () => refreshAll(),
+    },
+    {
+      id: "act:privacy",
+      label: store.settings?.privacyMode ? "关闭隐私脱敏" : "开启隐私脱敏",
+      hint: "Privacy",
+      icon: store.settings?.privacyMode ? "eye" : "eyeOff",
+      run: () => actions.updateSettings({ privacyMode: !store.settings?.privacyMode }, true),
+    },
+    {
+      id: "act:currency",
+      label: store.settings?.currency === "CNY" ? "切换计价币种为 USD ($)" : "切换计价币种为 CNY (¥)",
+      hint: "Currency",
+      icon: "usage",
+      run: () => actions.updateSettings({ currency: store.settings?.currency === "CNY" ? "USD" : "CNY" }, true),
+    },
+  ];
+
+  const backdrop = el("div", "cmdk-backdrop");
+  backdrop.id = "cmdk-backdrop";
+  backdrop.setAttribute("role", "dialog");
+  backdrop.setAttribute("aria-modal", "true");
+  const modal = el("div", "cmdk-modal");
+  const head = el("div", "cmdk-head");
+  const input = document.createElement("input");
+  input.type = "text";
+  input.className = "cmdk-input";
+  input.placeholder = "搜索视图或快捷操作…";
+  const escHint = el("span", "sb-cmdk-kbd", "Esc");
+  head.append(uiIcon("search", 15), input, escHint);
+  const list = el("div", "cmdk-list");
+
+  let activeIdx = 0;
+  let filtered = cmds.slice();
+
+  const close = () => {
+    document.removeEventListener("keydown", onKey);
+    backdrop.remove();
+  };
+
+  const renderList = () => {
+    const q = input.value.trim().toLowerCase();
+    filtered = q ? cmds.filter((c) => `${c.label} ${c.hint}`.toLowerCase().includes(q)) : cmds.slice();
+    if (activeIdx >= filtered.length) activeIdx = 0;
+    if (!filtered.length) {
+      list.replaceChildren(el("div", "cmdk-empty", "无匹配命令"));
+      return;
+    }
+    const nodes = filtered.map((c, idx) => {
+      const btn = el("button", `cmdk-item${idx === activeIdx ? " active" : ""}`);
+      btn.type = "button";
+      const left = el("span", "cmdk-item-left");
+      left.append(uiIcon(c.icon, 15), el("span", "", c.label));
+      btn.append(left, el("span", "cmdk-item-hint", c.hint));
+      btn.addEventListener("mouseenter", () => {
+        activeIdx = idx;
+        renderList();
+      });
+      btn.addEventListener("click", () => {
+        close();
+        c.run();
+      });
+      return btn;
+    });
+    list.replaceChildren(...nodes);
+  };
+
+  const onKey = (ev) => {
+    if (ev.key === "Escape") {
+      ev.preventDefault();
+      close();
+    } else if (ev.key === "ArrowDown" && filtered.length) {
+      ev.preventDefault();
+      activeIdx = (activeIdx + 1) % filtered.length;
+      renderList();
+    } else if (ev.key === "ArrowUp" && filtered.length) {
+      ev.preventDefault();
+      activeIdx = (activeIdx - 1 + filtered.length) % filtered.length;
+      renderList();
+    } else if (ev.key === "Enter" && filtered[activeIdx]) {
+      ev.preventDefault();
+      const target = filtered[activeIdx];
+      close();
+      target.run();
+    }
+  };
+
+  input.addEventListener("input", () => {
+    activeIdx = 0;
+    renderList();
+  });
+  backdrop.addEventListener("click", (ev) => {
+    if (ev.target === backdrop) close();
+  });
+  document.addEventListener("keydown", onKey);
+  modal.append(head, list);
+  backdrop.append(modal);
+  document.body.append(backdrop);
+  renderList();
+  input.focus();
+}
+
+const sbNavParent = document.getElementById("sidebar");
+const sbNavEl = document.getElementById("sb-nav");
+if (sbNavParent && sbNavEl) {
+  const cmdBtn = el("button", "sb-cmdk-btn");
+  cmdBtn.id = "btn-cmdk";
+  cmdBtn.type = "button";
+  const left = el("span", "sb-cmdk-left");
+  left.append(uiIcon("search", 13), el("span", "", "快捷跳转"));
+  cmdBtn.append(left, el("span", "sb-cmdk-kbd", "Ctrl K"));
+  cmdBtn.addEventListener("click", openCommandPalette);
+  sbNavParent.insertBefore(cmdBtn, sbNavEl);
+}
+
+window.addEventListener("keydown", (ev) => {
+  if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "k") {
+    ev.preventDefault();
+    openCommandPalette();
+    return;
+  }
+  const tag = (ev.target?.tagName || "").toLowerCase();
+  if (tag === "input" || tag === "textarea" || tag === "select" || ev.target?.isContentEditable) return;
+  if (ev.altKey && /^[1-8]$/.test(ev.key)) {
+    const idx = Number(ev.key) - 1;
+    if (NAV_ITEMS[idx]) {
+      ev.preventDefault();
+      actions.navigate(NAV_ITEMS[idx].id);
+    }
+  }
+});
 
 document.getElementById("btn-privacy")?.addEventListener("click", () => {
   actions.updateSettings({ privacyMode: !store.settings?.privacyMode }, true);
@@ -649,6 +830,9 @@ api.subscribeEvents((type) => {
     actions.getDesktop?.().then(() => {
       if (store.view === "settings") renderActiveView();
     });
+  } else if (type === "collab") {
+    panelSseConnected = true;
+    actions.refreshCollab();
   }
 });
 setInterval(() => { if (!panelSseConnected && document.visibilityState === "visible") actions.refreshChannel(); }, 5000);

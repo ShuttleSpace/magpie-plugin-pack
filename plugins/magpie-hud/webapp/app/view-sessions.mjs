@@ -1,8 +1,9 @@
 // 视图 2：会话中心（左右分栏 Master-Detail，彻底消灭弹窗嵌套与搜索框抢焦点 Bug）
 import { agentAvatar, askCard, attachTooltip, el, equalizer } from "../shared/components.mjs";
 import { ago, phaseText, shortNum } from "../shared/format.mjs";
-import { clientMeta, uiIcon } from "../shared/icons.mjs";
+import { clientBadgeText, clientMeta, uiIcon } from "../shared/icons.mjs";
 import { api } from "../shared/api.mjs";
+import { collabApi } from "./collab-api.mjs";
 import { TERMINAL } from "../shared/notify.mjs";
 
 const PAGE_SIZE = 20;
@@ -15,6 +16,7 @@ let page = 0;
 let refs = null;
 let loadedDetailId = null;
 let loadedDetailData = null;
+let showNewSessionForm = false;
 
 function srcBadge(s) {
   const kind = s.source?.kind ?? "none";
@@ -229,6 +231,39 @@ async function paintInspector(id, ctx) {
     }
   });
   actRow.append(copyBtn);
+  const forkBtn = el("button", "mh-btn ghost xs", "分叉 (Fork)");
+  forkBtn.type = "button";
+  forkBtn.addEventListener("click", async () => {
+    forkBtn.disabled = true;
+    const res = await collabApi.collabSession({
+      action: "fork",
+      sourceSessionId: s.id,
+      client: normClient,
+      folder: s.project || s.folder || "",
+      title: `分叉 · ${String(s.title || s.id).slice(0, 20)}`,
+    });
+    forkBtn.disabled = false;
+    await actions.refreshCollab?.();
+    actions.toast?.({
+      title: res?.ok ? "已创建会话分叉记录" : "分叉失败",
+      detail: res?.ok ? `新分支 ID: ${res.session?.id || ""}` : (res?.error || ""),
+      kind: res?.ok ? "ok" : "bad",
+    });
+  });
+  const delBtn = el("button", "mh-btn danger xs", "删除/隐藏");
+  delBtn.type = "button";
+  delBtn.addEventListener("click", async () => {
+    const res = await collabApi.collabSession({ action: "delete", sessionId: s.id });
+    if (res?.ok) {
+      store.selectedSessionId = null;
+      loadedDetailId = null;
+      await actions.refreshCollab?.();
+      actions.toast?.({ title: "已隐藏该会话", detail: "可点击右上角「恢复已隐藏」随时找回。", kind: "info" });
+    } else {
+      actions.toast?.({ title: "操作失败", detail: res?.error || "", kind: "bad" });
+    }
+  });
+  actRow.append(forkBtn, delBtn);
   hBody.append(actRow);
   head.append(hBody);
   frag.append(head);
@@ -362,7 +397,53 @@ export function renderSessionsView(body, actEl, ctx) {
   const allAgents = store.agents?.agents ?? [];
   const installedCount = allAgents.filter((a) => a.installed).length;
   const agentSummary = allAgents.length ? ` · 已检测 ${installedCount}/${allAgents.length} 个宿主 Agent` : "";
-  actEl.replaceChildren(el("span", "muted tabular", `可见 ${sessions.length} / 总计 ${store.state?.total ?? sessions.length}${agentSummary}`));
+  const hiddenCount = (store.collab?.hiddenSessionIds ?? []).length;
+  const newBtn = el("button", "mh-btn primary xs", showNewSessionForm ? "收起新建" : "+ 新建会话");
+  newBtn.type = "button";
+  newBtn.addEventListener("click", () => { showNewSessionForm = !showNewSessionForm; renderSessionsView(body, actEl, ctx); });
+  const actNodes = [el("span", "muted tabular", `可见 ${sessions.length} / 总计 ${store.state?.total ?? sessions.length}${agentSummary}`), newBtn];
+  if (hiddenCount > 0) {
+    const restoreBtn = el("button", "mh-btn ghost xs", `恢复已隐藏 (${hiddenCount})`);
+    restoreBtn.type = "button";
+    restoreBtn.addEventListener("click", async () => {
+      await collabApi.collabSession({ action: "restore" });
+      await ctx.actions.refreshCollab?.();
+      ctx.actions.toast?.({ title: "已恢复全部隐藏会话", kind: "ok" });
+    });
+    actNodes.push(restoreBtn);
+  }
+  actEl.replaceChildren(...actNodes);
+
+  let formSlot = refs.root.parentElement?.querySelector(".new-session-bar");
+  if (showNewSessionForm && !formSlot) {
+    formSlot = el("div", "new-session-bar collab-form");
+    const cSel = el("select", "collab-input");
+    for (const cid of ["claude", "codex", "opencode", "gemini", "qwen", "mimocode"]) {
+      const o = el("option", "", clientMeta(cid).name);
+      o.value = cid;
+      cSel.append(o);
+    }
+    const fIn = el("input", "collab-input");
+    fIn.placeholder = "项目目录绝对路径（可选）";
+    const pIn = el("input", "collab-input");
+    pIn.placeholder = "首条任务提示词（可选，留空仅登记）";
+    const goBtn = el("button", "mh-btn primary xs", "创建并启动");
+    goBtn.type = "button";
+    goBtn.addEventListener("click", async () => {
+      goBtn.disabled = true;
+      const out = await collabApi.collabSession({ action: "create", client: cSel.value, folder: fIn.value.trim(), prompt: pIn.value.trim() });
+      goBtn.disabled = false;
+      if (!out?.ok) { ctx.actions.toast?.({ title: "新建会话失败", detail: out?.error || "", kind: "bad" }); return; }
+      showNewSessionForm = false;
+      formSlot?.remove();
+      await ctx.actions.refreshCollab?.();
+      ctx.actions.toast?.({ title: `已新建 ${clientMeta(cSel.value).short} 会话`, detail: out.session?.id || "", kind: "ok" });
+    });
+    formSlot.append(cSel, fIn, pIn, goBtn);
+    body.prepend(formSlot);
+  } else if (!showNewSessionForm && formSlot) {
+    formSlot.remove();
+  }
   updateList(ctx);
 
   // 自动选中深链会话或首条活跃会话
@@ -380,15 +461,22 @@ function updateList(ctx) {
   // 筛选胶囊
   const clients = [...new Set(sessions.map((s) => s.client))];
   refs.filters.replaceChildren();
-  const addChip = (label, active, onClick) => {
-    const b = el("button", "chip-btn" + (active ? " on" : ""), label);
+  const addChip = (label, active, onClick, dotColor = "") => {
+    const b = el("button", "chip-btn" + (active ? " on" : ""));
     b.type = "button";
+    if (dotColor) {
+      const dot = el("i", "chip-dot");
+      dot.style.background = dotColor;
+      b.append(dot);
+    }
+    b.append(document.createTextNode(label));
     b.addEventListener("click", onClick);
     refs.filters.append(b);
   };
   addChip("全部", filterClient === "all", () => { filterClient = "all"; page = 0; updateList(ctx); });
   for (const cid of clients) {
-    addChip(clientMeta(cid).short, filterClient === cid, () => { filterClient = cid; page = 0; updateList(ctx); });
+    const cm = clientMeta(cid);
+    addChip(cm.short, filterClient === cid, () => { filterClient = cid; page = 0; updateList(ctx); }, cm.color);
   }
   addChip("仅在跑", filterState === "running", () => { filterState = filterState === "running" ? "all" : "running"; page = 0; updateList(ctx); });
   addChip("仅等你", filterState === "waiting", () => { filterState = filterState === "waiting" ? "all" : "waiting"; page = 0; updateList(ctx); });
@@ -416,7 +504,10 @@ function updateList(ctx) {
     refs.list.append(el("div", "empty-box", "没有匹配的会话。试试清空搜索词或切换筛选条件。"));
   } else {
     for (const s of slice) {
-      const row = el("div", "s-row" + (store.selectedSessionId === s.id ? " selected" : ""));
+      const meta = clientMeta(s.client);
+      const stateCls = s.pending ? " is-waiting" : s.state === "running" ? " is-running" : "";
+      const row = el("div", `s-row${stateCls}${store.selectedSessionId === s.id ? " selected" : ""}`);
+      row.style.setProperty("--eng-color", meta.color);
       row.addEventListener("click", () => {
         store.selectedSessionId = s.id;
         loadedDetailId = null;
@@ -426,18 +517,31 @@ function updateList(ctx) {
       row.append(agentAvatar(s.client, 24));
       const mid = el("div");
       mid.style.minWidth = "0";
-      mid.append(el("div", "s-row-title", s.title || s.id));
-      const meta = clientMeta(s.client);
-      mid.append(el("div", "s-row-sub privacy-blur", [meta.short, s.folder || s.project].filter(Boolean).join(" · ")));
+      const titleLine = el("div", "s-row-title-line");
+      const platPill = el("span", "s-plat-pill", clientBadgeText(s.client, 8));
+      platPill.style.setProperty("--eng-color", meta.color);
+      titleLine.append(platPill, el("div", "s-row-title", s.title || s.id));
+      mid.append(titleLine);
+      const srcMap = { events: "事件流", tap: "实时流", transcript: "转录", registry: "签到", mtime: "脉冲", none: "静态" };
+      const srcLabel = srcMap[s.source?.kind] || "";
+      mid.append(el("div", "s-row-sub privacy-blur", [srcLabel, s.folder || s.project].filter(Boolean).join(" · ")));
       row.append(mid);
 
       const end = el("div", "s-row-end");
       if (s.pending) {
-        end.append(el("span", "mh-pill warn", "等你"));
+        end.append(el("span", "mh-pill warn", s.pending?.kind === "question" ? "等你回答" : "待审批"));
       } else if (s.state === "running") {
-        end.append(equalizer("var(--ok)"), el("span", "mh-pill ok", "工作中"));
+        const act = s.truth?.activity;
+        const stageText = act?.kind === "tool" && act?.tool
+          ? `工具·${String(act.tool).slice(0, 8)}`
+          : act?.kind === "thinking"
+            ? "思考中"
+            : "工作中";
+        end.append(equalizer("var(--ok)"), el("span", "mh-pill ok", stageText));
       } else {
-        const pill = el("span", "mh-pill", phaseText(s));
+        const ts = s.evidence?.mtimeMs || s.recent?.lastWriteMs || s.mtimeMs;
+        const recentDone = ts && Date.now() - ts < 3 * 60_000;
+        const pill = el("span", recentDone ? "mh-pill live" : "mh-pill", recentDone ? "刚完成" : phaseText(s));
         if (s.source?.kind === "mtime") pill.title = "基于文件最近活跃时间估算";
         end.append(pill);
         if (s.source?.kind === "registry" && s.presence === "online") {

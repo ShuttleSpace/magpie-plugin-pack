@@ -8,10 +8,10 @@
   },
   "metadata": {
     "description": "Install 27 AI channels in one shot; paint every local agent's state right on your desktop.",
-    "version": "0.4.1"
+    "version": "0.5.0"
   },
   "description": "Install 27 AI channels in one shot; paint every local agent's state right on your desktop.",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "homepage": "https://hongmaple0820.github.io/magpie-plugin-pack/",
   "repository": "https://github.com/hongmaple0820/magpie-plugin-pack",
   "bugs": "https://github.com/hongmaple0820/magpie-plugin-pack/issues",
@@ -127,7 +127,7 @@
       "displayName": "Magpie Nest · 27 AI Channels",
       "source": "./plugins/magpie-nest",
       "description": "One install, 27 web and IDE AI channels — each with its own login and isolation.",
-      "version": "0.4.1",
+      "version": "0.5.0",
       "category": "developer-tools",
       "categoryLabel": {
         "zh": "开发工具",
@@ -621,7 +621,7 @@
       "displayName": "Magpie HUD · Desktop Dashboard",
       "source": "./plugins/magpie-hud",
       "description": "A dashboard for your local agents: quotas, usage, sessions and messages in one place, plus 10 MCP tools that let agents talk to each other.",
-      "version": "0.4.1",
+      "version": "0.5.0",
       "category": "developer-tools",
       "categoryLabel": {
         "zh": "开发工具",

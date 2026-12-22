@@ -167,8 +167,8 @@ export function askCard(ask, { sessions = [], compact = false, onAnswered, onOpe
     if (out.ok) {
       box.classList.add("sent");
       const statusText = out.state === "answered"
-        ? `✓ 已${label}（已送达）`
-        : `✓ 已${label}（${out.state || "queued"} · 等待接手）`;
+        ? `已${label}（已送达）`
+        : `已${label}（${out.state || "queued"} · 等待接手）`;
       acts?.replaceChildren(el("span", "mh-pill ok", statusText));
       onAnswered?.(ask.id);
       return;

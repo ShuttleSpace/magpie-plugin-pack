@@ -1,9 +1,8 @@
-// 形态 2：刘海屏双翼融合模式（Notch Mode）v8
-// 专为刘海屏（及顶部沉浸黑曜石岛用户）打造：
-//   - 彻底去 Logo 与多余星环切换键，物理贴顶平切 + 外展圆角
-//   - 左翼：多 Engine 圆形状态徽标组（六维手势 + 横向滚轮）
-//   - 中区：可调宽物理刘海安全区（单击展开 / 双击切常规屏 / 长按拖窗 / 右键菜单 / 滚轮调透明度）
-//   - 右翼：待办提醒 + 极简微环遥测单胶囊（≤ 86px，绝不拥挤） + 单展开键
+// 形态 2：刘海屏 / 灵动岛模式（Notch / Dynamic Island Mode）v9.5
+// 彻底重构：
+//   - 真正内容自适应宽度（0 空旷感）：默认紧凑灵动岛（notchWidth=0），仅物理刘海用户显式配置 >0 时保留避让桥；
+//   - 全屏自由移动支持：贴顶呈精致黑曜石顶贴双翼，拖离顶边自动切换全圆角悬浮灵动岛（.is-floating）；
+//   - 明确展示每个 Agent 平台徽标 + 短名 + 鲜明状态，右侧收敛极简微环遥测 + 单展开键。
 import { attachTooltip, el, equalizer } from "../shared/components.mjs";
 import { uiIcon } from "../shared/icons.mjs";
 import { computeAdaptiveBudget, stopCarousel, wireScrollStrip } from "./adaptive.mjs";
@@ -11,6 +10,16 @@ import { buildEngineChip } from "./engine-bar.mjs";
 import { bindGestures, buildHudContextMenu } from "./interaction.mjs";
 import { buildDraftBanner, buildDrawer, setDrawerTab } from "./mode-bar.mjs";
 import { buildMicroTelemetry } from "./telemetry.mjs";
+
+export function isNotchFloating(settings) {
+  const pos = String(settings?.position || "top-center");
+  if (pos === "top-center" || pos === "top-left" || pos === "top-right") return false;
+  if (pos === "custom") {
+    const y = Number(settings?.y ?? 0);
+    return Number.isFinite(y) && y > 4;
+  }
+  return true;
+}
 
 export function renderNotchMode(root, ctx) {
   const {
@@ -21,11 +30,17 @@ export function renderNotchMode(root, ctx) {
   } = ctx;
 
   const budget = ctxBudget ?? computeAdaptiveBudget();
-  const notchW = Math.min(
-    Math.max(110, budget.notchMaxW - 290),
-    Math.max(110, Number(settings?.notchWidth ?? 180)),
+  const floating = isNotchFloating(settings);
+  const rawNotchGap = Math.max(0, Number(settings?.notchWidth ?? 0));
+  const usePhysicalBridge = !floating && rawNotchGap > 0;
+  const notchGapW = usePhysicalBridge
+    ? Math.min(Math.max(80, budget.notchMaxW - 240), rawNotchGap)
+    : 0;
+
+  const shell = el(
+    "div",
+    `hud-glass notch-shell${expanded ? " is-expanded" : " is-collapsed"}${floating ? " is-floating" : " is-docked-top"}${usePhysicalBridge ? " has-bridge" : " is-compact-island"}${contextMenu ? " has-ctx-menu" : ""}`,
   );
-  const shell = el("div", `hud-glass notch-shell${expanded ? " is-expanded" : ""}${contextMenu ? " has-ctx-menu" : ""}`);
 
   stopCarousel("bar-quota");
   stopCarousel("notch-quota");
@@ -48,9 +63,11 @@ export function renderNotchMode(root, ctx) {
     },
   });
 
-  // ── 左翼：多 Engine 横向滚动排布（绝不挤入刘海区） ──────────
+  // ── 左翼：高辨识度多 Agent 平台胶囊组（自适应伸缩） ──────────
   const leftWing = el("div", "notch-wing left");
   const shown = engines?.shown ?? [];
+  const showLabels = shown.length <= 4;
+  const compactChip = shown.length > 3;
   if (offline && !state) {
     leftWing.append(el("span", "hud-offline-inline", "连接中…"));
   } else if (shown.length) {
@@ -58,7 +75,9 @@ export function renderNotchMode(root, ctx) {
     for (const eng of shown) {
       leftStrip.append(buildEngineChip(eng, {
         selected: selectedEngine === eng.id,
-        size: budget.tier === "compact" ? 24 : 26,
+        size: showLabels ? 18 : 22,
+        showLabel: showLabels,
+        compact: compactChip,
         onSelect: (e) => onSelectEngine(e.id),
         onLaunch: (e) => onLaunchEngine(e),
         onHold: (e) => onHoldEngine?.(e),
@@ -75,15 +94,19 @@ export function renderNotchMode(root, ctx) {
       ev.stopPropagation();
       onToggleExpand(true);
     });
-    attachTooltip(standby, "当前无活跃 Agent · 点击展开快捷启动");
+    attachTooltip(standby, "当前无活跃 Agent · 点击展开 · 可自由拖至任意位置");
     leftWing.append(standby);
   }
   wingBar.append(leftWing);
 
-  // ── 中央：物理刘海避让安全区（支持单击展开 / 双击切常规屏 / 右键菜单） ──
-  const gap = el("div", "notch-gap");
-  gap.style.width = `${notchW}px`;
-  attachTooltip(gap, "刘海安全区 · 单击展开 · 双击切常规屏 · 右键菜单 · 滚轮调透明度");
+  // ── 中区：物理刘海避让桥（按需 >0px）或极细灵动岛分隔线（零空旷） ──
+  const gap = el("div", `notch-gap${usePhysicalBridge ? "" : " is-compact"}`);
+  if (usePhysicalBridge) {
+    gap.style.width = `${notchGapW}px`;
+    attachTooltip(gap, "物理刘海避让区 · 单击展开 · 双击切常规屏 · 拖拽自由移动 · 滚轮调透明度");
+  } else {
+    attachTooltip(gap, "灵动岛控制区 · 单击展开 · 双击切常规屏 · 拖拽自由移动 · 滚轮调透明度");
+  }
   wingBar.append(gap);
 
   // ── 右翼：状态脉冲 + 极简微环遥测 + 展开按钮 ─────────────────
@@ -101,7 +124,7 @@ export function renderNotchMode(root, ctx) {
     });
     attachTooltip(askPill, `${asksCount} 项审批/提问等你处理`);
     rightWing.append(askPill);
-  } else if (runningCount > 0) {
+  } else if (runningCount > 0 && shown.length === 0) {
     const runPill = el("button", "bar-pill live compact");
     runPill.type = "button";
     runPill.append(equalizer("var(--ok)"), el("b", "", String(runningCount)));
@@ -113,7 +136,7 @@ export function renderNotchMode(root, ctx) {
     rightWing.append(runPill);
   }
 
-  const { node: teleNode } = buildMicroTelemetry({
+  const { node: teleNode, width: teleW } = buildMicroTelemetry({
     ...ctx,
     onOpenQuotaTab: () => {
       setDrawerTab("quota");
@@ -156,7 +179,17 @@ export function renderNotchMode(root, ctx) {
   }
 
   root.replaceChildren(shell);
-  const wingEach = Math.max(150, Math.min(shown.length, 5) * 30 + 28);
-  const totalW = Math.min(budget.notchMaxW, Math.max(440, wingEach * 2 + notchW));
+  const perChip = showLabels ? (compactChip ? 62 : 78) : 26;
+  const leftEst = shown.length ? Math.min(shown.length, 5) * perChip + 8 : 56;
+  const rightEst = teleW + 30 + (asksCount > 0 ? 54 : 0);
+  const compactW = Math.min(
+    budget.notchMaxW,
+    Math.max(172, leftEst + rightEst + (usePhysicalBridge ? notchGapW : 16) + 28),
+  );
+  const totalW = expanded
+    ? Math.min(budget.notchMaxW, Math.max(compactW, Math.min(480, budget.notchMaxW)))
+    : (contextMenu || draftEl)
+      ? Math.max(compactW, 276)
+      : compactW;
   return { w: totalW };
 }

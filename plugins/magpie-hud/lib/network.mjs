@@ -2,13 +2,14 @@
 //   1. 自动检测当前网络画像：offline（离线/纯本地）| proxy（代理畅通）| cn-direct（国内直连镜像优先）| global-direct（直连畅通）；
 //   2. 维护每数据源熔断器（连续失败 >= 2 次自动熔断 10 分钟，期间 0ms 直接走降级缓存，绝不拖慢 HUD 与指挥台）；
 //   3. 按网络画像自适应超时预算与推荐镜像（国内直连自动缩短海外源超时、优先 npmmirror）。
-import { readHostContext } from "./lifecycle.mjs";
+import { readHostChinaMirror } from "./lifecycle.mjs";
 
 export const NETWORK_PROFILES = ["auto", "cn-direct", "global-direct", "proxy", "offline"];
 
 const CIRCUIT_OPEN_MS = 10 * 60_000;
 const CIRCUIT_FAIL_THRESHOLD = 2;
 const PROBE_CACHE_MS = 5 * 60_000;
+const OFFLINE_PROBE_CACHE_MS = 30_000;
 
 const breakers = new Map(); // id -> { fails, openedUntil, lastError, lastOkAt, lastLatencyMs }
 let lastProbe = null;
@@ -88,6 +89,12 @@ export function resetNetworkState() {
   probeInflight = null;
 }
 
+export function clearAutoOfflineProbe() {
+  if (lastProbe?.profile === "offline") {
+    lastProbe = null;
+  }
+}
+
 export function listCircuitBreakers(now = Date.now()) {
   const out = [];
   for (const [id, st] of breakers.entries()) {
@@ -139,7 +146,7 @@ export function getNetworkSnapshot({ settings = null, env = process.env } = {}) 
   const proxy = detectProxyEnv(env);
   let chinaMirror = false;
   try {
-    chinaMirror = Boolean(readHostContext(env)?.chinaMirror);
+    chinaMirror = Boolean(readHostChinaMirror(env));
   } catch { /* ignore */ }
 
   let profile = "auto";
@@ -147,7 +154,10 @@ export function getNetworkSnapshot({ settings = null, env = process.env } = {}) 
     profile = "offline";
   } else if (explicit && explicit !== "auto" && NETWORK_PROFILES.includes(explicit)) {
     profile = explicit;
-  } else if (lastProbe?.profile) {
+  } else if (
+    lastProbe?.profile &&
+    (lastProbe.profile !== "offline" || Date.now() - lastProbe.at < OFFLINE_PROBE_CACHE_MS)
+  ) {
     profile = lastProbe.profile;
   } else if (proxy.detected) {
     profile = "proxy";
@@ -196,7 +206,7 @@ export async function probeNetworkEnvironment({
   settings = null,
   env = process.env,
   fetchImpl = fetch,
-  timeoutMs = 2600,
+  timeoutMs = 5000,
 } = {}) {
   const explicitOffline = Boolean(settings?.network?.offlineMode) || isOfflineByEnv(env) || settings?.network?.profile === "offline";
   if (explicitOffline) {
@@ -209,7 +219,8 @@ export async function probeNetworkEnvironment({
     return getNetworkSnapshot({ settings, env });
   }
 
-  if (!force && lastProbe && Date.now() - lastProbe.at < PROBE_CACHE_MS) {
+  const cacheTtl = lastProbe?.profile === "offline" ? OFFLINE_PROBE_CACHE_MS : PROBE_CACHE_MS;
+  if (!force && lastProbe && Date.now() - lastProbe.at < cacheTtl) {
     return getNetworkSnapshot({ settings, env });
   }
   if (!force && probeInflight) return probeInflight;

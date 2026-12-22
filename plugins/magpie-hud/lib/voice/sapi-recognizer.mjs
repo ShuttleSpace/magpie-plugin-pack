@@ -1,13 +1,20 @@
 // Windows 原生流式语音识别控制器（零外部依赖，100% 离线可用）
 // 托管单个常驻 powershell.exe (sapi-worker.ps1)，支持流式边说边出字（partial）与整句识别（transcribe）。
 import { spawn } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
+import { resolvePluginAssetRoot } from "../asset-root.mjs";
 import { encodeBase64Pcm16 } from "./segmenter.mjs";
 
-const SCRIPT_FILE = fileURLToPath(new URL("./sapi-worker.ps1", import.meta.url));
+const VOICE_HERE = dirname(fileURLToPath(import.meta.url));
+function resolveSapiScriptFile() {
+  const direct = join(VOICE_HERE, "sapi-worker.ps1");
+  if (existsSync(direct)) return direct;
+  const assetRoot = resolvePluginAssetRoot(join(VOICE_HERE, "..", ".."));
+  return join(assetRoot, "lib", "voice", "sapi-worker.ps1");
+}
 const READY_TIMEOUT_MS = 25_000;
 const CHUNK_SAMPLES = 1600; // 100ms @ 16kHz
 
@@ -97,7 +104,7 @@ export class SapiRecognizer {
 
     let encoded;
     try {
-      encoded = Buffer.from(readFileSync(SCRIPT_FILE, "utf8"), "utf16le").toString("base64");
+      encoded = Buffer.from(readFileSync(resolveSapiScriptFile(), "utf8"), "utf16le").toString("base64");
     } catch (err) {
       this.phase = "error";
       this.detail = `读取 SAPI 脚本失败：${err?.message || err}`;

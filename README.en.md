@@ -4,12 +4,12 @@
 
 > **Author:** 鸿枫 / [hongmaple](https://scale-os.hongmaple.top/) · **Upstream:** [github.com/hongmaple0820/magpie-plugin-pack](https://github.com/hongmaple0820/magpie-plugin-pack)
 > **License:** [Magpie Plugin Pack Community License v2.0](LICENSE) — artifacts are free for any use, commercial use included; commercial use of the source code requires a paid license
-> **Author Website:** <https://scale-os.hongmaple.top/> · **Project Website:** <https://hongmaple0820.github.io/magpie-plugin-pack/> · **Commercial Licensing:** [2496155694@qq.com](mailto:2496155694@qq.com)
+> **Author Website:** <https://scale-os.hongmaple.top/> · **GitHub Pages Site:** <https://hongmaple0820.github.io/magpie-plugin-pack/> · **Cloudflare Primary Site:** <https://magpie-plugin-pack.hongmaple.top/> · **Commercial Licensing:** [2496155694@qq.com](mailto:2496155694@qq.com)
 
 <p align="center">Two independent Magpie / OpenCode v1 plugins: <strong>27 web-session &amp; IDE AI channels (<code>magpie-nest</code>)</strong> + <strong>Desktop HUD &amp; 7 MCP tools for local AI coding agents (<code>magpie-hud</code>)</strong></p>
 
 <p align="center">
-  <strong><a href=".github/README.md">English</a> · <a href="README.md">简体中文</a></strong> · <strong><a href="https://hongmaple0820.github.io/magpie-plugin-pack/">Live Docs Website</a></strong> · <strong><a href="CHANGELOG.md">Changelog</a></strong> · <strong><a href="ROADMAP.md">Roadmap</a></strong> · <strong><a href="TUTORIAL.md">Tutorial</a></strong> · <strong><a href="FAQ.md">FAQ</a></strong> · <strong><a href="CONTRIBUTING.md">Contributing</a></strong>
+  <strong><a href=".github/README.md">English</a> · <a href="README.md">简体中文</a></strong> · <strong><a href="https://hongmaple0820.github.io/magpie-plugin-pack/">GitHub Pages Site</a></strong> · <strong><a href="https://magpie-plugin-pack.hongmaple.top/">Cloudflare Primary Site</a></strong> · <strong><a href="CHANGELOG.md">Changelog</a></strong> · <strong><a href="ROADMAP.md">Roadmap</a></strong> · <strong><a href="TUTORIAL.md">Tutorial</a></strong> · <strong><a href="FAQ.md">FAQ</a></strong> · <strong><a href="CONTRIBUTING.md">Contributing</a></strong>
 </p>
 
 > \[ ✅ **Artifacts free — any use, commercial included, no application** \] · 💼 \[ **Commercial use of the source requires a paid written license** \] · 📌 \[ **Attribution &amp; upstream link required either way** \] · [Full license](LICENSE)
@@ -43,6 +43,13 @@ npm test                            # Run cross-platform test suite for both plu
 - **Changelog**: [`CHANGELOG.md`](./CHANGELOG.md) (Keep a Changelog, bilingual, latest version aligned with `package.json`) · site [`#changelog`](https://hongmaple0820.github.io/magpie-plugin-pack/#changelog)
 - **Roadmap**: [`ROADMAP.md`](./ROADMAP.md) (Now / Next / Later — a direction, not a contract) · site [`#roadmap`](https://hongmaple0820.github.io/magpie-plugin-pack/#roadmap)
 
+## Release & Dual-Host Deployment
+
+- **CI-First release**: `scripts/release.mjs` waits for GitHub Actions, verifies every `REQUIRED_RELEASE_ASSETS` entry in the Release `SHA256SUMS.txt`, and only then publishes the lightweight npm packages; missing `gh` CLI refuses to publish blind by default.
+- **GitHub Pages + Cloudflare Pages / custom domain**: `node <project-root>/scripts/deploy-site.mjs --target both --domain <main-domain> --pages-domain <mirror-domain> --dry-run --json` previews the plan; without a Wrangler config the script uses the `cf` CLI and only switches to `wrangler` when a config exists.
+- **Secrets**: `node <project-root>/scripts/setup-secrets.mjs --dry-run --json` validates GitHub admin rights, the Actions public key and PyNaCl SealedBox encryption without uploading anything; run without `--dry-run` to store `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` and dispatch the Cloudflare workflow; it reads `CLOUDFLARE_API_TOKEN` from the current terminal environment when set (never echoed), otherwise prompts with hidden input.
+- **One-click release + deploy**: `powershell -NoProfile -ExecutionPolicy Bypass -File "<project-root>\release-and-deploy.ps1" -Mode split -Domain <main-domain>`; full guide in [`docs/RELEASE.md`](./docs/RELEASE.md) section 8 (Chinese).
+
 ## Tutorial & FAQ
 
 - **Tutorial**: [`TUTORIAL.md`](./TUTORIAL.md) (prerequisites → install → sign-in verification → HUD → update / uninstall → developer checks, bilingual) · site [`#tutorial`](https://hongmaple0820.github.io/magpie-plugin-pack/#tutorial)
@@ -63,7 +70,10 @@ Commercial source licensing: [2496155694@qq.com](mailto:2496155694@qq.com) — s
 > This project calls the whole block — license, author, knowledge base, more products, sponsorship, community — **Community** (社区). The license terms themselves live in the section above.
 
 - **Author**: 鸿枫 / hongmaple · **Author Website**: https://scale-os.hongmaple.top/
-- **Project Website**: https://hongmaple0820.github.io/magpie-plugin-pack/
+- **Both website entries (kept in sync, no single point of failure)**:
+  - **GitHub Pages mirror**: https://hongmaple0820.github.io/magpie-plugin-pack/
+  - **Cloudflare Pages custom-domain primary site**: https://magpie-plugin-pack.hongmaple.top/ (origin: https://magpie-plugin-pack.pages.dev/)
+- **Single source of truth for site links**: [`docs/site-links.js`](./docs/site-links.js). The site footer, both bilingual READMEs, the release guide and `site-check` all read from it; when changing a domain, update it there first and then run `docs:sync`.
 - **Email (Commercial License)**: [2496155694@qq.com](mailto:2496155694@qq.com) · **WeChat**: `mapleCx330` · **QQ**: `2496155694`
 - **QQ Group (Tech Discussion)**: `628043364` · **X (Twitter)**: https://x.com/hongmaple0820 · **Bilibili**: https://space.bilibili.com/435181713
 - **WeChat Official Account**: 鸿枫技术栈 · **GitHub Upstream**: https://github.com/hongmaple0820/magpie-plugin-pack

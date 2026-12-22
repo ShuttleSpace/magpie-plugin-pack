@@ -11,8 +11,10 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, wri
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { resolvePluginAssetRoot } from "./asset-root.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url)); // lib/
+const DEFAULT_PLUGIN_ROOT = resolvePluginAssetRoot(resolve(HERE, ".."));
 export const GITHUB_REPO = "hongmaple0820/magpie-plugin-pack";
 
 export function desktopAssetSpec(platform = process.platform, arch = process.arch) {
@@ -34,12 +36,12 @@ export function desktopAssetSpec(platform = process.platform, arch = process.arc
   return null;
 }
 
-export function pluginVersion(pluginDir = resolve(HERE, "..")) {
+export function pluginVersion(pluginDir = DEFAULT_PLUGIN_ROOT) {
   try {
     const pkg = JSON.parse(readFileSync(join(pluginDir, "package.json"), "utf8"));
     if (typeof pkg?.version === "string" && pkg.version.trim()) return pkg.version.trim();
   } catch { /* ignore */ }
-  return "0.3.1";
+  return "0.4.1";
 }
 
 export function desktopCacheDir(version = pluginVersion(), env = process.env) {
@@ -52,7 +54,7 @@ export function resolveDesktopBinary(
   platform = process.platform,
   arch = process.arch,
   env = process.env,
-  { pluginDir = resolve(HERE, ".."), version } = {},
+  { pluginDir = DEFAULT_PLUGIN_ROOT, version } = {},
 ) {
   // 1) 本地开发目录优先（支持本地 cargo build 即编即测）
   const localCandidates =
@@ -94,6 +96,16 @@ export function resolveDesktopBinary(
       if (existsSync(p)) return { path: p, source: "local" };
     }
   }
+
+  // 4) 独立安装包同级目录兜底（如独立便携包/安装目录中 magpie-hud-native[.exe] 与侧车并排）
+  const siblingNames =
+    platform === "win32"
+      ? ["magpie-hud-native.exe", `magpie-hud-native-win32-${arch}.exe`]
+      : [`magpie-hud-native`, `magpie-hud-native-${platform}-${arch}`];
+  for (const name of siblingNames) {
+    const p = join(pluginDir, name);
+    if (existsSync(p)) return { path: p, source: "standalone" };
+  }
   return null;
 }
 
@@ -119,7 +131,7 @@ export function desktopWanted(options = {}, settings = null) {
 // 标记按二进制名区分——换了实现（如 wails → 原生 GDI）不该继承旧的失败记录。
 function failMarkPath(bin = desktopBinary()) {
   const name = bin ? basename(bin) : "none";
-  return join(HERE, "..", "." + name + ".failed");
+  return join(DEFAULT_PLUGIN_ROOT, "." + name + ".failed");
 }
 
 // 上次拉起的结果与运行时按需下载状态。
@@ -446,7 +458,7 @@ export async function ensureDesktopBinary({
   env = process.env,
   fetchFn = fetch,
   force = false,
-  pluginDir = resolve(HERE, ".."),
+  pluginDir = DEFAULT_PLUGIN_ROOT,
 } = {}) {
   const isDefaultCall = fetchFn === fetch && !force && version == null && env === process.env;
   if (isDefaultCall && inflightDownload) return inflightDownload;
@@ -576,7 +588,7 @@ export async function ensureDesktopBinary({
   return run();
 }
 
-export async function ensureAndLaunchDesktop({ port, env = process.env, fetchFn = fetch, force = false, pluginDir = resolve(HERE, "..") } = {}) {
+export async function ensureAndLaunchDesktop({ port, env = process.env, fetchFn = fetch, force = false, pluginDir = DEFAULT_PLUGIN_ROOT } = {}) {
   const existing = resolveDesktopBinary(process.platform, process.arch, env, { pluginDir });
   if (existing && !force) {
     return retryDesktop({ port });

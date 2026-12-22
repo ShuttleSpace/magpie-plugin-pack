@@ -71,6 +71,8 @@ import { addNote, deleteNote, listNotes, toggleArchiveNote, togglePinNote, unlin
 import { launchOrFocusAgent, sendNativeNotification, speakNativeText, stopNativeSpeech } from "./launcher.mjs";
 import { clearPetChatHistory, getPetChatHistory, handlePetChat } from "./pet-chat.mjs";
 import { listPetPacks } from "./pet-packs.mjs";
+import { COLLAB_POST_PATHS, handleCollabAndRemoteRoute } from "./collab-routes.mjs";
+import { resolvePluginAssetRoot } from "./asset-root.mjs";
 import { voiceService } from "./voice/index.mjs";
 import { getNetworkSnapshot, probeNetworkEnvironment, resetNetworkState } from "./network.mjs";
 import { budgetGovernor } from "./budget-governor.mjs";
@@ -80,7 +82,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url)); // lib/
-const WEBAPP = join(HERE, "..", "webapp");
+const APP_ROOT = resolvePluginAssetRoot(join(HERE, ".."));
+const WEBAPP = join(APP_ROOT, "webapp");
 const QUOTA_CACHE_MS = 60_000;
 // 会话快照的保鲜期。扫描本身已经是 stat 级（lib/sessions.mjs 有按文件
 // size+mtime 的落盘缓存），所以这里可以勤刷一点，让「在跑」不滞后。
@@ -119,6 +122,9 @@ const FILES = {
   "app/view-usage.mjs": "text/javascript; charset=utf-8",
   "app/view-messages.mjs": "text/javascript; charset=utf-8",
   "app/view-settings.mjs": "text/javascript; charset=utf-8",
+  "app/view-remote-card.mjs": "text/javascript; charset=utf-8",
+  "app/collab-api.mjs": "text/javascript; charset=utf-8",
+  "app/view-collab.mjs": "text/javascript; charset=utf-8",
   "app/view-intel.mjs": "text/javascript; charset=utf-8",
   "hud/hud.mjs": "text/javascript; charset=utf-8",
   "hud/adaptive.mjs": "text/javascript; charset=utf-8",
@@ -143,11 +149,11 @@ const FILES = {
 export function pageServicePort(options = {}) {
   let spec;
   try {
-    spec = JSON.parse(readFileSync(join(HERE, "..", "package.json"), "utf8")).magpie?.page?.service;
+    spec = JSON.parse(readFileSync(join(APP_ROOT, "package.json"), "utf8")).magpie?.page?.service;
   } catch {
-    return null;
+    spec = { port: 3477, option: "port" };
   }
-  if (!spec || typeof spec !== "object") return null;
+  if (!spec || typeof spec !== "object") return 3477;
   const portOf = (v) => {
     const n = typeof v === "string" && /^\d+$/.test(v.trim()) ? Number(v.trim()) : v;
     return Number.isInteger(n) && n >= 1 && n <= 65535 ? n : null;
@@ -249,19 +255,21 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
         const wide = typeof engine.providerQuotas === "function" ? engine.providerQuotas() : null;
         const at = Date.now();
         const arbitration = arbitrateQuotas({ clients: own?.clients, providers: wide?.providers, at });
+        const value = {
+          ...own,
+          providers: annotateProviders(wide?.providers ?? [], arbitration.windows),
+          providerTotals: wide?.totals ?? null,
+          providerAt: wide?.at ?? null,
+          limitNotices: wide?.limitNotices ?? [],
+          creditsDaily: wide?.creditsDaily ?? {},
+          balanceHistory: wide?.balanceHistory ?? null,
+          windows: arbitration.windows,
+          arbitration: { sources: arbitration.sources, conflicts: arbitration.conflicts },
+        };
         quotaCache = {
           at,
-          value: {
-            ...own,
-            providers: annotateProviders(wide?.providers ?? [], arbitration.windows),
-            providerTotals: wide?.totals ?? null,
-            providerAt: wide?.at ?? null,
-            limitNotices: wide?.limitNotices ?? [],
-            creditsDaily: wide?.creditsDaily ?? {},
-            balanceHistory: wide?.balanceHistory ?? null,
-            windows: arbitration.windows,
-            arbitration: { sources: arbitration.sources, conflicts: arbitration.conflicts },
-          },
+          value,
+          buf: Buffer.from(JSON.stringify({ at, ...value }), "utf8"),
         };
         return quotaCache.value;
       } finally {
@@ -302,8 +310,12 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
 
   // SSE 实时事件流客户端注册表（彻底消灭多窗频繁 HTTP 轮询卡顿）
   const sseClients = new Set();
-  const snapshotCache = new Map(); // `${period}:${scope}` -> { at, buf, etag }
-  const staticCache = new Map();   // fullPath -> { sig, buf, etag }
+  const snapshotCache = new Map();    // `${period}:${scope}` -> { at, buf, etag }
+  const snapshotInflight = new Map(); // `${period}:${scope}` -> Promise<{ at, buf, etag }>（防并发击穿雪崩）
+  let snapshotEpoch = 0;
+  let stateRespCache = null;          // { sig, at, buf }
+  const tokensRespCache = new Map();  // `${period}:${scope}` -> { ref, at, buf }
+  const staticCache = new Map();      // fullPath -> { sig, buf, etag }
   let lastBeatAt = 0;
   const beatThrottled = (root) => {
     const now = Date.now();
@@ -312,7 +324,11 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
     beat(root);
   };
   const invalidateSnapshots = () => {
+    snapshotEpoch += 1;
     snapshotCache.clear();
+    snapshotInflight.clear();
+    stateRespCache = null;
+    tokensRespCache.clear();
   };
   const readStaticCached = (fullPath) => {
     try {
@@ -477,6 +493,7 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
       "/api/lifecycle/uninstall",
       "/api/lifecycle/reset-settings",
       "/api/lifecycle/import-settings",
+      ...COLLAB_POST_PATHS,
     ]);
     if (req.method !== "GET" && req.method !== "HEAD" && !(req.method === "POST" && postPaths.has((req.url || "").split("?")[0]))) {
       send(405, "text/plain; charset=utf-8", "method not allowed");
@@ -931,7 +948,7 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
       req.on("error", () => sseClients.delete(res));
       return;
     }
-    // HUD / 桌宠单请求合并内存快照（<15ms 零阻塞 + ETag/304 零拷贝复用）
+    // HUD / 桌宠单请求合并内存快照（<15ms 零阻塞 + Single-Flight 防击穿 + ETag/304 零拷贝复用）
     if (path === "/api/hud-snapshot") {
       (async () => {
         try {
@@ -943,103 +960,127 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
           beatThrottled(root);
 
           const snapKey = `${period}:${scope}`;
-          const cachedSnap = !forceSnap ? snapshotCache.get(snapKey) : null;
-          if (cachedSnap && Date.now() - cachedSnap.at < 2000) {
-            if (req.headers["if-none-match"] === cachedSnap.etag) {
-              send(304, null, null, { ETag: cachedSnap.etag, "Cache-Control": "no-cache" });
+          const replySnap = (entry) => {
+            if (req.headers["if-none-match"] === entry.etag) {
+              send(304, null, null, { ETag: entry.etag, "Cache-Control": "no-cache" });
               return;
             }
-            send(200, "application/json; charset=utf-8", cachedSnap.buf, { ETag: cachedSnap.etag, "Cache-Control": "no-cache" });
+            send(200, "application/json; charset=utf-8", entry.buf, { ETag: entry.etag, "Cache-Control": "no-cache" });
+          };
+
+          const cachedSnap = !forceSnap ? snapshotCache.get(snapKey) : null;
+          if (cachedSnap && Date.now() - cachedSnap.at < 2000) {
+            replySnap(cachedSnap);
             return;
           }
 
-          if (!dshCache || Date.now() - dshCache.at > 10_000) dshCache = { at: Date.now(), value: dshStatus(process.env, root) };
-
-          const [snap, qSnap] = await Promise.all([
-            engine ? stateNow() : Promise.resolve({ at: 0, value: null }),
-            engine ? quotasNow() : Promise.resolve({ at: 0, value: null }),
-          ]);
-          const now = Date.now();
-          const found = snap?.value ?? {};
-          const log = engine && typeof engine.journal === "function" ? engine.journal() : { messages: [] };
-          const sessions = found.sessions ?? [];
-          const statePayload = engine
-            ? {
-                at: now,
-                total: found.total ?? sessions.length,
-                running: found.running ?? sessions.filter((s) => s.state === "running").length,
-                byClient: found.byClient ?? {},
-                ageMs: snap?.at ? now - snap.at : null,
-                refreshing: !!sessionsInflight,
-                sessions,
-                messages: [...log.messages].reverse(),
-              }
-            : { at: now, requires: "engine" };
-          const qVal = qSnap?.value ?? {};
-          const quotasPayload = engine
-            ? { at: qSnap?.at || now, ...qVal }
-            : { at: now, requires: "engine" };
-          const tokensPayload = engine && typeof engine.tokenUsage === "function"
-            ? { at: now, ...engine.tokenUsage(period, { scope }) }
-            : { at: now, requires: "engine" };
-          const recommendationsPayload = engine
-            ? { at: now, ...recommendQuotas(qVal) }
-            : { at: now, requires: "engine" };
-          const agentsList = engine && typeof engine.agents === "function" ? engine.agents({ force: false }) : [];
-          const channelPayload = {
-            at: now,
-            channel: channelStatus(root),
-            asks: pendingAsks(root),
-            sessions: liveSessions(root),
-            activity: activity(root, 30),
-            dsh: dshCache.value,
-            claudeHooks: claudeHookStatus(process.env, root),
-            openCodeHooks: openCodeHookStatus(process.env, root),
-            channels: channelsOverview(process.env, root),
-          };
-          const settingsPayload = { ...readSettings(), hostTheme: hostTheme() };
-          const settingsDraft = getSettingsDraft();
-          const intelResets = getCachedResetRadar(settingsPayload);
-          const todosPayload = listTodos();
-          const networkPayload = getNetworkSnapshot({ settings: settingsPayload });
-
-          const payloadObj = {
-            at: now,
-            state: statePayload,
-            quotas: quotasPayload,
-            tokens: tokensPayload,
-            channel: channelPayload,
-            settings: settingsPayload,
-            settingsDraft,
-            recommendations: recommendationsPayload,
-            agents: { at: now, agents: agentsList },
-            intelResets,
-            todos: todosPayload,
-            network: networkPayload,
-          };
-          const buf = Buffer.from(JSON.stringify(payloadObj), "utf8");
-          // ETag 忽略易变时间戳字段，仅对真实业务状态做指纹
-          const etagSig = createHash("sha1")
-            .update(JSON.stringify({
-              s: [statePayload.total, statePayload.running, sessions.slice(0, 12).map((x) => [x.id, x.state, x.pending, x.title])],
-              q: [qSnap?.at, qVal?.windows?.length, recommendationsPayload?.rateLimited?.length, recommendationsPayload?.atRisk?.length],
-              t: [tokensPayload?.totals?.total, tokensPayload?.totals?.in, tokensPayload?.totals?.out, tokensPayload?.cost?.usd],
-              c: [channelPayload.asks.length, channelPayload.sessions.length, channelPayload.channel?.online],
-              cfg: settingsPayload,
-              dr: settingsDraft?.id ?? null,
-              td: [todosPayload.openCount, todosPayload.total, todosPayload.items[0]?.id, todosPayload.items[0]?.done],
-              ir: intelResets?.pendingCount ?? 0,
-            }))
-            .digest("hex")
-            .slice(0, 16);
-          const etag = `"snap-${etagSig}"`;
-          snapshotCache.set(snapKey, { at: now, buf, etag });
-
-          if (req.headers["if-none-match"] === etag) {
-            send(304, null, null, { ETag: etag, "Cache-Control": "no-cache" });
+          if (!forceSnap && snapshotInflight.has(snapKey)) {
+            const shared = await snapshotInflight.get(snapKey);
+            replySnap(shared);
             return;
           }
-          send(200, "application/json; charset=utf-8", buf, { ETag: etag, "Cache-Control": "no-cache" });
+
+          const buildEpoch = snapshotEpoch;
+          const buildPromise = (async () => {
+            if (!dshCache || Date.now() - dshCache.at > 10_000) dshCache = { at: Date.now(), value: dshStatus(process.env, root) };
+
+            const [snap, qSnap] = await Promise.all([
+              engine ? stateNow() : Promise.resolve({ at: 0, value: null }),
+              engine ? quotasNow() : Promise.resolve({ at: 0, value: null }),
+            ]);
+            const now = Date.now();
+            const found = snap?.value ?? {};
+            const log = engine && typeof engine.journal === "function" ? engine.journal() : { messages: [] };
+            const sessions = found.sessions ?? [];
+            const statePayload = engine
+              ? {
+                  at: now,
+                  total: found.total ?? sessions.length,
+                  running: found.running ?? sessions.filter((s) => s.state === "running").length,
+                  byClient: found.byClient ?? {},
+                  ageMs: snap?.at ? now - snap.at : null,
+                  refreshing: !!sessionsInflight,
+                  sessions,
+                  messages: [...log.messages].reverse(),
+                }
+              : { at: now, requires: "engine" };
+            const qVal = qSnap?.value ?? {};
+            const quotasPayload = engine
+              ? { at: qSnap?.at || now, ...qVal }
+              : { at: now, requires: "engine" };
+            const tokensPayload = engine && typeof engine.tokenUsage === "function"
+              ? { at: now, ...engine.tokenUsage(period, { scope }) }
+              : { at: now, requires: "engine" };
+            const recommendationsPayload = engine
+              ? { at: now, ...recommendQuotas(qVal) }
+              : { at: now, requires: "engine" };
+            const agentsList = engine && typeof engine.agents === "function" ? engine.agents({ force: false }) : [];
+            const channelPayload = {
+              at: now,
+              channel: channelStatus(root),
+              asks: pendingAsks(root),
+              sessions: liveSessions(root),
+              activity: activity(root, 30),
+              dsh: dshCache.value,
+              claudeHooks: claudeHookStatus(process.env, root),
+              openCodeHooks: openCodeHookStatus(process.env, root),
+              channels: channelsOverview(process.env, root),
+            };
+            const settingsPayload = { ...readSettings(), hostTheme: hostTheme() };
+            const settingsDraft = getSettingsDraft();
+            const intelResets = getCachedResetRadar(settingsPayload);
+            const todosPayload = listTodos();
+            const networkPayload = getNetworkSnapshot({ settings: settingsPayload });
+
+            const payloadObj = {
+              at: now,
+              state: statePayload,
+              quotas: quotasPayload,
+              tokens: tokensPayload,
+              channel: channelPayload,
+              settings: settingsPayload,
+              settingsDraft,
+              recommendations: recommendationsPayload,
+              agents: { at: now, agents: agentsList },
+              intelResets,
+              todos: todosPayload,
+              network: networkPayload,
+            };
+            const buf = Buffer.from(JSON.stringify(payloadObj), "utf8");
+            // ETag 忽略易变时间戳字段，仅对真实业务状态做指纹
+            const etagSig = createHash("sha1")
+              .update(JSON.stringify({
+                s: [statePayload.total, statePayload.running, sessions.slice(0, 12).map((x) => [x.id, x.state, x.pending, x.title])],
+                q: [qSnap?.at, qVal?.windows?.length, recommendationsPayload?.rateLimited?.length, recommendationsPayload?.atRisk?.length],
+                t: [tokensPayload?.totals?.total, tokensPayload?.totals?.in, tokensPayload?.totals?.out, tokensPayload?.cost?.usd],
+                c: [channelPayload.asks.length, channelPayload.sessions.length, channelPayload.channel?.online],
+                cfg: settingsPayload,
+                dr: settingsDraft?.id ?? null,
+                td: [todosPayload.openCount, todosPayload.total, todosPayload.items[0]?.id, todosPayload.items[0]?.done],
+                ir: intelResets?.pendingCount ?? 0,
+              }))
+              .digest("hex")
+              .slice(0, 16);
+            const etag = `"snap-${etagSig}"`;
+            const entry = { at: now, buf, etag };
+            if (buildEpoch === snapshotEpoch) {
+              snapshotCache.set(snapKey, entry);
+            }
+            return entry;
+          })();
+
+          if (!forceSnap) {
+            snapshotInflight.set(snapKey, buildPromise);
+          }
+          let entry;
+          try {
+            entry = await buildPromise;
+          } finally {
+            if (!forceSnap && snapshotInflight.get(snapKey) === buildPromise) {
+              snapshotInflight.delete(snapKey);
+            }
+          }
+          replySnap(entry);
         } catch (error) {
           send(500, "application/json; charset=utf-8", JSON.stringify({ error: String(error?.message ?? error) }));
         }
@@ -1058,7 +1099,16 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
           const rawScope = String(query.get("scope") || "all");
           const scope = rawScope === "gateway" || rawScope === "local" ? rawScope : "all";
           const out = engine.tokenUsage(period, { scope });
-          send(200, "application/json; charset=utf-8", JSON.stringify({ at: Date.now(), ...out }));
+          const tKey = `${period}:${scope}`;
+          const now = Date.now();
+          const hit = tokensRespCache.get(tKey);
+          if (hit && hit.ref === out && now - hit.at < 1000) {
+            send(200, "application/json; charset=utf-8", hit.buf);
+            return;
+          }
+          const buf = Buffer.from(JSON.stringify({ at: now, ...out }), "utf8");
+          tokensRespCache.set(tKey, { ref: out, at: now, buf });
+          send(200, "application/json; charset=utf-8", buf);
         } catch (error) {
           send(500, "application/json; charset=utf-8", JSON.stringify({ error: String(error?.message ?? error) }));
         }
@@ -1083,25 +1133,36 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
         try {
           if (query.get("refresh") === "1") {
             sessionsCache = null;
+            stateRespCache = null;
             await refreshSessions().catch(() => null);
           }
           const snap = await stateNow();
           const found = snap.value ?? {};
           const log = engine.journal();
           const sessions = found.sessions ?? [];
-          send(200, "application/json; charset=utf-8", JSON.stringify({
-            at: Date.now(),
+          const nestHealth = readNestHealth();
+          const lastMsg = log.messages.length ? log.messages[log.messages.length - 1] : null;
+          const now = Date.now();
+          const stateSig = `${snap.at}|${sessionsInflight ? 1 : 0}|${log.messages.length}|${lastMsg?.id ?? ""}|${lastMsg?.state ?? ""}|${nestHealth.updatedAt ?? ""}|${nestHealth.cooldowns.length}`;
+          if (stateRespCache && stateRespCache.sig === stateSig && now - stateRespCache.at < 1000) {
+            send(200, "application/json; charset=utf-8", stateRespCache.buf);
+            return;
+          }
+          const buf = Buffer.from(JSON.stringify({
+            at: now,
             // total/running 是按全部会话算的（列表封顶 50 是为了工具输出），
             // 桌面 HUD 用它们显示，才不会把 174 个会话说成 50 个。
             total: found.total ?? sessions.length,
             running: found.running ?? sessions.filter((s) => s.state === "running").length,
             byClient: found.byClient ?? {},
-            ageMs: snap.at ? Date.now() - snap.at : null,
+            ageMs: snap.at ? now - snap.at : null,
             refreshing: !!sessionsInflight,
             sessions,
             messages: [...log.messages].reverse(),
-            nestHealth: readNestHealth(),
-          }));
+            nestHealth,
+          }), "utf8");
+          stateRespCache = { sig: stateSig, at: now, buf };
+          send(200, "application/json; charset=utf-8", buf);
         } catch (error) {
           send(500, "application/json; charset=utf-8", JSON.stringify({ error: String(error?.message ?? error) }));
         }
@@ -1124,6 +1185,10 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
             ]);
           }
           const snap = await quotasNow();
+          if (snap?.buf) {
+            send(200, "application/json; charset=utf-8", snap.buf);
+            return;
+          }
           send(200, "application/json; charset=utf-8", JSON.stringify({ at: snap.at || Date.now(), ...(snap.value ?? {}) }));
         } catch (error) {
           send(500, "application/json; charset=utf-8", JSON.stringify({ error: String(error?.message ?? error) }));
@@ -1217,9 +1282,14 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
           return;
         }
         try {
-          const out = answerAsk(String(body.value?.id ?? ""), body.value?.value, channelRoot());
+          const opts = {
+            by: typeof body.value?.by === "string" ? body.value.by : "panel",
+            feedback: typeof body.value?.feedback === "string" ? body.value.feedback : "",
+          };
+          const out = answerAsk(String(body.value?.id ?? ""), body.value?.value, channelRoot(), opts);
           if (out.ok) broadcastEvent("channel", { action: "answered" });
-          send(out.ok ? 200 : 400, "application/json; charset=utf-8", JSON.stringify(out));
+          const status = out.ok ? 200 : out.code === "ALREADY_ANSWERED" ? 409 : 400;
+          send(status, "application/json; charset=utf-8", JSON.stringify(out));
         } catch (error) {
           send(500, "application/json; charset=utf-8", JSON.stringify({ error: String(error?.message ?? error) }));
         }
@@ -1757,6 +1827,9 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
           send(500, "application/json; charset=utf-8", JSON.stringify({ error: String(error?.message ?? error) }));
         }
       })();
+      return;
+    }
+    if (handleCollabAndRemoteRoute({ req, path, query, send, readBody, broadcastEvent })) {
       return;
     }
     send(404, "text/plain; charset=utf-8", "not found");

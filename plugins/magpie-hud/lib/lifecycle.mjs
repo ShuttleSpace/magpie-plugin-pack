@@ -19,6 +19,7 @@ import { readSettings, resetSettings, settingsPath, writeSettings } from "./sett
 import { listTodos, todosPath } from "./todos.mjs";
 import { notesPath } from "./notes.mjs";
 import { verifyManifestSignature } from "./updater-verify.mjs";
+import { resolvePluginAssetRoot } from "./asset-root.mjs";
 import {
   adaptiveTimeoutMs,
   getNetworkSnapshot,
@@ -29,7 +30,7 @@ import {
 } from "./network.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url)); // lib/
-export const PLUGIN_ROOT = resolve(HERE, "..");
+export const PLUGIN_ROOT = resolvePluginAssetRoot(resolve(HERE, ".."));
 export const GITHUB_REPO = "hongmaple0820/magpie-plugin-pack";
 export const RELEASE_TAG_PREFIX = "hud-v";
 
@@ -129,29 +130,63 @@ export function magpieConfigDir(env = process.env) {
   return candidates.find((p) => existsSync(p)) ?? candidates[0];
 }
 
+const CLI_FIND_CACHE_MS = 15_000;
+let cliFindCache = null; // { key, at, value }
+let chinaMirrorCache = null; // { path, sig, value }
+
 export function findMagpieCli(env = process.env, platform = process.platform) {
   if (env.MAGPIE_CLI && existsSync(env.MAGPIE_CLI)) return env.MAGPIE_CLI;
+  const cacheKey = `${platform}\0${env.MAGPIE_CLI || ""}\0${env.PATH || env.Path || ""}\0${env.ProgramFiles || ""}\0${env["ProgramFiles(x86)"] || ""}\0${env.LOCALAPPDATA || ""}`;
+  const now = Date.now();
+  if (cliFindCache && cliFindCache.key === cacheKey && now - cliFindCache.at < CLI_FIND_CACHE_MS) {
+    if (!cliFindCache.value || existsSync(cliFindCache.value)) {
+      return cliFindCache.value;
+    }
+  }
   const binNames = platform === "win32"
     ? ["magpie.exe", "magpie-windows-amd64.exe", "magpie.cmd"]
     : ["magpie"];
   const pathDirs = String(env.PATH || env.Path || "").split(platform === "win32" ? ";" : ":").filter(Boolean);
+  let found = null;
   for (const dir of pathDirs) {
     for (const name of binNames) {
       const p = join(dir, name);
-      if (existsSync(p)) return p;
+      if (existsSync(p)) { found = p; break; }
     }
+    if (found) break;
   }
-  if (platform === "win32") {
+  if (!found && platform === "win32") {
     const extras = [
       env.ProgramFiles ? join(env.ProgramFiles, "magpie-windows-amd64.exe") : null,
       env["ProgramFiles(x86)"] ? join(env["ProgramFiles(x86)"], "magpie-windows-amd64.exe") : null,
       env.LOCALAPPDATA ? join(env.LOCALAPPDATA, "magpie", "magpie-windows-amd64.exe") : null,
     ].filter(Boolean);
     for (const p of extras) {
-      if (existsSync(p)) return p;
+      if (existsSync(p)) { found = p; break; }
     }
   }
-  return null;
+  cliFindCache = { key: cacheKey, at: now, value: found };
+  return found;
+}
+
+/** 轻量读取宿主 settings.json 的 chinaMirror 标志：按文件 stat 签名缓存，绝不扫全 PATH。 */
+export function readHostChinaMirror(env = process.env) {
+  const settingsFile = join(magpieConfigDir(env), "settings.json");
+  let sig = "missing";
+  try {
+    const st = statSync(settingsFile);
+    sig = `${st.size}:${st.mtimeMs}`;
+  } catch {
+    chinaMirrorCache = { path: settingsFile, sig: "missing", value: false };
+    return false;
+  }
+  if (chinaMirrorCache && chinaMirrorCache.path === settingsFile && chinaMirrorCache.sig === sig) {
+    return chinaMirrorCache.value;
+  }
+  const hostSettings = readJsonSafe(settingsFile) ?? {};
+  const value = Boolean(hostSettings.chinaMirror);
+  chinaMirrorCache = { path: settingsFile, sig, value };
+  return value;
 }
 
 function matchPluginSpec(spec, pluginName) {
@@ -556,6 +591,8 @@ const LIFECYCLE_CACHE_MS = 25_000;
 
 export function invalidateLifecycleCache() {
   lifecycleMemo = null;
+  cliFindCache = null;
+  chinaMirrorCache = null;
 }
 
 export async function getLifecycleStatus({
@@ -1479,7 +1516,7 @@ export function healSystem({
 }
 
 // CLI：node lib/lifecycle.mjs status|check|doctor|heal|sync-hooks|clean-hooks|stop-hud
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && basename(process.argv[1]) === "lifecycle.mjs" && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [, , cmd = "status", ...rest] = process.argv;
   const force = rest.includes("--force");
   if (cmd === "stop-hud") {

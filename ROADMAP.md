@@ -1,6 +1,6 @@
 # 更新路线图 / Roadmap
 
-> 最后更新：2026-12-18 · 当前版本：v0.4.1
+> 最后更新：2026-12-20 · 当前版本：v0.5.0
 > 路线图表达方向而非合同；已完成项记录在 [CHANGELOG.md](./CHANGELOG.md)，官网同步展示在 [hongmaple0820.github.io/magpie-plugin-pack/#roadmap](https://hongmaple0820.github.io/magpie-plugin-pack/#roadmap)。
 
 ## 正在进行 / Now
@@ -8,7 +8,7 @@
 ### 跨平台原生体验与签名离线分发 / Cross-Platform Native Shell & Signed Bundles
 收敛 macOS / Linux 与 Windows 在托盘、点击穿透、全局快捷键与窗口前置上的差异，并将 Ed25519 清单验签正式接入离线整包与 Release 流水线。
 
-## 下一步 / Next（v0.5）
+## 下一步 / Next（v0.5.x / v0.6）
 
 - **渠道协议回归常态化**：27 家网页渠道的离线 smoke 继续进 CI，并按上游改版节奏补充协议漂移回归用例。
 - **HUD 设置跨设备迁移**：配置、便签与自定义皮肤包的一键导出 / 导入与版本兼容提示。
@@ -27,7 +27,7 @@
 ### Now
 - **Cross-Platform Native Shell & Signed Bundles**: close the remaining macOS / Linux vs Windows gaps in tray, click-through, global hotkeys and window focus, and wire Ed25519 manifest signing into offline bundles and the Release pipeline.
 
-### Next (v0.5)
+### Next (v0.5.x / v0.6)
 - Keep the 27-channel offline smoke suite in CI and add protocol-drift regressions as upstream vendors change.
 - One-click export / import for HUD settings, Markdown notes and custom pet packs across machines with version compatibility hints.
 - Community templates and safety verification checklists for declarative pet packs, new channel adapters and HUD panels.

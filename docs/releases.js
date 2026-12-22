@@ -2,16 +2,16 @@
    Mirrors ROADMAP.md and CHANGELOG.md in the repository root, and `version` mirrors package.json.
    Update all three together; scripts/site-check.mjs fails the build when they drift. */
 window.MAGPIE_RELEASES = {
-  version: '0.4.1',
-  updated: '2026-12-18',
+  version: '0.5.0',
+  updated: '2026-12-20',
   roadmap: [
     {
       id: 'now',
       status: 'now',
       titleZh: '正在进行',
       titleEn: 'Now',
-      scopeZh: 'v0.4.1 · 主线',
-      scopeEn: 'v0.4.1 · mainline',
+      scopeZh: 'v0.5.0 · 主线',
+      scopeEn: 'v0.5.0 · mainline',
       items: [
         {
           zh: '跨平台原生体验与签名离线分发：收敛 macOS / Linux 与 Windows 在托盘、点击穿透、全局快捷键与窗口前置上的差异，并将 Ed25519 验签接入离线整包与 Release 流水线。',
@@ -24,8 +24,8 @@ window.MAGPIE_RELEASES = {
       status: 'next',
       titleZh: '下一步',
       titleEn: 'Next',
-      scopeZh: 'v0.5',
-      scopeEn: 'v0.5',
+      scopeZh: 'v0.5.x / v0.6',
+      scopeEn: 'v0.5.x / v0.6',
       items: [
         {
           zh: '渠道协议回归常态化：27 家网页渠道离线 smoke 持续进 CI，并按上游改版节奏补充协议漂移回归用例。',
@@ -66,9 +66,29 @@ window.MAGPIE_RELEASES = {
   ],
   changelog: [
     {
+      version: '0.5.0',
+      date: '2026-12-20',
+      current: true,
+      itemsZh: [
+        '**鹊楼 HUD 超薄横屏、触边竖状屏与自适应刘海屏重构（`desktop-rust/src/`、`webapp/hud/`）**：桌面横屏压缩为 `40px` 超薄形态，拖触左右屏幕边缘自动变形为 `62px` 竖状屏并支持左右反向展开抽屉；全形态支持自由拖动与上下左右四边中心自动居中吸附；刘海屏升级为紧凑自适应宽度（`notchWidth: 0`）与离顶自由悬浮灵动岛；重绘 `35+` 主流 Agent 专属高辨识度品牌图标（同步至 `docs/receipt/icons.mjs`），并在横/竖态与抽屉中直显鲜明会话状态与工具阶段短标。',
+        '**零宿主独立 PC 便携包、独立 CLI 与 Stdio MCP（`bin/magpie-hud.mjs`、`lib/standalone.mjs`、`lib/mcp-stdio.mjs`、`desktop-rust/src/sidecar.rs`）**：脱离 Magpie 宿主也可独立运行——Rust 原生壳内置侧车生命周期管理（自动拉起同级 `magpie-hud-server` 并随窗回收零孤儿进程），提供标准 `NDJSON` / `Content-Length` 双帧协议 Stdio MCP 服务暴露全部 10 个工具；新增 `scripts/build-standalone.mjs`、`scripts/installers/windows-magpie-hud.nsi` 与 `.github/workflows/hud-standalone.yml`，支持 Windows / macOS / Linux 便携包与安装包构建并可选内置 `magpie-hubd` 二进制。',
+        '**多 Bot 工作区协作、阻塞式 Claude 审批与鹊枢 X 扫码配对（`lib/collab-hub.mjs`、`lib/claude-hooks.mjs`、`lib/hub-bridge.mjs`、`lib/qr-svg.mjs`）**：控制台新增「协作」视图与 `/api/collab/*` 路由，支持多 Bot 通讯录、项目群聊/私聊、`@Bot` / `@all` 并发派发、工作区文件树与安全附件上传、受管会话创建/分叉/删除/恢复及远端主机探测；`Claude PermissionRequest` 钩子升级为真实阻塞式审批（带单调防重应答锁 `ALREADY_ANSWERED` 与无心跳/超时 fail-open 保护）；新增零依赖 SVG 二维码生成与 `magpie-hubd` 本地桥（一键启停穿透网关、签发 `magpie://pair` 扫码配对与设备吊销）。',
+        '**服务端热路径单飞防击穿与缓存提速（`lib/pageservice.mjs`、`lib/lifecycle.mjs`、`lib/network.mjs`、`lib/usage/`）**：新增按 `settings.json` stat 签名缓存的轻量 `readHostChinaMirror` 与 15 秒 `findMagpieCli` 缓存，彻底消除 `/api/network` 每次请求扫全 `PATH` 的阻塞（20 并发中位耗时提速 ~4.8×）；为 `/api/hud-snapshot` 补齐 `snapshotInflight` 单飞锁与 `snapshotEpoch` 防脏写回守卫；为 `/api/state`、`/api/quotas`、`/api/tokens` 复用序列化 `Buffer`，并为 `gateway` 账簿聚合新增文件签名缓存（新增 `test/hotpath-cache.test.mjs` 专项验证）。',
+        '**双托管站点部署、Cloudflare Secrets 一键初始化与 CI-First 防线（`scripts/deploy-site.mjs`、`scripts/setup-secrets.mjs`、`scripts/release.mjs`）**：新增零依赖双托管部署工具与 `.github/workflows/deploy-cloudflare-pages.yml`（支持 GitHub Pages + Cloudflare Pages 自定义域名、默认 `cf` CLI、HTTPS 200 轮询核验与缺失 Secret 显式报错）；新增 PyNaCl SealedBox 加密写入 Secrets 工具与 `release-and-deploy.ps1/.cmd`；`release.mjs` 默认等待云端 5 平台 Rust 构建并校验 `SHA256SUMS.txt` 后再发布 npm；官网新增右下角快速回顶/直底按钮（`#quickJump`），开源规范升至 **v2.7**（§12 / §13），`site-check.mjs` 扩充至 36 项门禁。',
+        '**鹊巢 (magpie-nest) 0.5.0 与全量回归验收**：`magpie-nest` 对齐 `0.5.0`（27 渠道离线巡检全部 `READY`、300/300 单测通过、零运行时依赖）；`magpie-hud` 单测增至 **347/347**、Rust 原生壳 `cargo test --release` **57/57**、轻量 npm 包体 `643 KB`（小于 `1 MB`）、80 条会话诚实性检查 0 违例。'
+      ],
+      itemsEn: [
+        '**Magpie HUD thin bar, edge vertical rail & adaptive notch overhaul (`desktop-rust/src/`, `webapp/hud/`)**: slimmed the horizontal bar to `40px` and added automatic transformation into a `62px` vertical rail when dragged against the left/right screen edges (with inward-opening drawers); enabled free dragging with four-edge center snapping across all forms; upgraded notch mode to compact content-adaptive width (`notchWidth: 0`) and detached floating island styling; redrew `35+` distinct Agent brand icons (synced to `docs/receipt/icons.mjs`) with crisp status and active-tool pills across collapsed bars and drawers.',
+        '**Zero-host standalone PC bundle, CLI & Stdio MCP (`bin/magpie-hud.mjs`, `lib/standalone.mjs`, `lib/mcp-stdio.mjs`, `desktop-rust/src/sidecar.rs`)**: runs independently without the Magpie host—the Rust native shell auto-spawns and cleanly reaps the adjacent `magpie-hud-server` sidecar (zero orphan processes), and ships a dual-framing (`NDJSON` / `Content-Length`) Stdio MCP server exposing all 10 tools; added `scripts/build-standalone.mjs`, `scripts/installers/windows-magpie-hud.nsi`, and `.github/workflows/hud-standalone.yml` for Windows / macOS / Linux portable archives and installers with optional bundled `magpie-hubd`.',
+        '**Multi-bot workspace collab, blocking Claude hooks & Magpie Hub X QR pairing (`lib/collab-hub.mjs`, `lib/claude-hooks.mjs`, `lib/hub-bridge.mjs`, `lib/qr-svg.mjs`)**: added the Collab workspace view and `/api/collab/*` APIs supporting bot directories, project group/DM rooms, parallel `@Bot` / `@all` dispatch, safe workspace file browsing and attachment uploads, managed session create/fork/delete/restore, and remote host probing; upgraded Claude `PermissionRequest` hooks to true blocking approvals with monotonic `ALREADY_ANSWERED` fencing and fail-open timeout protection; added zero-dependency SVG QR generation and a local `magpie-hubd` bridge for one-click daemon start/stop, `magpie://pair` offers, and device revocation.',
+        '**Server hot-path single-flight guard & response caching (`lib/pageservice.mjs`, `lib/lifecycle.mjs`, `lib/network.mjs`, `lib/usage/`)**: introduced stat-signature-cached `readHostChinaMirror` and a 15s `findMagpieCli` cache to eliminate full-`PATH` scans on `/api/network` (~4.8x faster median latency under 20x concurrency); added `snapshotInflight` single-flight deduplication and a `snapshotEpoch` stale-write guard to `/api/hud-snapshot`; reused pre-serialized `Buffer` responses on `/api/state`, `/api/quotas`, and `/api/tokens`, and added file-signature caching for `gateway` ledger aggregation (verified by `test/hotpath-cache.test.mjs`).',
+        '**Dual-host site deployment, one-shot Cloudflare Secrets & CI-First release guard (`scripts/deploy-site.mjs`, `scripts/setup-secrets.mjs`, `scripts/release.mjs`)**: added zero-dependency dual-host deployment tooling and `.github/workflows/deploy-cloudflare-pages.yml` (GitHub Pages + Cloudflare Pages custom domains, `cf` CLI by default, HTTPS 200 verification, loud failure on missing secrets); added PyNaCl SealedBox secret provisioning and `release-and-deploy.ps1/.cmd`; `release.mjs` now waits for 5-platform Rust CI assets and validates `SHA256SUMS.txt` before npm publish; added floating site quick-jump buttons (`#quickJump`), bumped Open Source Guidelines to **v2.7** (§12 / §13), and expanded `site-check.mjs` to 36 checks.',
+        '**Magpie Nest 0.5.0 & full regression verification**: aligned `magpie-nest` to `0.5.0` (all 27 channels `READY` in offline smoke checks, 300/300 unit tests passing, zero runtime dependencies); `magpie-hud` reaches **347/347** unit tests, **57/57** Rust `cargo test --release` tests, a `643 KB` lightweight npm tarball (under `1 MB`), and 0 violations across 80 honesty-check sessions.'
+      ]
+    },
+    {
       version: '0.4.1',
       date: '2026-12-18',
-      current: true,
       itemsZh: [
         '**鹊楼 HUD 跨进程探测与下载响应优化（`lib/desktop.mjs`、`lib/pageservice.mjs`）**：新增跨进程桌面 HUD PID 探测（Windows `tasklist` CSV / POSIX `pgrep -f`）并对齐 13 维体检文案，避免独立 CLI `status` / `doctor` 将宿主已拉起的 HUD 误报为未运行；修复 `POST /api/desktop {action:"download"}` 单次请求触发 3 次同步 `tasklist` 阻塞事件循环（预检查改用 `desktopStatus({ probeExternal: false })` 并复用单次 `desktopStatus()`），为 `detectExternalDesktopPids` 增加 2 秒短 TTL 内存缓存（`noteLaunch()` 自动清除，自定义 `spawnSyncImpl` 不走缓存）。',
         '**测试隔离与高负载压测加固（`plugins/magpie-hud/test/`）**：隔离 `test/desktop-download.test.mjs` 外网请求并补齐重复受理去重校验，在 `test/desktop.test.mjs` 补充 `probeExternal: false` 与自定义 `spawnSyncImpl` 单测，并将 `test/v6-overhaul.test.mjs` 并发压测扩大至 100 并发全接口预热及总耗时护栏。',

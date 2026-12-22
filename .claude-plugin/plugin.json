@@ -1,7 +1,7 @@
 {
   "name": "magpie-plugin-pack",
   "displayName": "Magpie Plugin Pack",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "Install 27 AI channels in one shot; paint every local agent's state right on your desktop.",
   "author": {
     "name": "鸿枫 / hongmaple",
@@ -121,7 +121,7 @@
     {
       "name": "magpie-nest",
       "displayName": "Magpie Nest · 27 AI Channels",
-      "version": "0.4.1",
+      "version": "0.5.0",
       "description": "One install, 27 web and IDE AI channels — each with its own login and isolation.",
       "category": "developer-tools",
       "source": "./plugins/magpie-nest",
@@ -607,7 +607,7 @@
     {
       "name": "magpie-hud",
       "displayName": "Magpie HUD · Desktop Dashboard",
-      "version": "0.4.1",
+      "version": "0.5.0",
       "description": "A dashboard for your local agents: quotas, usage, sessions and messages in one place, plus 10 MCP tools that let agents talk to each other.",
       "category": "developer-tools",
       "source": "./plugins/magpie-hud",

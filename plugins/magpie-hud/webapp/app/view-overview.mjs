@@ -62,19 +62,19 @@ export function renderOverview(body, actEl, ctx) {
 
   const frag = document.createDocumentFragment();
 
-  // 0. 数据可信度自检栏（会话 / Token 口径 / 额度新鲜度 / 网络画像透明一眼核验）
+  // 0. 状态同步条（精简业务口径，隐藏内部实现黑话）
   const trustBar = el("div", "trust-bar");
   const trustItems = el("div", "trust-items");
   const sessSync = store.state?.at ? ago(store.state.at) : "等待扫描";
   const qFresh = freshnessInfo(store.quotas?.freshness, store.quotas?.providerAt);
   const qStaleN = store.quotas?.staleCount ?? 0;
-  const tokModeLbl = tokens?.source === "hybrid" ? "网关+本地去重" : tokens?.source === "ledger" ? "网关账簿" : "本地转录";
-  const netLbl = store.network?.label || "自动探测";
+  const tokModeLbl = tokens?.source === "hybrid" ? "全口径汇总" : tokens?.source === "ledger" ? "网关统计" : "本地统计";
+  const netLbl = store.network?.label || "正常";
   trustItems.append(
-    el("span", "trust-chip", `会话同步：${sessSync}`),
-    el("span", "trust-chip", `Token 口径：${tokModeLbl}`),
-    el("span", `trust-chip ${qStaleN > 0 ? "warn" : qFresh.cls}`, `个人额度：${qFresh.label}${qStaleN > 0 ? ` (${qStaleN} 项陈旧)` : ""}`),
-    el("span", `trust-chip ${store.network?.profile === "offline" ? "warn" : "ok"}`, `网络画像：${netLbl}`),
+    el("span", "trust-chip", `同步：${sessSync}`),
+    el("span", "trust-chip", `用量：${tokModeLbl}`),
+    el("span", `trust-chip ${qStaleN > 0 ? "warn" : qFresh.cls}`, `额度：${qFresh.label}${qStaleN > 0 ? ` (${qStaleN} 项待更新)` : ""}`),
+    el("span", `trust-chip ${store.network?.profile === "offline" ? "warn" : "ok"}`, `网络：${netLbl}`),
   );
   const trustActs = el("div", "trust-acts");
   const qSyncBtn = el("button", "mh-btn ghost xs", "强刷额度");
@@ -111,8 +111,8 @@ export function renderOverview(body, actEl, ctx) {
   const wbCard = el("section", "card");
   const wbHead = el("div", "card-head");
   wbHead.append(
-    el("h2", "", workingNow.length ? `实时工作台（${workingNow.length} 个活跃）` : "实时工作台（当前全部空闲）"),
-    el("span", "hint", bgIdle.length ? `另有 ${bgIdle.length} 个后台挂机进程（未工作）` : "严格真工作优先判定"),
+    el("h2", "", workingNow.length ? `实时工作台（${workingNow.length} 个活跃）` : "实时工作台"),
+    el("span", "hint", bgIdle.length ? `${bgIdle.length} 个后台待机进程` : "仅展示实时活跃任务"),
   );
   wbCard.append(wbHead);
   if (workingNow.length) {

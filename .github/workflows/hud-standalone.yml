@@ -1,0 +1,143 @@
+# 构建鹊楼 (magpie-hud) 零 Node 跨平台独立桌面安装包：
+#   - Windows x64      : MagpieHUD-Setup-<ver>-win32-x64.exe (NSIS) + .zip
+#   - macOS arm64/x64  : MagpieHUD-<ver>-darwin-arm64.dmg / darwin-x64.dmg + .tar.gz
+#   - Linux x64/arm64  : magpie-hud_<ver>_amd64.deb / arm64.deb + .AppImage + .tar.gz
+#   - 统一校验文件     : SHA256SUMS.txt
+name: hud-standalone
+
+on:
+  push:
+    tags: ["hud-standalone-v*", "hud-v*"]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional existing release tag to attach standalone installers (leave empty for build-only)"
+        required: false
+        default: ""
+        type: string
+
+jobs:
+  build:
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            rust_target: x86_64-pc-windows-msvc
+            extra_rust_target: ""
+            standalone_target: win32-x64
+            extra_standalone_target: ""
+            native_bin: magpie-hud-native.exe
+            artifact: standalone-win32-x64
+          - os: macos-15
+            rust_target: aarch64-apple-darwin
+            extra_rust_target: x86_64-apple-darwin
+            standalone_target: darwin-arm64
+            extra_standalone_target: darwin-x64
+            native_bin: magpie-hud-native
+            artifact: standalone-darwin
+          - os: ubuntu-24.04
+            rust_target: x86_64-unknown-linux-gnu
+            extra_rust_target: ""
+            standalone_target: linux-x64
+            extra_standalone_target: ""
+            native_bin: magpie-hud-native
+            artifact: standalone-linux-x64
+          - os: ubuntu-24.04-arm
+            rust_target: aarch64-unknown-linux-gnu
+            extra_rust_target: ""
+            standalone_target: linux-arm64
+            extra_standalone_target: ""
+            native_bin: magpie-hud-native
+            artifact: standalone-linux-arm64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install Linux GTK / WebKitGTK & packaging dependencies
+        if: startsWith(matrix.os, 'ubuntu')
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev pkg-config dpkg-dev fuse
+          ARCH_NAME="${{ matrix.standalone_target == 'linux-arm64' && 'aarch64' || 'x86_64' }}"
+          curl -fsSL "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-${ARCH_NAME}.AppImage" -o /tmp/appimagetool
+          chmod +x /tmp/appimagetool
+          sudo mv /tmp/appimagetool /usr/local/bin/appimagetool
+      - name: Install workspace runtime dependencies
+        run: npm ci --ignore-scripts
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.extra_rust_target != '' && format('{0},{1}', matrix.rust_target, matrix.extra_rust_target) || matrix.rust_target }}
+      - name: Run Rust unit tests & build native desktop shell
+        working-directory: plugins/magpie-hud/desktop-rust
+        run: |
+          cargo test --release --target ${{ matrix.rust_target }}
+          cargo build --release --target ${{ matrix.rust_target }}
+      - name: Build secondary macOS Rust architecture
+        if: matrix.extra_rust_target != ''
+        working-directory: plugins/magpie-hud/desktop-rust
+        run: cargo build --release --target ${{ matrix.extra_rust_target }}
+      - name: Build zero-Node standalone installers (primary target)
+        shell: bash
+        run: |
+          NATIVE_PATH="plugins/magpie-hud/desktop-rust/target/${{ matrix.rust_target }}/release/${{ matrix.native_bin }}"
+          node scripts/build-standalone.mjs \
+            --target "${{ matrix.standalone_target }}" \
+            --native-bin "$NATIVE_PATH" \
+            --out-dir dist/standalone
+      - name: Build zero-Node standalone installers (secondary macOS target)
+        if: matrix.extra_standalone_target != ''
+        shell: bash
+        run: |
+          NATIVE_PATH="plugins/magpie-hud/desktop-rust/target/${{ matrix.extra_rust_target }}/release/${{ matrix.native_bin }}"
+          node scripts/build-standalone.mjs \
+            --target "${{ matrix.extra_standalone_target }}" \
+            --native-bin "$NATIVE_PATH" \
+            --out-dir dist/standalone
+      - name: Remove per-job SHA256SUMS before upload
+        shell: bash
+        run: rm -f dist/standalone/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist/standalone
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/hud-standalone-v') || startsWith(github.ref, 'refs/tags/hud-v') || inputs.release_tag != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Download built standalone installers
+        uses: actions/download-artifact@v4
+        with:
+          path: standalone-artifacts
+      - name: Merge artifacts & generate unified SHA256SUMS.txt
+        env:
+          INPUT_TAG: ${{ inputs.release_tag }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          RELEASE_TAG="${INPUT_TAG:-$REF_NAME}"
+          echo "RELEASE_TAG=$RELEASE_TAG" >> "$GITHUB_ENV"
+          mkdir -p release-standalone
+          find standalone-artifacts -type f ! -name 'SHA256SUMS.txt' -exec cp {} release-standalone/ \;
+          node -e "import { writeSha256Sums } from './scripts/build-standalone.mjs'; writeSha256Sums('release-standalone');"
+          cat release-standalone/SHA256SUMS.txt
+          ls -lh release-standalone/
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          files: |
+            release-standalone/*

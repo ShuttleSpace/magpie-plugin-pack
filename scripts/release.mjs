@@ -555,7 +555,8 @@ export async function runRelease(argv = process.argv.slice(2), root = REPO_ROOT)
 
     if (tarballs.nest) await publishTarball("magpie-nest", versions.nest, tarballs.nest.path, opts);
     if (tarballs.hud) await publishTarball("magpie-hud", versions.hud, tarballs.hud.path, opts);
-    if (!opts.keepDist && !opts.dryRun) {
+    if (!opts.keepDist) {
+      // 演练同样清理临时 dist/，避免把演练产物留在工作区造成脏工作区误判
       rmSync(distDir, { recursive: true, force: true });
     }
   }

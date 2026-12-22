@@ -1,6 +1,6 @@
 {
   "name": "magpie-plugin-pack",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "private": true,
   "description": "Two magpie plugins: magpie-nest — 27 web-session AI channels in one install; magpie-hud — a desktop HUD for local AI coding agents (105+ host-aligned agents, 27 session scanners, panel + ten MCP tools).",
   "author": "鸿枫 / hongmaple <2496155694@qq.com> (https://scale-os.hongmaple.top/)",
@@ -38,6 +38,16 @@
     "release:npm": "node scripts/release.mjs --mode npm-only",
     "release:rust": "node scripts/release.mjs --mode github",
     "release:pack": "node scripts/release.mjs --mode pack",
-    "release:dry": "node scripts/release.mjs --dry-run"
+    "release:dry": "node scripts/release.mjs --dry-run",
+    "standalone:dry": "node scripts/build-standalone.mjs --dry-run --json",
+    "standalone:build": "node scripts/build-standalone.mjs",
+    "deploy:site": "node scripts/deploy-site.mjs",
+    "deploy:github": "node scripts/deploy-site.mjs --target github-pages",
+    "deploy:cloudflare": "node scripts/deploy-site.mjs --target cloudflare",
+    "deploy:both": "node scripts/deploy-site.mjs --target both",
+    "deploy:dry": "node scripts/deploy-site.mjs --target both --dry-run --json",
+    "secrets": "node scripts/setup-secrets.mjs",
+    "secrets:dry": "node scripts/setup-secrets.mjs --dry-run --json",
+    "test:deploy": "node --test scripts/deploy-site.test.mjs scripts/setup-secrets.test.mjs scripts/dual-deploy-gate.test.mjs"
   }
 }

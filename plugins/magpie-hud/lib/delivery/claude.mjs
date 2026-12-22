@@ -16,9 +16,27 @@ import { dirname, join } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
+import { resolvePluginAssetRoot } from "../asset-root.mjs";
 
-// 钩子脚本本体：preparePlugin 把通道路径替换进去后写进插件文件夹。
-const REGISTER_TS = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "claude-plugin", "register.ts"), "utf8");
+const CLAUDE_HERE = dirname(fileURLToPath(import.meta.url));
+let cachedRegisterTs = null;
+
+// 钩子脚本本体：延迟按资产根目录加载，同时兼容普通源码与单文件编译侧车。
+function loadRegisterTs() {
+  if (cachedRegisterTs !== null) return cachedRegisterTs;
+  const assetRoot = resolvePluginAssetRoot(join(CLAUDE_HERE, "..", ".."));
+  const candidates = [
+    join(CLAUDE_HERE, "..", "claude-plugin", "register.ts"),
+    join(assetRoot, "lib", "claude-plugin", "register.ts"),
+  ];
+  for (const p of candidates) {
+    if (existsSync(p)) {
+      cachedRegisterTs = readFileSync(p, "utf8");
+      return cachedRegisterTs;
+    }
+  }
+  throw new Error(`找不到 Claude Code 钩子脚本 register.ts（已检查：${candidates.join(", ")}）`);
+}
 
 // 会话 20 秒没签到就不再认为它在跑插件（照 CHECK_IN_LIFETIME）。
 export const CHECK_IN_LIFETIME_MS = 20_000;
@@ -204,7 +222,7 @@ export function preparePlugin(folder = pluginFolder()) {
   privateDir(join(channelDir(), "sessions"));
   privateDir(join(channelDir(), "prompts"));
   const channel = JSON.stringify(channelDir());
-  const script = REGISTER_TS.replace("__MAGPIE_AGENTS_CHANNEL_JSON__", channel);
+  const script = loadRegisterTs().replace("__MAGPIE_AGENTS_CHANNEL_JSON__", channel);
   const files = [
     [".claude-plugin/marketplace.json", JSON.stringify({ name: "magpie-agents", owner: { name: "magpie-agents" }, plugins: [{ name: "magpie-agents", source: "./" }] })],
     [".claude-plugin/plugin.json", JSON.stringify({ name: "magpie-agents", version: "1.0.0", description: "Delivers messages queued by the magpie-agents plugin to this existing session.", author: { name: "magpie-agents" } })],

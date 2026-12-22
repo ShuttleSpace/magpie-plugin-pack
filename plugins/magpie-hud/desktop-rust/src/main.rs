@@ -18,6 +18,7 @@ mod open_url;
 mod pet_window;
 mod platform;
 mod settings;
+mod sidecar;
 mod tray;
 mod watchdog;
 
@@ -83,6 +84,7 @@ fn main() {
         std::process::exit(0);
     }
     configure_webview_data_dir();
+    let mut sidecar_guard = sidecar::maybe_start_sidecar(port);
 
     let mut cfg = settings::fetch(port);
     let (width, init_h) = cfg.initial_size_f();
@@ -90,6 +92,7 @@ fn main() {
         Ok(w) => w,
         Err(err) => {
             eprintln!("建窗失败：{err}");
+            sidecar_guard.stop();
             std::process::exit(1);
         }
     };
@@ -112,6 +115,7 @@ fn main() {
         Ok(wv) => Some(wv),
         Err(err) => {
             eprintln!("WebView2 初始化失败：{err}");
+            sidecar_guard.stop();
             std::process::exit(1);
         }
     };
@@ -347,7 +351,8 @@ fn main() {
                                     }
                                 }
                                 let pet_pos_changed = next.pet_x != cfg.pet_x || next.pet_y != cfg.pet_y;
-                                let eff_mode_changed = cfg.effective_mode() != next.effective_mode();
+                                let eff_mode_changed = cfg.effective_mode() != next.effective_mode()
+                                    || cfg.is_vertical_bar() != next.is_vertical_bar();
                                 let geom_changed = eff_mode_changed
                                     || next.hud_mode != cfg.hud_mode || next.position != cfg.position
                                     || next.notch != cfg.notch || next.auto_shape != cfg.auto_shape
@@ -496,6 +501,9 @@ fn main() {
                     last_poll = now;
                     auto_hidden = platform::fullscreen_app_active();
                 }
+            }
+            Event::LoopDestroyed => {
+                sidecar_guard.stop();
             }
             _ => {}
         }

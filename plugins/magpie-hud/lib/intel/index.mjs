@@ -2,9 +2,11 @@
 import { readSettings } from "../settings.mjs";
 import {
   adaptiveTimeoutMs,
+  clearAutoOfflineProbe,
   getCircuitState,
   getNetworkSnapshot,
   isCircuitOpen,
+  probeNetworkEnvironment,
   recordNetworkFailure,
   recordNetworkSuccess,
 } from "../network.mjs";
@@ -25,7 +27,7 @@ import { budgetGovernor } from "../budget-governor.mjs";
 export const INTEL_PROVIDERS = [
   { id: "aihot", name: "AIHOT 情报与重置", role: "主数据源（重置预告 / 热点榜 / AI 日报 / 羊毛搜索）", ttlMs: 10 * 60_000, url: "https://aihot.news" },
   { id: "si-reset", name: "Si Reset 重置日历", role: "备用重置源 & 多源交叉核验（AGY / Codex / Claude）", ttlMs: 10 * 60_000, url: "https://si-reset.com" },
-  { id: "vendor-status", name: "OpenAI / Anthropic 官方状态", role: "厂商 Statuspage 服务健康对照", ttlMs: 10 * 60_000, url: "https://status.openai.com" },
+  { id: "vendor-status", name: "官方服务状态 (5家)", role: "OpenAI / Anthropic / Kimi / GitHub Copilot / Cursor Statuspage 健康监控", ttlMs: 10 * 60_000, url: "https://status.openai.com" },
   { id: "openrouter", name: "OpenRouter 免费模型", role: "实时扫描 :free 零元大模型与上下文窗口", ttlMs: 30 * 60_000, url: "https://openrouter.ai/models?q=free" },
   { id: "hn", name: "Hacker News AI 热帖", role: "国际开发者 AI 讨论热点（兼任热点兜底源）", ttlMs: 30 * 60_000, url: "https://news.ycombinator.com" },
   { id: "hf", name: "Hugging Face 每日论文", role: "arXiv / HF 今日高赞 AI 论文（兼任日报兜底源）", ttlMs: 30 * 60_000, url: "https://huggingface.co/papers" },
@@ -53,9 +55,14 @@ export function resetIntelCache() {
   providerHealth = new Map();
 }
 
-function isOfflineEnv(settings = null) {
+function isExplicitOffline(settings = null) {
   if (process.env.MAGPIE_HUD_INTEL_OFFLINE === "1" || process.env.MAGPIE_HUD_OFFLINE === "1") return true;
   if (settings?.network?.offlineMode || settings?.network?.profile === "offline") return true;
+  return false;
+}
+
+function isOfflineEnv(settings = null) {
+  if (isExplicitOffline(settings)) return true;
   return getNetworkSnapshot({ settings }).profile === "offline";
 }
 
@@ -228,7 +235,7 @@ async function loadResets(settings, { force = false, fetchImpl } = {}) {
         ),
       ]);
       // 若 AIHOT 部分报错但部分成功，保留在线但可标 degraded
-      if (aihot?.errors?.length && aihot.errors.length < 4) {
+      if (aihot?.errors?.length && aihot.errors.length < 5) {
         setHealth("aihot", { status: "degraded", error: aihot.errors.join("; ") });
       }
       const value = {
@@ -236,7 +243,10 @@ async function loadResets(settings, { force = false, fetchImpl } = {}) {
         enabled: true,
         ...fuseResets({ aihot, siReset, vendorStatus }),
       };
-      sectionCache.resets = { at: Date.now(), value };
+      // 仅在非离线且至少一个源返回数据时写入长效缓存，避免冷启动超时或假离线锁死空数据 10 分钟
+      if (!isOfflineEnv(settings) && Boolean(aihot || siReset || vendorStatus)) {
+        sectionCache.resets = { at: Date.now(), value };
+      }
       return value;
     } finally {
       inflightSections.resets = null;
@@ -277,7 +287,9 @@ async function loadBriefing(settings, { force = false, fetchImpl } = {}) {
           hf: hf ?? [],
         }),
       };
-      sectionCache.briefing = { at: Date.now(), value };
+      if (!isOfflineEnv(settings) && Boolean(aiBrief || hn || hf)) {
+        sectionCache.briefing = { at: Date.now(), value };
+      }
       return value;
     } finally {
       inflightSections.briefing = null;
@@ -310,7 +322,9 @@ async function loadDeals(settings, { force = false, fetchImpl } = {}) {
           localChannels: readLocalFreeChannels(),
         }),
       };
-      sectionCache.deals = { at: Date.now(), value };
+      if (!isOfflineEnv(settings) && Boolean(openrouter || aihotDeals)) {
+        sectionCache.deals = { at: Date.now(), value };
+      }
       return value;
     } finally {
       inflightSections.deals = null;
@@ -324,6 +338,12 @@ async function loadDeals(settings, { force = false, fetchImpl } = {}) {
  */
 export async function getIntelSnapshot({ settings = readSettings(), section = "all", force = false, fetchImpl, governor = budgetGovernor } = {}) {
   const sec = ["all", "resets", "briefing", "deals"].includes(section) ? section : "all";
+  if (force && !isExplicitOffline(settings)) {
+    clearAutoOfflineProbe();
+    if (typeof fetchImpl !== "function") {
+      probeNetworkEnvironment({ force: true, settings }).catch(() => {});
+    }
+  }
   const needResets = sec === "all" || sec === "resets";
   const needBriefing = sec === "all" || sec === "briefing";
   const needDeals = sec === "all" || sec === "deals";

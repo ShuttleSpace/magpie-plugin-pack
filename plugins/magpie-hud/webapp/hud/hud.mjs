@@ -6,10 +6,17 @@ import { api, pageUrl } from "../shared/api.mjs";
 import { effectiveTheme, summarizeProviders } from "../shared/format.mjs";
 import { clientMeta } from "../shared/icons.mjs";
 import { dispatchAlert } from "../shared/notify-center.mjs";
-import { computeAdaptiveBudget, measureBarNaturalWidth, stopCarousel } from "./adaptive.mjs";
+import {
+  computeAdaptiveBudget,
+  measureBarNaturalWidth,
+  measureNotchNaturalWidth,
+  measureVerticalBarNaturalHeight,
+  stopCarousel,
+} from "./adaptive.mjs";
 import { resolveHudEngines } from "./engine-bar.mjs";
 import { getDrawerTab, renderBarMode, setDrawerTab } from "./mode-bar.mjs";
-import { renderNotchMode } from "./mode-notch.mjs";
+import { isVerticalBar, renderVerticalBar } from "./mode-dock.mjs";
+import { isNotchFloating, renderNotchMode } from "./mode-notch.mjs";
 
 const root = document.getElementById("hud-root");
 const params = new URLSearchParams(location.search);
@@ -107,7 +114,7 @@ function resolveMode(settings) {
   return "bar";
 }
 
-function applyVisualSettings(settings, mode, budget) {
+function applyVisualSettings(settings, mode, budget, vertical = false) {
   const s = settings ?? {};
   const rootEl = document.documentElement;
   rootEl.dataset.theme = effectiveTheme(s);
@@ -115,7 +122,10 @@ function applyVisualSettings(settings, mode, budget) {
   if (budget) {
     rootEl.style.setProperty("--drawer-max-h", `${budget.drawerMaxH}px`);
   }
+  const floatingNotch = mode === "notch" && isNotchFloating(s);
   rootEl.classList.toggle("notch", mode === "notch");
+  rootEl.classList.toggle("notch-floating", floatingNotch);
+  rootEl.classList.toggle("vertical", vertical);
   rootEl.classList.toggle("privacy", Boolean(s.privacyMode) || tempPrivacy);
   rootEl.classList.toggle("edge-autohide", !!s.edgeAutoHide && mode !== "notch" && !expanded && !contextMenu);
 }
@@ -142,59 +152,85 @@ function filterSessions(raw, settings) {
 }
 
 let syncFollowupTimer = null;
-function syncSize(wantW, budget, mode, isFollowup = false) {
+let syncRafId = 0;
+function syncSize(wantW, budget, mode, vertical = false, isFollowup = false) {
   if (!isFollowup) {
     clearTimeout(syncFollowupTimer);
     syncFollowupTimer = null;
   }
-  requestAnimationFrame(() => {
+  if (syncRafId && typeof cancelAnimationFrame === "function") {
+    cancelAnimationFrame(syncRafId);
+    syncRafId = 0;
+  }
+  syncRafId = requestAnimationFrame(() => {
+    syncRafId = 0;
     const target = root.firstElementChild || root;
     const rect = target.getBoundingClientRect();
-    const isNotch = document.documentElement.classList.contains("notch");
-    const pad = isNotch ? 8 : 12;
+    const isNotch = mode === "notch";
+    const pad = isNotch ? 6 : 6;
     const measuredH = Math.max(rect.height || 0, target.scrollHeight || 0);
-    const rawH = Math.max(46, Math.ceil(measuredH + pad));
-    const maxH = budget?.winMaxH ?? 860;
-    const h = Math.min(maxH, rawH);
+    let rawH = Math.max(36, Math.ceil(measuredH + pad));
 
     let resolvedW = Number.isFinite(wantW) ? wantW : null;
-    if (mode === "bar" && !expanded && !contextMenu) {
+    if (vertical && !expanded && !contextMenu && !settingsDraft) {
+      const rail = target.querySelector(".vbar-rail");
+      resolvedW = budget?.dockWidth ?? 44;
+      const measuredVH = measureVerticalBarNaturalHeight(rail, {
+        rootPadY: 8,
+        minH: 108,
+        maxH: budget?.dockMaxH ?? 480,
+      });
+      if (Number.isFinite(measuredVH)) rawH = measuredVH;
+    } else if (mode === "bar" && !vertical && !expanded && !contextMenu && !settingsDraft) {
       const head = target.querySelector(".bar-head");
       const maxBarW = Math.min(budget?.barMaxW ?? 640, 640);
-      const measured = measureBarNaturalWidth(head, { rootPadX: 12, minW: 210, maxW: maxBarW });
+      const measured = measureBarNaturalWidth(head, { rootPadX: 10, minW: 168, maxW: maxBarW });
       if (Number.isFinite(measured)) {
         resolvedW = measured;
       } else if (Number.isFinite(resolvedW)) {
         resolvedW = Math.min(maxBarW, resolvedW);
       }
+    } else if (isNotch && !expanded && !contextMenu && !settingsDraft) {
+      const wingBar = target.querySelector(".notch-bar");
+      const maxNotchW = Math.min(budget?.notchMaxW ?? 660, 660);
+      const measured = measureNotchNaturalWidth(wingBar, { rootPadX: 12, minW: 168, maxW: maxNotchW });
+      if (Number.isFinite(measured)) {
+        resolvedW = measured;
+      } else if (Number.isFinite(resolvedW)) {
+        resolvedW = Math.min(maxNotchW, resolvedW);
+      }
     }
+
+    const maxH = budget?.winMaxH ?? 860;
+    const h = Math.min(maxH, rawH);
     if (Number.isFinite(resolvedW) && budget?.winMaxW) {
       resolvedW = Math.min(budget.winMaxW, resolvedW);
     }
     const finalW = Number.isFinite(resolvedW) ? Math.round(resolvedW) : null;
+    const ipcMode = vertical ? "bar-vertical" : mode;
     const prevMode = lastResize?.mode ?? null;
     if (
       lastResize &&
-      lastResize.mode === mode &&
+      lastResize.mode === ipcMode &&
       Math.abs((finalW ?? 0) - (lastResize.w ?? 0)) < 2 &&
       Math.abs(h - lastResize.h) < 2
     ) {
       return;
     }
-    lastResize = { mode, w: finalW, h };
+    lastResize = { mode: ipcMode, w: finalW, h };
     const msg = {
       cmd: "resize",
       h,
-      mode,
+      mode: ipcMode,
       position: store.settings?.position || "",
     };
     if (finalW != null) msg.w = finalW;
     bridge.post(msg);
-    if (prevMode !== mode && !isFollowup) {
+    if (prevMode !== ipcMode && !isFollowup) {
       clearTimeout(syncFollowupTimer);
       syncFollowupTimer = setTimeout(() => {
         syncFollowupTimer = null;
-        syncSize(wantW, budget, mode, true);
+        syncSize(wantW, budget, mode, vertical, true);
       }, 90);
     }
   });
@@ -304,13 +340,16 @@ function computeRenderSignature(mode, sessions, engines, providers) {
     store.offline,
     asks.map((a) => `${a.id}:${a.answered}`),
     sessions.slice(0, 8).map((x) => `${x.id}:${x.state}:${x.pending}:${x.title}`),
-    engines.shown.map((e) => `${e.id}:${e.status}:${e.waitingCount}:${e.pinned}`),
+    engines.shown.map((e) => `${e.id}:${e.status}:${e.runningSessions}:${e.waitingCount}:${e.pinned}:${e.proof?.stage || ""}`),
     store.tokens?.totals?.total ?? 0,
     store.tokens?.cost?.usd ?? 0,
     topQ ? `${topQ.provider}:${topQ.usedPct}:${topQ.resetsAt}` : "",
     store.recommendations?.rateLimited?.length ?? 0,
     store.recommendations?.atRisk?.length ?? 0,
     store.intelResets?.pendingCount ?? 0,
+    s.position,
+    s.edgeAutoOrient,
+    s.y,
     s.theme,
     s.opacity,
     s.quotaPolarity,
@@ -338,11 +377,13 @@ function render(forceDom = false) {
 
   const activeSettings = effectiveSettings();
   const mode = resolveMode(activeSettings);
+  const vertical = isVerticalBar(activeSettings, mode);
   const { availW, availH } = screenDims();
   const budget = computeAdaptiveBudget(availW, availH);
   root.dataset.mode = mode;
+  root.dataset.orient = vertical ? "vertical" : "horizontal";
   root.dataset.state = store.offline && !store.state ? "offline" : "ready";
-  applyVisualSettings(activeSettings, mode, budget);
+  applyVisualSettings(activeSettings, mode, budget, vertical);
 
   const sessions = filterSessions(store.state?.sessions, activeSettings);
   const engines = resolveHudEngines({
@@ -405,7 +446,7 @@ function render(forceDom = false) {
       if (res?.applied && res.settings) {
         store.settings = { ...(store.settings ?? {}), ...res.settings };
         lastResize = null;
-        showHudNotice("✓ 已采纳建议配置", "ok");
+        showHudNotice("已采纳建议配置", "ok");
       } else {
         render(true);
       }
@@ -430,19 +471,19 @@ function render(forceDom = false) {
       const q = await api.quotas(true).catch(() => null);
       if (q) store.quotas = q;
       await pollAll(true);
-      showHudNotice("✓ 额度快照已强制刷新", "ok");
+      showHudNotice("额度快照已强制刷新", "ok");
     },
     onForceRefreshState: async () => {
       const st = await api.state(true).catch(() => null);
       if (st) store.state = st;
       await pollAll(true);
-      showHudNotice("✓ 会话列表已重新扫描", "ok");
+      showHudNotice("会话列表已重新扫描", "ok");
     },
     onTogglePetFlight: async (next) => {
       const saved = await api.saveSettings({ pet: { freeFlight: Boolean(next) } });
       if (saved && !saved.error) {
         store.settings = { ...store.settings, ...saved };
-        showHudNotice(next ? "✓ 小鹊自由飞翔已开启" : "✓ 小鹊已切换安静停栖", "ok");
+        showHudNotice(next ? "小鹊自由飞翔已开启" : "小鹊已切换安静停栖", "ok");
       }
     },
     onTogglePinEngine: async (engId) => {
@@ -453,7 +494,7 @@ function render(forceDom = false) {
       render(true);
       const saved = await api.saveSettings({ hudPinnedAgents: next });
       if (saved && !saved.error) store.settings = { ...store.settings, ...saved };
-      showHudNotice(exists ? `已取消钉选 ${clientMeta(engId).short}` : `✓ 已钉选 ${clientMeta(engId).short} 常驻 HUD`, "ok");
+      showHudNotice(exists ? `已取消钉选 ${clientMeta(engId).short}` : `已钉选 ${clientMeta(engId).short} 常驻 HUD`, "ok");
     },
     onToggleMuteAgentComplete: async (engId) => {
       const key = String(engId || "").toLowerCase();
@@ -477,8 +518,8 @@ function render(forceDom = false) {
       if (saved && !saved.error) store.settings = { ...store.settings, ...saved };
       showHudNotice(
         wasMuted
-          ? `✓ 已恢复 ${clientMeta(engId).short} 完成提示`
-          : `🔇 已静音 ${clientMeta(engId).short} 完成提示（保留审批/失败）`,
+          ? `已恢复 ${clientMeta(engId).short} 完成提示`
+          : `已静音 ${clientMeta(engId).short} 完成提示（保留审批/失败）`,
         "ok",
       );
     },
@@ -535,7 +576,7 @@ function render(forceDom = false) {
       expanded = true;
       focusQuickPrompt = true;
       render(true);
-      showHudNotice(`⚡ 已就绪：直接向 ${eng.short} 输入或语音下发指令`, "ok", 2200);
+      showHudNotice(`已就绪：直接向 ${eng.short} 输入或语音下发指令`, "ok", 2200);
     },
     onLaunchEngine: async (eng) => {
       const res = await api.launchAgent({
@@ -544,8 +585,8 @@ function render(forceDom = false) {
         project: eng.latestSession?.project || "",
         mode: "focus",
       });
-      if (res?.ok) showHudNotice(`✓ ${res.message || `已切到 ${eng.name}`}`, "ok");
-      else showHudNotice(`⚠ ${res?.error || `未能打开 ${eng.name}`}`, "warn");
+      if (res?.ok) showHudNotice(res.message || `已切到 ${eng.name}`, "ok");
+      else showHudNotice(res?.error || `未能打开 ${eng.name}`, "warn");
     },
     onLaunchSession: async (s) => {
       const res = await api.launchAgent({
@@ -554,8 +595,8 @@ function render(forceDom = false) {
         project: s.project || "",
         mode: "focus",
       });
-      if (res?.ok) showHudNotice(`✓ ${res.message || "已跳转到目标会话"}`, "ok");
-      else showHudNotice(`⚠ ${res?.error || "未能跳转到该会话"}`, "warn");
+      if (res?.ok) showHudNotice(res.message || "已跳转到目标会话", "ok");
+      else showHudNotice(res?.error || "未能跳转到该会话", "warn");
     },
     onDrag: () => {
       contextMenu = null;
@@ -635,10 +676,15 @@ function render(forceDom = false) {
   stopCarousel("dock-quota");
 
   const draw = (targetMode, curCtx) => (
-    targetMode === "notch" ? renderNotchMode(root, curCtx) : renderBarMode(root, curCtx)
+    targetMode === "notch"
+      ? renderNotchMode(root, curCtx)
+      : vertical
+        ? renderVerticalBar(root, curCtx)
+        : renderBarMode(root, curCtx)
   );
 
-  const morphNow = (lastRenderedMode && lastRenderedMode !== mode) || triggerMorph;
+  const renderKey = vertical ? "bar-vertical" : mode;
+  const morphNow = (lastRenderedMode && lastRenderedMode !== renderKey) || triggerMorph;
   let hint;
   try {
     hint = draw(mode, ctx);
@@ -664,10 +710,10 @@ function render(forceDom = false) {
     const nextDrawer = root.querySelector(".hud-drawer");
     if (nextDrawer) nextDrawer.scrollTop = prevScrollTop;
   }
-  lastRenderedMode = mode;
+  lastRenderedMode = renderKey;
   triggerMorph = false;
 
-  syncSize(hint?.w, budget, mode);
+  syncSize(hint?.w, budget, mode, vertical);
   if (!readySignaled && (!store.offline || store.state || store.settings)) {
     readySignaled = true;
     requestAnimationFrame(() => requestAnimationFrame(() => bridge.post({ cmd: "ready" })));
@@ -723,7 +769,7 @@ window.addEventListener("keydown", (ev) => {
   } else if (k === "r") {
     ev.preventDefault();
     pollAll(true);
-    showHudNotice("✓ 已刷新会话与额度", "ok");
+    showHudNotice("已刷新会话与额度", "ok");
   } else if (ev.key === "Tab" && expanded) {
     ev.preventDefault();
     setDrawerTab(getDrawerTab() === "work" ? "quota" : "work");
@@ -836,7 +882,8 @@ window.__magpieApplySnap = (patch) => {
   if (!patch || typeof patch !== "object") return;
   const nextSettings = { ...(store.settings ?? {}), ...patch };
   const nextMode = resolveMode(nextSettings);
-  if (lastRenderedMode && nextMode !== lastRenderedMode) {
+  const nextKey = isVerticalBar(nextSettings, nextMode) ? "bar-vertical" : nextMode;
+  if (lastRenderedMode && nextKey !== lastRenderedMode) {
     expanded = false;
     selectedEngine = null;
     contextMenu = null;
@@ -844,7 +891,7 @@ window.__magpieApplySnap = (patch) => {
   store.settings = nextSettings;
   lastResize = null;
   triggerMorph = true;
-  render();
+  render(true);
 };
 
 // 原生壳全局快捷键直推（任意前台应用按下 Alt+Space / Esc×2 急停即时生效）
