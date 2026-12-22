@@ -205,29 +205,40 @@ test("plugin refuses to adopt an existing listener and leaves it running", async
   }
 });
 
-test("plugin fails closed without the Host service secret", async () => {
+test("plugin starts in stock Magpie compatibility mode without the Host service secret", async () => {
   const saved = process.env.MAGPIE_SERVICE_SECRET;
   delete process.env.MAGPIE_SERVICE_SECRET;
+  let handle = null;
   try {
     const port = await freePort();
-    await assert.rejects(startNestManagerPlugin({ options: { port } }), /MAGPIE_SERVICE_SECRET/);
+    handle = await startNestManagerPlugin({ options: { port } });
+    assert.equal(handle.port, port);
+    const ping = await fetch(`http://127.0.0.1:${port}/api/ping`, { headers: { Origin: "null" } });
+    assert.equal(ping.status, 200);
+    assert.equal(ping.headers.get("access-control-allow-origin"), "*");
+    assert.equal((await ping.json()).ok, true);
   } finally {
+    await handle?.stop();
     process.env.MAGPIE_SERVICE_SECRET = saved;
   }
 });
 
-test("plugin entry reports unavailable instead of throwing when the Host secret is missing", async () => {
+test("plugin entry starts the stock-compatible service when the Host secret is missing and stop releases it", async () => {
   const saved = process.env.MAGPIE_SERVICE_SECRET;
   delete process.env.MAGPIE_SERVICE_SECRET;
+  const port = await freePort();
+  let plugin = null;
   try {
-    const port = await freePort();
-    const plugin = await MagpieNestManagerPlugin(undefined, { port });
+    plugin = await MagpieNestManagerPlugin(undefined, { port });
     assert.equal(plugin.name, "magpie-nest-manager");
-    assert.equal(plugin.unavailable, true);
-    assert.match(plugin.reason, /MAGPIE_SERVICE_SECRET/);
+    assert.equal(plugin.unavailable, undefined);
+    assert.equal(plugin.service?.port, port);
     assert.equal(typeof plugin.stop, "function");
-    plugin.stop();
+    const ping = await fetch(`http://127.0.0.1:${port}/api/ping`);
+    assert.equal(ping.status, 200);
   } finally {
+    await plugin?.stop?.();
     process.env.MAGPIE_SERVICE_SECRET = saved;
   }
+  await assert.rejects(fetch(`http://127.0.0.1:${port}/api/ping`), /fetch failed|ECONNREFUSED/);
 });

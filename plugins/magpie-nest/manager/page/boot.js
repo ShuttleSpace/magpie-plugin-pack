@@ -1,7 +1,8 @@
 // Magpie page entry: the page frame has connect-src 'none', so it navigates
-// itself to the service path the Host bridge gives it. The bridge's parent
-// keeps the page capability and Request Nonce out of the URL; there is no
-// unauthenticated loopback fallback.
+// itself to the plugin service. Patched Hosts provide a same-origin service
+// path and Host bridge; official Magpie serves Web pages through the same
+// relative service path and Desktop has no proxy, so Desktop navigates to the
+// loopback service port that the plugin settings name.
 const DEFAULT_PORT = 3487;
 const BOOT_TIMEOUT_MS = 5000;
 const MAX_PROVIDERS = 200;
@@ -19,8 +20,8 @@ const STRINGS = Object.freeze({
     retry: "Retry navigation",
     timeout: (port) => `The Nest service did not answer (port ${port}).`,
     timeoutHint: "Start Magpie with the magpie-nest plugin enabled and the manager tab switched on, then retry.",
-    noService: "Nest requires Magpie's authenticated Host bridge.",
-    noServiceHint: "Update Magpie to a build with page capability and Host bridge support.",
+    noService: "Nest could not find its local service.",
+    noServiceHint: "Start Magpie with the magpie-nest plugin enabled and retry.",
     invalidService: "Nest received an invalid service address from Magpie.",
     invalidServiceHint: "Reload the page or update Magpie.",
     unknown: "Nest could not determine how to reach its local service.",
@@ -32,8 +33,8 @@ const STRINGS = Object.freeze({
     retry: "重试导航",
     timeout: (port) => `鹊巢服务未响应（端口 ${port}）。`,
     timeoutHint: "请启用 magpie-nest 插件并开启管理页签后启动 Magpie，然后重试。",
-    noService: "鹊巢需要 Magpie 的已认证 Host Bridge。",
-    noServiceHint: "请更新 Magpie 到支持页面能力与 Host Bridge 的版本。",
+    noService: "鹊巢找不到本地服务。",
+    noServiceHint: "请启用 magpie-nest 插件后启动 Magpie，然后重试。",
     invalidService: "鹊巢收到了来自 Magpie 的无效服务地址。",
     invalidServiceHint: "请重新加载页面或更新 Magpie。",
     unknown: "鹊巢无法确定如何连接本地服务。",
@@ -45,8 +46,8 @@ const STRINGS = Object.freeze({
     retry: "重試導覽",
     timeout: (port) => `鵲巢服務未回應（連接埠 ${port}）。`,
     timeoutHint: "請啟用 magpie-nest 外掛並開啟管理分頁後啟動 Magpie，然後重試。",
-    noService: "鵲巢需要 Magpie 的已驗證 Host Bridge。",
-    noServiceHint: "請更新 Magpie 到支援頁面能力與 Host Bridge 的版本。",
+    noService: "鵲巢找不到本地服務。",
+    noServiceHint: "請啟用 magpie-nest 外掛後啟動 Magpie，然後重試。",
     invalidService: "鵲巢收到了來自 Magpie 的無效服務位址。",
     invalidServiceHint: "請重新載入頁面或更新 Magpie。",
     unknown: "鵲巢無法確定如何連線本地服務。",
@@ -58,8 +59,8 @@ const STRINGS = Object.freeze({
     retry: "再試行",
     timeout: (port) => `ネストサービスが応答しません（ポート ${port}）。`,
     timeoutHint: "magpie-nest プラグインと管理タブを有効にして Magpie を起動し、再試行してください。",
-    noService: "ネストには Magpie の認証済み Host Bridge が必要です。",
-    noServiceHint: "ページ機能と Host Bridge に対応した Magpie に更新してください。",
+    noService: "ネストはローカルサービスを見つけられませんでした。",
+    noServiceHint: "magpie-nest プラグインを有効にして Magpie を起動し、再試行してください。",
     invalidService: "ネストは Magpie から無効なサービスアドレスを受け取りました。",
     invalidServiceHint: "ページを再読み込みするか、Magpie を更新してください。",
     unknown: "ネストはローカルサービスへの接続方法を特定できませんでした。",
@@ -71,8 +72,8 @@ const STRINGS = Object.freeze({
     retry: "Navigation erneut versuchen",
     timeout: (port) => `Der Nest-Dienst hat nicht geantwortet (Port ${port}).`,
     timeoutHint: "Starte Magpie mit aktiviertem magpie-nest-Plugin und aktiviertem Manager-Tab und versuche es erneut.",
-    noService: "Nest benötigt die authentifizierte Host Bridge von Magpie.",
-    noServiceHint: "Aktualisiere Magpie auf einen Build mit Seitenfunktion und Host-Bridge-Unterstützung.",
+    noService: "Nest konnte seinen lokalen Dienst nicht finden.",
+    noServiceHint: "Starte Magpie mit aktiviertem magpie-nest-Plugin und versuche es erneut.",
     invalidService: "Nest hat von Magpie eine ungültige Dienstadresse erhalten.",
     invalidServiceHint: "Lade die Seite neu oder aktualisiere Magpie.",
     unknown: "Nest konnte nicht ermitteln, wie der lokale Dienst erreichbar ist.",
@@ -84,8 +85,8 @@ const STRINGS = Object.freeze({
     retry: "다시 시도",
     timeout: (port) => `둥지 서비스가 응답하지 않습니다(포트 ${port}).`,
     timeoutHint: "magpie-nest 플러그인과 관리자 탭을 켠 상태로 Magpie를 시작한 뒤 다시 시도하세요.",
-    noService: "둥지에는 Magpie의 인증된 Host Bridge가 필요합니다.",
-    noServiceHint: "페이지 기능과 Host Bridge를 지원하는 Magpie로 업데이트하세요.",
+    noService: "둥지가 로컬 서비스를 찾지 못했습니다.",
+    noServiceHint: "magpie-nest 플러그인을 켠 상태로 Magpie를 시작한 뒤 다시 시도하세요.",
     invalidService: "둥지가 Magpie에서 잘못된 서비스 주소를 받았습니다.",
     invalidServiceHint: "페이지를 다시 불러오거나 Magpie를 업데이트하세요.",
     unknown: "둥지가 로컬 서비스에 연결하는 방법을 확인하지 못했습니다.",
@@ -192,18 +193,10 @@ async function boot() {
     if (typeof candidate === "string" && candidate) service = candidate;
   } catch { /* no Host bridge service address */ }
 
-  // Older Hosts may expose a service URL but not the authenticated request
-  // bridge required for POST/SSE chat. Require the bridge before navigating.
   let bridgeReady = false;
   try {
     bridgeReady = typeof window.magpie?.bridge?.request === "function";
   } catch { bridgeReady = false; }
-  if (!bridgeReady) {
-    cancelTimeout();
-    const t = text();
-    showFailure(t.noService, t.noServiceHint);
-    return;
-  }
 
   try {
     const options = await window.magpie?.options?.get?.();
@@ -222,25 +215,32 @@ async function boot() {
   } catch { providers = []; }
 
   const hash = buildBootHash({ theme, providers });
-  if (!service) {
-    cancelTimeout();
-    const t = text();
-    showFailure(t.noService, t.noServiceHint);
-    return;
-  }
-
   let target;
-  try {
-    const url = new URL(service, location.href);
-    if (url.origin !== location.origin) throw new Error("service must be same-origin");
-    if (!url.pathname.endsWith("/")) url.pathname += "/";
+  if (service) {
+    try {
+      const url = new URL(service, location.href);
+      if (url.origin !== location.origin) throw new Error("service must be same-origin");
+      if (!url.pathname.endsWith("/")) url.pathname += "/";
+      url.search = "?source=magpie-page";
+      url.hash = hash;
+      target = url.href;
+    } catch {
+      cancelTimeout();
+      const t = text();
+      showFailure(t.invalidService, t.invalidServiceHint);
+      return;
+    }
+  } else if (!bridgeReady) {
+    // Official Magpie Desktop has no Host bridge and no service proxy: the
+    // manager page is served by the plugin service itself on loopback.
+    const url = new URL(`http://127.0.0.1:${port}/`);
     url.search = "?source=magpie-page";
     url.hash = hash;
     target = url.href;
-  } catch {
+  } else {
     cancelTimeout();
     const t = text();
-    showFailure(t.invalidService, t.invalidServiceHint);
+    showFailure(t.noService, t.noServiceHint);
     return;
   }
 

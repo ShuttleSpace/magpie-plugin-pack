@@ -619,11 +619,16 @@ test("Stage 3.4.4 Mock E2E: capability, nonce, header smuggling and HTTP body ed
     }
     assert.equal(gateway.countFor("nest/mock-chat"), beforeCounts, "rejected boundary requests never reached the provider");
 
-    // Missing Host secret: no server is created at all.
-    assert.throws(
-      () => createControlCenterServer({ port: 0, hostSecret: undefined }),
-      /MAGPIE_SERVICE_SECRET/,
-    );
+    // Missing Host secret: official Magpie compatibility mode still binds loopback.
+    const compat = createControlCenterServer({ port: 0, hostSecret: undefined });
+    await compat.start();
+    try {
+      const res = await fetch(`http://127.0.0.1:${compat.port}/api/ping`, { headers: { Origin: "null" } });
+      assert.equal(res.status, 200, "compat server accepts sandboxed-origin ping");
+      assert.equal(res.headers.get("access-control-allow-origin"), "*");
+    } finally {
+      await compat.stop();
+    }
 
     badWeb.bridge.dispose();
   } finally {
@@ -710,21 +715,21 @@ test("Stage 3.4.4 Mock E2E: manager service unavailable fails closed; missing se
     throw error;
   }
 
-  // Missing MAGPIE_SERVICE_SECRET: plugin returns an unavailable descriptor whose stop() is inert.
+  // Missing MAGPIE_SERVICE_SECRET: official Magpie compatibility mode starts the service.
   const saved = process.env.MAGPIE_SERVICE_SECRET;
   delete process.env.MAGPIE_SERVICE_SECRET;
   const port = await freePort();
   let plugin = null;
   try {
     plugin = await MagpieNestManagerPlugin({}, { port });
-    assert.equal(plugin.unavailable, true);
-    assert.match(plugin.reason, /MAGPIE_SERVICE_SECRET/);
-    assert.equal(plugin.service, undefined, "no service is advertised while unavailable");
+    assert.equal(plugin.unavailable, undefined);
+    assert.equal(plugin.service?.port, port);
     assert.equal(typeof plugin.stop, "function");
+    assert.equal(await portListening(port), true, "compat plugin binds the loopback port");
+    await plugin.stop();
     plugin.stop();
-    plugin.stop();
-    assert.equal(await portListening(port), false, "unavailable plugin never binds the port");
-    // Retry after the secret returns: lifecycle works and stop() releases the port for a retry.
+    assert.equal(await portListening(port), false, "stop() releases the compat port");
+    // With MAGPIE_SERVICE_SECRET present, the strict Host lifecycle resumes and stop() still releases the port.
     process.env.MAGPIE_SERVICE_SECRET = HOST_SECRET;
     const started = await MagpieNestManagerPlugin({}, { port });
     assert.ok(started.service?.url, `plugin starts once the secret is present: ${started.reason ?? ""}`);

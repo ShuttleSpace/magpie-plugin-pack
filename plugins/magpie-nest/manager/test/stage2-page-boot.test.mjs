@@ -127,27 +127,34 @@ test("page boot normalizes Web service URL and avoids loopback navigation", asyn
 
 test("page boot localizes the page name and errors from the Host language", async () => {
   const run = runBoot({
-    magpie: { ready: Promise.resolve({ lang: "zh-TW" }), options: { get: async () => ({ port: 4100 }) } },
+    magpie: {
+      ready: Promise.resolve({ lang: "zh-TW" }),
+      service: "javascript:alert(1)",
+      bridge: HOST_BRIDGE,
+      options: { get: async () => ({ port: 4100 }) },
+    },
   });
   await settle();
   await settle();
   assert.equal(run.document.title, "鵲巢");
-  assert.match(run.elements.said.textContent, /已驗證 Host Bridge/);
+  assert.match(run.elements.said.textContent, /無效服務位址/);
 });
 
-test("page boot fails closed with no Host bridge service, even on loopback", async () => {
+test("page boot on official Magpie Desktop navigates to the loopback service", async () => {
   const run = runBoot({
     magpie: { ready: Promise.resolve({}), options: { get: async () => ({ port: 4100 }) } },
   });
   await settle();
   await settle();
-  assert.equal(run.location.replaced, null);
-  assert.equal(run.elements.retry.hidden, false);
-  assert.match(run.elements.said.textContent, /authenticated Host bridge/);
+  assert.equal(
+    run.location.replaced,
+    "http://127.0.0.1:4100/?source=magpie-page#boot=eyJ0aGVtZSI6bnVsbCwicHJvdmlkZXJzIjpbXX0",
+  );
+  assert.equal(run.elements.retry.hidden, true);
   assert.equal(run.timers.every((t) => t.cleared), true);
 });
 
-test("page boot fails closed when service exists but authenticated bridge is missing", async () => {
+test("page boot on official Magpie Web navigates the same-origin proxied service", async () => {
   const run = runBoot({
     magpie: {
       ready: Promise.resolve({}),
@@ -158,8 +165,22 @@ test("page boot fails closed when service exists but authenticated bridge is mis
   });
   await settle();
   await settle();
+  assert.equal(
+    run.location.replaced,
+    "http://127.0.0.1/_magpie/plugin/tok/_magpie/service/?source=magpie-page#boot=eyJ0aGVtZSI6bnVsbCwicHJvdmlkZXJzIjpbXX0",
+  );
+  assert.equal(run.elements.retry.hidden, true);
+});
+
+test("page boot fails closed when a bridged Host omits the service address", async () => {
+  const run = runBoot({
+    magpie: { ready: Promise.resolve({}), bridge: HOST_BRIDGE, options: { get: async () => ({ port: 4100 }) } },
+  });
+  await settle();
+  await settle();
   assert.equal(run.location.replaced, null);
-  assert.match(run.elements.said.textContent, /authenticated Host bridge/);
+  assert.equal(run.elements.retry.hidden, false);
+  assert.match(run.elements.said.textContent, /could not find its local service/);
 });
 
 test("page boot times out unanswered bridge reads and ignores late resolution", async () => {

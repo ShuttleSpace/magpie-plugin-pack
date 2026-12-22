@@ -232,10 +232,12 @@ function sendError(res, status, message, head = false) {
  * Origin, sandboxed frames send "null", same-origin module/fetch requests send
  * the service's loopback origin, and Wails' desktop webview sends wails.localhost.
  */
-function originAllowed(origin, boundPort) {
+function originAllowed(origin, boundPort, { allowNull = false, allowWails = false } = {}) {
   if (origin === undefined) return true;
-  if (typeof origin !== "string" || origin === "null" || !origin) return false;
+  if (typeof origin !== "string" || !origin) return false;
+  if (origin === "null") return allowNull;
   const value = origin.toLowerCase();
+  if (allowWails && /^https?:\/\/wails\.localhost(?::\d+)?$/.test(value)) return true;
   return value === `http://127.0.0.1:${boundPort}` || value === `http://localhost:${boundPort}` || value === `http://[::1]:${boundPort}`;
 }
 
@@ -286,9 +288,16 @@ export function createControlCenterServer({
   hostSecret = process.env.MAGPIE_SERVICE_SECRET,
 } = {}) {
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error("port must be an integer between 0 and 65535");
-  if (typeof hostSecret !== "string" || hostSecret.length < 32) {
-    throw new Error("MAGPIE_SERVICE_SECRET is required for the magpie-nest-manager service");
+  // Patched Magpie Hosts inject MAGPIE_SERVICE_SECRET and get the strict
+  // per-request secret gate. Official Magpie builds have no such secret; the
+  // service then follows Magpie's stock page-service model: loopback bind,
+  // loopback Host, loopback or opaque-sandbox Origin, CORS for the sandboxed
+  // page only. `hostSecret` absent/empty selects that compatibility mode.
+  const secretConfigured = hostSecret !== undefined && hostSecret !== null && hostSecret !== "";
+  if (secretConfigured && (typeof hostSecret !== "string" || hostSecret.length < 32)) {
+    throw new Error("MAGPIE_SERVICE_SECRET must be at least 32 characters when configured");
   }
+  const strictHostAuth = secretConfigured;
   if (!service || typeof service.snapshot !== "function" || typeof service.sessionRoute !== "function") {
     throw new Error("control center service is required");
   }
@@ -468,6 +477,27 @@ export function createControlCenterServer({
     const head = method === "HEAD";
     const url = parseUrl(req.url);
     const pathname = url?.pathname ?? "";
+    const compatOrigin = strictHostAuth ? undefined : Object.freeze({ allowNull: true, allowWails: true });
+    // Stock Magpie's sandboxed page is an opaque origin, so its JSON requests
+    // trigger a CORS preflight. Strict (patched Host) mode keeps rejecting it.
+    if (!strictHostAuth && method === "OPTIONS") {
+      if (!hostAllowed(req.headers.host, boundPort)) {
+        sendError(res, 403, "invalid host");
+        return;
+      }
+      if (!originAllowed(req.headers.origin, boundPort, compatOrigin)) {
+        sendError(res, 403, "invalid origin");
+        return;
+      }
+      send(res, 204, {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Methods": "GET, HEAD, POST, PATCH, DELETE",
+        "Access-Control-Allow-Headers": "Content-Type",
+        "Access-Control-Max-Age": "600",
+        "Content-Length": "0",
+      }, undefined);
+      return;
+    }
     const isChatPost = method === "POST" && pathname === "/api/chat";
     const sessionMatch = CHAT_SESSION_RE.exec(pathname);
     const isChatSession = Boolean(sessionMatch);
@@ -490,13 +520,17 @@ export function createControlCenterServer({
       sendError(res, 403, "invalid host");
       return;
     }
-    if (!originAllowed(req.headers.origin, boundPort)) {
+    if (!originAllowed(req.headers.origin, boundPort, compatOrigin)) {
       sendError(res, 403, "invalid origin");
       return;
     }
-    if (!secretAllowed(req.headers["x-magpie-host-secret"], hostSecret)) {
-      sendError(res, 403, "unauthorized host");
-      return;
+    if (strictHostAuth) {
+      if (!secretAllowed(req.headers["x-magpie-host-secret"], hostSecret)) {
+        sendError(res, 403, "unauthorized host");
+        return;
+      }
+    } else {
+      res.setHeader("Access-Control-Allow-Origin", "*");
     }
     if (FORBIDDEN_INBOUND_HEADERS.some((name) => req.headers[name] !== undefined)) {
       sendError(res, 400, "credentials must not be sent to this service");

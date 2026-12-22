@@ -208,4 +208,52 @@ export function createWebTokenProxyTransport({ origin, token, capability, fetchI
   });
 }
 
+/**
+ * Stock Magpie transport: the page itself is served from the service root
+ * (direct loopback on Desktop, or behind Magpie's page-service proxy on Web),
+ * so relative URLs stay inside the service and need no capability token. The
+ * service enforces loopback Host/Origin checks in compatibility mode.
+ */
+export function createPageServiceTransport({ locationLike = globalThis.location, fetchImpl = globalThis.fetch } = {}) {
+  let base;
+  try {
+    const href = typeof locationLike?.href === "string" && locationLike.href
+      ? locationLike.href
+      : `${locationLike?.origin ?? ""}${locationLike?.pathname ?? ""}`;
+    base = new URL(href);
+  } catch {
+    throw new ContractError(ERROR_CODES.TRANSPORT_INVALID_TARGET, "invalid page location");
+  }
+  if (!["http:", "https:"].includes(base.protocol) || !isLoopbackHost(base.hostname)) {
+    throw new ContractError(ERROR_CODES.TRANSPORT_INSECURE_ORIGIN, "page transport requires a loopback origin");
+  }
+  if (base.username || base.password) {
+    throw new ContractError(ERROR_CODES.TRANSPORT_INVALID_TARGET, "page location must not carry credentials");
+  }
+  if (typeof fetchImpl !== "function") throw new ContractError(ERROR_CODES.INVALID_CONTRACT, "fetch implementation is required");
+  const root = new URL(".", base.origin + base.pathname).href;
+  const rootPath = new URL(root).pathname;
+  const origin = base.origin;
+  return Object.freeze({
+    kind: "page-service",
+    async request(path, init = {}) {
+      const validPath = validateRelativePath(path);
+      const headers = cleanRequestHeaders(init.headers);
+      let target;
+      try { target = new URL(validPath.replace(/^\/+/, ""), root); } catch {
+        throw new ContractError(ERROR_CODES.TRANSPORT_INVALID_TARGET, "invalid service request target");
+      }
+      if (target.origin !== origin || !target.pathname.startsWith(rootPath)) {
+        throw new ContractError(ERROR_CODES.TRANSPORT_INVALID_PATH, "request escapes the page service root");
+      }
+      return fetchImpl(target.href, {
+        ...init,
+        headers,
+        credentials: "omit",
+        redirect: "error",
+      });
+    },
+  });
+}
+
 export { assertDistinctServicePort };

@@ -113,7 +113,7 @@ test("subscriber exceptions cannot break refresh and shutdown aborts in-flight w
   assert.equal(ctrl.state.status, "unavailable");
 });
 
-test("page transport adapter requires the Host bridge and never falls back to loopback", async () => {
+test("page transport adapter prefers the Host bridge and falls back to the page service on stock Magpie", async () => {
   const calls = [];
   const bridge = {
     async request(path, init) { calls.push({ path, init }); return new Response("ok"); },
@@ -126,12 +126,30 @@ test("page transport adapter requires the Host bridge and never falls back to lo
   assert.equal(transport.kind, "host-bridge");
   await transport.request("/api/ping");
   assert.equal(calls[0].path, "/api/ping");
-  const token = "cd".repeat(32);
-  assert.throws(() => createPageTransport({
-    locationLike: { origin: "http://127.0.0.1:3487", pathname: `/_magpie/plugin/${token}/_magpie/service/` },
-    fetchImpl: async () => new Response("ok"),
+
+  const fetched = [];
+  const direct = createPageTransport({
+    locationLike: { origin: "http://127.0.0.1:3487", pathname: "/" },
+    fetchImpl: async (url, init) => { fetched.push({ url, init }); return new Response("ok"); },
     bridge: null,
-  }), (e) => /Host bridge is required/.test(e.safeMessage));
+  });
+  assert.equal(direct.kind, "page-service");
+  await direct.request("/api/ping", { headers: { Accept: "application/json" } });
+  assert.equal(fetched[0].url, "http://127.0.0.1:3487/api/ping");
+  assert.equal(fetched[0].init.credentials, "omit");
+
+  const token = "cd".repeat(32);
+  const proxied = [];
+  const web = createPageTransport({
+    locationLike: { origin: "http://127.0.0.1:8090", pathname: `/_magpie/plugin/${token}/_magpie/service/` },
+    fetchImpl: async (url) => { proxied.push(url); return new Response("ok"); },
+    bridge: null,
+  });
+  await web.request("/api/snapshot");
+  assert.equal(
+    proxied[0],
+    `http://127.0.0.1:8090/_magpie/plugin/${token}/_magpie/service/api/snapshot`,
+  );
   assert.throws(() => createPageTransport({ locationLike: { origin: "https://example.com", pathname: "/" }, fetchImpl: async () => new Response() }), (e) => e.safeMessage && !e.message.includes("example"));
   assert.throws(() => createPageTransport({ locationLike: null, fetchImpl: async () => new Response() }), /unavailable/);
 });

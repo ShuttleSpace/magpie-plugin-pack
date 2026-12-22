@@ -1,9 +1,9 @@
-import { createHostBridgeTransport } from "../magpie-page/transports.js";
+import { createHostBridgeTransport, createPageServiceTransport } from "../magpie-page/transports.js";
 
 /**
- * Every plugin page reaches its service through the Magpie Host bridge: the
- * Host holds the page capability and performs the authenticated service
- * request. There is no direct loopback or URL-only fallback.
+ * Patched Magpie Hosts carry the page capability in a Host bridge; official
+ * Magpie builds serve the page from the local service itself, so the same
+ * bridge-less pages use a same-origin service transport.
  */
 export function createPageTransport({
   locationLike = globalThis.location,
@@ -15,14 +15,9 @@ export function createPageTransport({
     error.safeMessage = "Page location is unavailable";
     throw error;
   }
-  void fetchImpl;
-  if (!bridge || typeof bridge.request !== "function") {
-    const error = new Error("Host bridge is required for this page");
-    error.safeMessage = "Host bridge is required for this page";
-    throw error;
-  }
   try {
-    return createHostBridgeTransport({ bridge });
+    if (bridge && typeof bridge.request === "function") return createHostBridgeTransport({ bridge });
+    return createPageServiceTransport({ locationLike, fetchImpl });
   } catch (error) {
     if (error?.name === "ContractError") {
       const safe = new Error(error.message);
