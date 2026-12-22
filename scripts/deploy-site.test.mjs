@@ -268,19 +268,19 @@ test("resolveCommandInvocation unwraps Windows npm .cmd shims (cf/npx) without s
 
     const cfInv = resolveCommandInvocation("cf", ["pages", "deploy", "docs"], win32Opts());
     assert.equal(cfInv.file, "C:\\node\\node.exe");
-    assert.deepEqual(cfInv.args, [cfEntry, "pages", "deploy", "docs"]);
+    assert.deepEqual(cfInv.args.map(norm), [norm(cfEntry), "pages", "deploy", "docs"]);
 
     const npxInv = resolveCommandInvocation("npx", ["wrangler", "pages", "deploy", "docs"], win32Opts());
     assert.equal(npxInv.file, "C:\\node\\node.exe");
-    assert.deepEqual(npxInv.args, [npxEntry, "wrangler", "pages", "deploy", "docs"]);
+    assert.deepEqual(npxInv.args.map(norm), [norm(npxEntry), "wrangler", "pages", "deploy", "docs"]);
 
     const ghInv = resolveCommandInvocation("gh", ["workflow", "run", "pages.yml"], win32Opts());
-    assert.equal(ghInv.file, ghExe);
+    assert.equal(norm(ghInv.file), norm(ghExe));
     assert.deepEqual(ghInv.args, ["workflow", "run", "pages.yml"]);
 
     const batInv = resolveCommandInvocation("custom", ["--flag", "ok"], win32Opts());
     assert.equal(batInv.file, "C:\\Windows\\System32\\cmd.exe");
-    assert.deepEqual(batInv.args, ["/d", "/s", "/c", plainBat, "--flag", "ok"]);
+    assert.deepEqual(batInv.args.map(norm), ["/d", "/s", "/c", norm(plainBat), "--flag", "ok"]);
 
     assert.throws(
       () => resolveCommandInvocation("custom", ["a&calc"], win32Opts()),
