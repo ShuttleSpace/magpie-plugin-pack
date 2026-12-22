@@ -25,10 +25,10 @@ Zero new runtime dependencies. No Host source modified. No engine artifact downl
 5. Store integrity verification passes (`ENGINE_VERIFICATION_FAILED`) — executable bytes are re-hashed before every launch.
 6. Concurrency limit `browserRuntime.limits.maxBrowsers` (`PROCESS_LIMIT_REACHED`).
 7. Profile path containment — profiles live only under `<runtimeRoot>/profiles/<profId>`; explicit paths outside the root or naming the system Chrome profile are rejected (`OWNERSHIP_VIOLATION`), profile IDs are validated (`INVALID_SESSION_ID`).
-8. Spawn without a shell: `spawn(executable, args, { shell:false, detached:true, stdio:["ignore","pipe","pipe"] })`, array args validated (no non-strings, NUL or control characters), ownership token injected as `NEST_BROWSER_OWNER_TOKEN` and winning over any caller value.
+8. Spawn without a shell: `spawn(executable, args, { shell:false, detached:true, stdio:["ignore","pipe","pipe"] })`, array args validated (no non-strings, NUL or control characters), ownership token injected as `MAGPIE_NEST_OWNER_TOKEN` and winning over any caller value.
 9. `startupTimeoutMs` (from `browserRuntime.limits.startupTimeoutMs`) bounds the wait for the `spawn` event; a timeout kills the process group (`PROCESS_LAUNCH_TIMEOUT`).
 
-Child environment is an allowlist (`sanitizeChildEnv`): `PATH`, `HOME`, `USER`, `LANG`, `TZ`, platform essentials and `NEST_BROWSER_OWNER_TOKEN`; caller env keys must match `^[A-Z_][A-Z0-9_]*$`; secrets such as `NEST_TEST_SECRET` / `HTTP_PROXY` are not inherited.
+Child environment is an allowlist (`sanitizeChildEnv`): `PATH`, `HOME`, `USER`, `LANG`, `TZ`, platform essentials and `MAGPIE_NEST_OWNER_TOKEN`; caller env keys must match `^[A-Z_][A-Z0-9_]*$`; secrets such as `NEST_TEST_SECRET` / `HTTP_PROXY` are not inherited.
 
 ## Process lifecycle
 

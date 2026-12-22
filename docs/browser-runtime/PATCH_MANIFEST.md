@@ -1,6 +1,6 @@
-# Patch Manifest — Stage 0 + Stage 1 + Stage 2 + Stage 2.1 + Stage 2.1.3 + Stage 3.4 + Stage 4 + Stage 5.1
+# Patch Manifest — Stage 0 + Stage 1 + Stage 2 + Stage 2.1 + Stage 2.1.3 + Stage 3.4 + Stage 4 + Stage 5.1 + Stage 5.2
 
-Status: **Stage 0 audit + Stage 1 contracts/config/pin/transport + Stage 2 Control Center UI (PARTIAL) + Nest Manager UI redesign & typed bridge (UI FROZEN) + Stage 2.1 Host security patch (OWNER REVIEW) + Stage 2.1.1 native Desktop verification PASS + Stage 2.1.2 owner review NO-GO + Stage 2.1.3 Host security remediation APPROVED by owner 2026-12-21 (three-artifact chain, authorized-Fork integration PENDING) + Stage 3.1–3.3 PASS + Stage 3.4.2 APPROVED + Stage 3.4.3 APPROVED + Stage 3.4.4 Mock E2E APPROVED — MOCK E2E ONLY (owner, 2026-12-22); Stage 3.4.5 WAITING on authorized Fork + Stage 4 APPROVED — ENGINE STORE FOUNDATION (owner, 2026-12-22; real distribution PENDING) + Stage 5 APPROVED TO START (owner, 2026-12-22) + Stage 5.1 Browser Process Manager IMPLEMENTED — pending Owner Review**
+Status: **Stage 0 audit + Stage 1 contracts/config/pin/transport + Stage 2 Control Center UI (PARTIAL) + Nest Manager UI redesign & typed bridge (UI FROZEN) + Stage 2.1 Host security patch (OWNER REVIEW) + Stage 2.1.1 native Desktop verification PASS + Stage 2.1.2 owner review NO-GO + Stage 2.1.3 Host security remediation APPROVED by owner 2026-12-21 (three-artifact chain, authorized-Fork integration PENDING) + Stage 3.1–3.3 PASS + Stage 3.4.2 APPROVED + Stage 3.4.3 APPROVED + Stage 3.4.4 Mock E2E APPROVED — MOCK E2E ONLY (owner, 2026-12-22); Stage 3.4.5 WAITING on authorized Fork + Stage 4 APPROVED — ENGINE STORE FOUNDATION (owner, 2026-12-22; real distribution PENDING) + Stage 5 APPROVED TO START (owner, 2026-12-22) + Stage 5.1 Browser Process Manager IMPLEMENTED — pending Owner Review + Stage 5.2 CDP Connection Manager IMPLEMENTED — pending Owner Review**
 Date: 2026-12-22
 Repository: `magpie-plugin-pack` (local branch `local` @ `967da85d173bf5393de81a745ab6782ef8e0501a`)
 Remotes changed / pushes / PRs / merges / tags: **None**
@@ -184,6 +184,18 @@ The regenerated patch passes both `git apply --check` and `patch -p1 --dry-run` 
 | `plugins/magpie-nest/manager/test/stage5.1-process-manager.test.mjs` | Nest Manager tests | New | 9 tests (env/args, fail-closed gates, synthetic spawn, exit/crash, SIGKILL escalation + restart, profile containment + limits, launch timeout, orphan reaping) |
 | `docs/browser-runtime/STAGE5.1-IMPLEMENTATION.md`, `STAGE5.1-TEST-REPORT.md` | Target repo docs | New | Stage 5.1 implementation and test report |
 | `docs/browser-runtime/IMPLEMENTATION-STATUS.md`, `PATCH_MANIFEST.md` | Target repo docs | Updated | Stage 4 owner approval, Stage 5 approval and Stage 5.1 status |
+
+## Files added in Stage 5.2 (CDP Connection Manager)
+
+| File(s) | Ownership | Change | Reason |
+|---|---|---|---|
+| `plugins/magpie-nest/manager/src/browser-runtime/cdp-connection-manager.js` | Nest Manager runtime | New | Loopback-only CDP endpoint validation, WebSocket connect + `Browser.getVersion` handshake, request/response with timeout, protocol events, disconnect detection, bounded reconnect without command replay, release/shutdown, secret-free snapshots/events |
+| `plugins/magpie-nest/manager/src/browser-runtime/contracts/runtime-errors.js` | Nest Manager contracts | Updated | Adds `CDP_ENDPOINT_INVALID`, `CDP_ENDPOINT_NOT_LOOPBACK`, `CDP_CONNECT_FAILED`, `CDP_CONNECT_TIMEOUT`, `CDP_NOT_CONNECTED`, `CDP_REQUEST_INVALID`, `CDP_REQUEST_TIMEOUT`, `CDP_PROTOCOL_ERROR`, `CDP_DISCONNECTED` |
+| `plugins/magpie-nest/manager/src/index.js` | Nest Manager entry | Updated | Re-exports the CDP connection manager |
+| `plugins/magpie-nest/manager/test/stage5.2-cdp-connection-manager.test.mjs` | Nest Manager tests | New | 6 tests (endpoint policy, real loopback WS connect/handshake/send/redaction/release, disconnect+reconnect no replay, bounded/disabled reconnect, concurrent isolation/shutdown, handshake failure/timeouts) |
+| `docs/browser-runtime/STAGE5.2-IMPLEMENTATION.md`, `STAGE5.2-TEST-REPORT.md` | Target repo docs | New | Stage 5.2 implementation and test report |
+| `docs/browser-runtime/STAGE5.1-IMPLEMENTATION.md` | Target repo docs | Updated | Corrected ownership-token env name to `MAGPIE_NEST_OWNER_TOKEN` (matches `OWNER_TOKEN_ENV`) |
+| `docs/browser-runtime/IMPLEMENTATION-STATUS.md`, `PATCH_MANIFEST.md` | Target repo docs | Updated | Stage 5.2 status |
 
 ## Stage 2.1.3 patch-chain boundaries
 

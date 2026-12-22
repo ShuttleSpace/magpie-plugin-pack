@@ -17,3 +17,4 @@ export { CURRENT_CONFIG_VERSION, cloneDefaults, validateConfig } from "./config/
 export { CONFIG_MIGRATIONS, migrateConfig, parseConfig, parseConfigJson } from "./config/migrations.js";
 export * from "./magpie/index.js";
 export * from "./magpie-page/index.js";
+export * from "./browser-runtime/cdp-connection-manager.js";
