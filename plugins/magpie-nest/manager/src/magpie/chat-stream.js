@@ -116,6 +116,9 @@ export async function* runChatTurn({
         code: failed?.code === ERROR_CODES.CHAT_CANCELLED ? ERROR_CODES.CHAT_CANCELLED
           : (failed?.code || ERROR_CODES.CHAT_REQUEST_FAILED),
         message: typeof failed?.message === "string" ? failed.message : "chat request failed",
+        // Internal metadata for the service-level fallback decision; the HTTP layer normalizes it away.
+        retryable: failed?.retryable === true,
+        indeterminate: failed?.indeterminate === true,
       };
       state = applyChatStreamEvent(state, event);
       yield { event, state };

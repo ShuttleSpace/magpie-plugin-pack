@@ -396,3 +396,22 @@ Owner correction (m16752): fallback migrates browser/web-AI interaction capabili
 | `docs/browser-runtime/STAGE6.2-*`, `STAGE6.3-*`, `IMPLEMENTATION-STATUS.md`, `PATCH_MANIFEST.md` | Updated |
 
 Verification: 530/530 Nest tests, 27/27 smoke; real site/browser NOT verified.
+
+## Files added/updated in Stage 6.5 (Chat Fallback Integration & UI Execution Path)
+
+| File | Change |
+|---|---|
+| `plugins/magpie-nest/manager/src/fallback/chat-fallback.js` | New — fallback status facade and chat delegation |
+| `plugins/magpie-nest/manager/src/fallback/failover-manager.js` | Updated — `onEngine` callback |
+| `plugins/magpie-nest/manager/src/magpie/chat-stream.js` | Updated — internal retryable/indeterminate metadata on raw error event |
+| `plugins/magpie-nest/manager/src/magpie-page/chat-service.js` | Updated — `executionPath` validation and transport |
+| `plugins/magpie-nest/manager/src/server/http.js` | Updated — `executionPath` validation |
+| `plugins/magpie-nest/manager/src/server/service.js` | Updated — fallback facade, snapshot fallback, auto/primary/fallback chatTurn |
+| `plugins/magpie-nest/manager/src/server/plugin.js` | Updated — passes fallback config to service |
+| `plugins/magpie-nest/manager/src/index.js` | Updated — exports chat-fallback |
+| `plugins/magpie-nest/manager/src/ui/view-model.js` | Updated — fallback/execution path views |
+| `plugins/magpie-nest/manager/web/app.js`, `web/styles.css` | Updated — path selector, execution strip, message path badges |
+| `plugins/magpie-nest/manager/test/stage6.5-chat-fallback-integration.test.mjs` | New — 9 tests |
+| `docs/browser-runtime/STAGE6.5-IMPLEMENTATION.md`, `STAGE6.5-TEST-REPORT.md` | New — stage reports |
+
+Verification: 9/9 Stage 6.5 tests, 539/539 Nest tests, 27/27 channel smoke. No dependencies/lockfiles changed; no 27-channel files touched; no Host patches touched.

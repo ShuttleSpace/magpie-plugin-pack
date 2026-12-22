@@ -150,7 +150,11 @@ function normalizeChatHttpRequest(payload) {
     maxOutputTokens: payload.maxOutputTokens,
     stream: true,
   });
-  return Object.freeze({ conversationId: payload.conversationId, ...normalized });
+  const executionPath = payload.executionPath ?? "auto";
+  if (!["auto", "primary", "fallback"].includes(executionPath)) {
+    throw new ContractError(ERROR_CODES.INVALID_REQUEST, "executionPath must be auto, primary or fallback");
+  }
+  return Object.freeze({ conversationId: payload.conversationId, ...normalized, executionPath });
 }
 
 function readChatBody(req, maxBytes) {

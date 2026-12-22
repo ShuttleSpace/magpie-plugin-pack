@@ -32,3 +32,4 @@ export * from "./fallback/web-ai-universal-adapter.js";
 export * from "./fallback/circuit-breaker.js";
 export * from "./fallback/health-manager.js";
 export * from "./fallback/failover-manager.js";
+export * from "./fallback/chat-fallback.js";

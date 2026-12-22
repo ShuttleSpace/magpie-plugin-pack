@@ -316,3 +316,14 @@ Reworked code:
 - Result: Nest tests **530/530 PASS**, smoke **27/27 READY** (real-browser tests NOT RUN).
 - Not verified: real web AI sites/login/DOM selectors, real CDP browser, chat/UI wiring, Stage 6.5/6.6.
 - Commit `9d08694` remains unpushed (network `Empty reply from server`).
+
+## Stage 6.5 — Chat Fallback Integration & UI Execution Path (Owner request, 2026-12-22)
+
+Owner request (m16855): "同时在UI 显示当前执行路径和 fallback 状态".
+
+- `POST /api/chat` and `chatTurn` accept `executionPath` (`auto` default / `primary` / `fallback`), validated at HTTP, service and page transport layers.
+- `createChatFallback` (`manager/src/fallback/chat-fallback.js`): honest `configured/available/engines` status DTO; tags content events with `fallback:<engineId>`; unconfigured is reported as unavailable instead of inventing state.
+- `auto` switches to fallback only after a proven pre-acceptance primary failure (retryable && !indeterminate, no output); pinned sessions never switch and are refused explicit fallback.
+- Chat UI: execution path selector (auto/primary/fallback), execution strip showing current path + fallback state, per-message execution path badge; pinned + fallback sends are blocked with a notice.
+- Result: 9 new tests, **539/539 Nest tests PASS**, 27/27 smoke READY (`STAGE6.5-IMPLEMENTATION.md`, `STAGE6.5-TEST-REPORT.md`).
+- Not verified: real browser engines/web AI sites, Desktop/Web visual E2E, Stage 6.6 three-path consistency, Stage 7 release. Fallback is unconfigured by default.

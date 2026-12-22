@@ -396,6 +396,67 @@ export function describeBrowserRuntime(browserStatus = null, config = DEFAULT_CO
   });
 }
 
+/** Stage 6.5 — safe fallback status for the Chat UI. */
+export function describeFallbackStatus(fallback = null) {
+  if (!fallback || typeof fallback !== "object") {
+    return Object.freeze({
+      state: "unknown",
+      label: "备用引擎：状态未知",
+      detail: "尚未获取备用引擎快照。",
+      tone: "neutral",
+      engines: Object.freeze([]),
+    });
+  }
+  const engines = Object.freeze((Array.isArray(fallback.engines) ? fallback.engines : []).slice(0, 8).map((engine) => Object.freeze({
+    engineId: typeof engine?.engineId === "string" ? engine.engineId : null,
+    configured: engine?.configured === true,
+    eligible: engine?.eligible === true,
+    reasons: Object.freeze(Array.isArray(engine?.reasons) ? engine.reasons.filter((reason) => typeof reason === "string").slice(0, 8) : []),
+    health: typeof engine?.health === "string" ? engine.health : null,
+    circuit: typeof engine?.circuit === "string" ? engine.circuit : null,
+  })));
+  const available = fallback.available === true;
+  if (available) {
+    const ids = engines.filter((engine) => engine.eligible).map((engine) => engine.engineId).filter(Boolean);
+    return Object.freeze({
+      state: "available",
+      label: "备用引擎：可用",
+      detail: ids.length ? `可用引擎：${ids.join("、")}` : "至少一个备用引擎可用。",
+      tone: "good",
+      engines,
+    });
+  }
+  if (fallback.configured !== true) {
+    return Object.freeze({
+      state: "unconfigured",
+      label: "备用引擎：未配置",
+      detail: typeof fallback.reason === "string" && fallback.reason ? fallback.reason : "尚未配置备用引擎适配器。",
+      tone: "neutral",
+      engines,
+    });
+  }
+  return Object.freeze({
+    state: "unavailable",
+    label: "备用引擎：不可用",
+    detail: typeof fallback.reason === "string" && fallback.reason ? fallback.reason : "当前没有健康的可用备用引擎。",
+    tone: "warn",
+    engines,
+  });
+}
+
+/** Map a message provider or stream state to an honest execution path label. */
+export function describeExecutionPath(provider = null) {
+  const value = typeof provider === "string" ? provider.trim() : "";
+  if (!value) {
+    return Object.freeze({ id: "unknown", label: "执行路径未确认", detail: null, tone: "neutral" });
+  }
+  if (value.startsWith("fallback:")) {
+    const engineId = value.slice("fallback:".length);
+    return Object.freeze({ id: "fallback", label: "备用引擎", detail: engineId || null, tone: "warn" });
+  }
+  return Object.freeze({ id: "primary", label: "主通道", detail: value, tone: "info" });
+}
+
 /** Remove credential-shaped text before an activity entry is shown or kept. */
 export function sanitizeActivityMessage(message) {
   let text = typeof message === "string" ? message : "Operation failed";

@@ -14,6 +14,8 @@ import {
   buildProvidersView,
   describeBrowserRuntime,
   describeEnabled,
+  describeExecutionPath,
+  describeFallbackStatus,
   describeModels,
   describeQuotaRow,
   describeResult,
@@ -99,6 +101,7 @@ const state = {
   providersSort: "name",
   activityFilter: "all",
   chatMode: "auto",
+  chatPath: "auto",
   chatProvider: "",
   chatModel: "",
   chatAccountRef: "",
@@ -848,13 +851,14 @@ function toSessionSummary(session) {
 function saveChatConfig() {
   const id = state.chat.activeId;
   if (!id) return;
-  state.chat.configs.set(id, { provider: state.chatProvider, model: state.chatModel });
+  state.chat.configs.set(id, { provider: state.chatProvider, model: state.chatModel, path: state.chatPath });
 }
 
 function applyChatConfig(session) {
   const config = state.chat.configs.get(session.conversationId) ?? {};
   state.chatProvider = config.provider ?? "";
   state.chatModel = config.model ?? "";
+  state.chatPath = ["auto", "primary", "fallback"].includes(config.path) ? config.path : "auto";
   state.chatMode = session.mode === "pinned" ? "pinned" : "auto";
   state.chatAccountRef = session.accountRef ?? "";
 }
@@ -900,7 +904,7 @@ async function createChatSession() {
     });
     const session = created.data;
     state.chat.sessions = [toSessionSummary(session), ...state.chat.sessions.filter((entry) => entry.conversationId !== session.conversationId)];
-    state.chat.configs.set(session.conversationId, { provider: state.chatProvider, model: state.chatModel });
+    state.chat.configs.set(session.conversationId, { provider: state.chatProvider, model: state.chatModel, path: state.chatPath });
     const draft = state.chat.drafts.get(state.chat.activeId ?? "") ?? "";
     if (draft) state.chat.drafts.set(session.conversationId, draft);
     state.chat.activeId = session.conversationId;
@@ -1095,6 +1099,10 @@ async function sendChatMessage({ retry = false } = {}) {
       notify("请先选择模型。");
       return;
     }
+    if (state.chatPath === "fallback" && session.mode === "pinned") {
+      notify("置顶账号会话不能使用备用引擎。");
+      return;
+    }
     if (state.chatMode === "pinned") {
       if (!state.chatAccountRef) {
         notify("请选择置顶账号，或切换到自动路由。");
@@ -1134,7 +1142,7 @@ async function sendChatMessage({ retry = false } = {}) {
     chat.overlays.delete(conversationId);
     chat.retries.delete(conversationId);
     chat.overlays.set(conversationId, [{ role: "user", content: text, pending: true }]);
-    request = { conversationId, model: state.chatModel, messages };
+    request = { conversationId, model: state.chatModel, messages, executionPath: state.chatPath };
     userText = text;
   }
 
@@ -1251,7 +1259,11 @@ function renderChatMessage(message, { key, streaming = false } = {}) {
   const article = h("article", { class: `chat-message ${role}${message.status ? ` status-${message.status}` : ""}${streaming ? " streaming" : ""}`, "data-message-key": key });
   const head = h("div", { class: "chat-message-head" },
     h("span", { class: "chat-message-role" }, role === "user" ? "你" : "助手"),
-    message.provider ? badge(String(message.provider), "info", `Provider：${message.provider}`) : null,
+    message.provider ? (() => {
+      const path = describeExecutionPath(message.provider);
+      const label = path.id === "fallback" ? `${path.label} · ${path.detail ?? ""}`.trim() : String(message.provider);
+      return badge(label, path.id === "fallback" ? "warn" : "info", `执行路径：${path.label}${path.detail ? ` · ${path.detail}` : ""}`);
+    })() : null,
     streaming ? badge("生成中…", "warn", "正在接收流式响应") : null,
     message.status === "error" ? badge("中断", "bad", "响应在完成前中断；不会自动重试") : null,
     message.status === "cancelled" ? badge("已停止", "warn", "用户停止了生成") : null,
@@ -1372,6 +1384,12 @@ function renderChat() {
   const activeSession = activeId && chat.activeSession?.conversationId === activeId ? chat.activeSession : null;
   const activeStream = activeId ? chat.streams.get(activeId) : null;
   const busy = Boolean(activeStream);
+  const fallbackView = describeFallbackStatus(state.snapshot?.fallback ?? null);
+  const activePath = activeStream?.state?.provider ? describeExecutionPath(activeStream.state.provider) : null;
+  const selectedPathLabel = { auto: "自动（主通道优先）", primary: "仅主通道", fallback: "仅备用引擎" }[state.chatPath] ?? "自动（主通道优先）";
+  const currentPathText = activePath
+    ? `${activePath.label}${activePath.detail ? ` · ${activePath.detail}` : ""}`
+    : selectedPathLabel;
   const activeOverlay = activeId ? chat.overlays.get(activeId) ?? [] : [];
   const retryCandidate = activeId ? chat.retries.get(activeId) : null;
 
@@ -1403,6 +1421,22 @@ function renderChat() {
         },
         false,
         "路由模式",
+      ),
+      selectEl(
+        "chat-path",
+        state.chatPath,
+        [
+          { value: "auto", label: "自动（主通道失败后降级）" },
+          { value: "primary", label: "仅主通道" },
+          { value: "fallback", label: "仅备用引擎" },
+        ],
+        (value) => {
+          state.chatPath = value;
+          saveChatConfig();
+          render();
+        },
+        false,
+        "执行路径",
       ),
       selectEl(
         "chat-provider",
@@ -1663,7 +1697,13 @@ function renderChat() {
     pageHead("CHAT", "Chat", "复用 Magpie 账号与模型目录；Desktop 与 Web 共用同一 Chat Pipeline。", badge("Chat", "info", "会话保存在当前进程内存中，重启后清空")),
     ...connectionBanners(),
     banner("真实 Host / Provider 端到端尚未验证（Stage 3.4.5）；页面不会展示未经确认的认证或计费状态。", "info"),
-    h("div", { class: "chat-shell" }, history, h("div", { class: "chat-main" }, toolbar, body, composer)),
+    h("div", { class: "chat-shell" }, history, h("div", { class: "chat-main" },
+      h("div", { class: "chat-runtime-strip", id: "chat-runtime-strip" },
+        badge(`当前执行路径：${currentPathText}`, activePath?.id === "fallback" ? "warn" : "info", "发送前为已选执行路径，收到首个事件后以实际响应为准"),
+        badge(fallbackView.label, fallbackView.tone, "备用引擎来自本地只读快照，不代表已验证真实浏览器引擎"),
+        h("span", { class: "chat-runtime-detail" }, fallbackView.detail),
+      ),
+      toolbar, body, composer)),
   ];
 }
 

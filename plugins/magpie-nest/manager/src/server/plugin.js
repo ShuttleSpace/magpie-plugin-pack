@@ -55,6 +55,7 @@ export async function startNestManagerPlugin({
     service: createControlCenterService({
       fetchImpl,
       browserRuntime: browserRuntime ?? { engineStore: createEngineStore({ config: DEFAULT_CONFIG }) },
+      fallback: browserRuntime?.fallback ?? browserRuntime?.failover ?? null,
     }),
     serviceInfo: { name: PLUGIN_INFO.name, version: PLUGIN_INFO.version },
     hostSecret,

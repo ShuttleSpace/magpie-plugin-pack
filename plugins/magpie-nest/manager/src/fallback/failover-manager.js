@@ -162,7 +162,7 @@ export function createFailoverManager({
     return error.retryable === true && error.indeterminate === false;
   }
 
-  async function* chat(request, { requiredCapabilities: requiredInput, engineOrder: orderInput, signal } = {}) {
+  async function* chat(request, { requiredCapabilities: requiredInput, engineOrder: orderInput, signal, onEngine } = {}) {
     const required = normalizeRequired(requiredInput);
     const order = normalizeOrder(orderInput);
     if (signal?.aborted) {
@@ -173,6 +173,7 @@ export function createFailoverManager({
       if (!eligible(engineId, required)) continue;
       const breaker = breakers.get(engineId);
       if (!breaker.allow()) continue;
+      if (typeof onEngine === "function") onEngine(engineId);
       let produced = false;
       let settled = false;
       try {

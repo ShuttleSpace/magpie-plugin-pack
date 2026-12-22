@@ -16,11 +16,16 @@ function ensureRequest(input) {
     maxOutputTokens: input.maxOutputTokens,
     stream: true,
   });
+  const executionPath = input.executionPath ?? "auto";
+  if (!["auto", "primary", "fallback"].includes(executionPath)) {
+    throw new ContractError(ERROR_CODES.INVALID_REQUEST, "executionPath must be auto, primary or fallback");
+  }
   return Object.freeze({
     conversationId: input.conversationId,
     model: normalized.model,
     messages: normalized.messages,
     maxOutputTokens: normalized.maxOutputTokens,
+    executionPath,
   });
 }
 
