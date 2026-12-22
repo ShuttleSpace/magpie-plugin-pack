@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -252,40 +252,38 @@ test("resolveCommandInvocation unwraps Windows npm .cmd shims (cf/npx) without s
       ComSpec: "C:\\Windows\\System32\\cmd.exe",
     };
 
-    const cfInv = resolveCommandInvocation("cf", ["pages", "deploy", "docs"], {
+    // 断言在 Linux / macOS runner 上也要能跑：path.win32 会把临时目录拼成
+    // \tmp\... 形式，这里把两种分隔符统一成正斜杠再落到真实文件系统。
+    const norm = (p) => String(p).replace(/\\/g, "/");
+    const winExists = (p) => existsSync(norm(p));
+    const winRead = (p, encoding) => readFileSync(norm(p), encoding);
+    const win32Opts = (extra = {}) => ({
       platform: "win32",
       env,
       nodeExecPath: "C:\\node\\node.exe",
+      existsSync: winExists,
+      readFileSync: winRead,
+      ...extra,
     });
+
+    const cfInv = resolveCommandInvocation("cf", ["pages", "deploy", "docs"], win32Opts());
     assert.equal(cfInv.file, "C:\\node\\node.exe");
     assert.deepEqual(cfInv.args, [cfEntry, "pages", "deploy", "docs"]);
 
-    const npxInv = resolveCommandInvocation("npx", ["wrangler", "pages", "deploy", "docs"], {
-      platform: "win32",
-      env,
-      nodeExecPath: "C:\\node\\node.exe",
-    });
+    const npxInv = resolveCommandInvocation("npx", ["wrangler", "pages", "deploy", "docs"], win32Opts());
     assert.equal(npxInv.file, "C:\\node\\node.exe");
     assert.deepEqual(npxInv.args, [npxEntry, "wrangler", "pages", "deploy", "docs"]);
 
-    const ghInv = resolveCommandInvocation("gh", ["workflow", "run", "pages.yml"], {
-      platform: "win32",
-      env,
-      nodeExecPath: "C:\\node\\node.exe",
-    });
+    const ghInv = resolveCommandInvocation("gh", ["workflow", "run", "pages.yml"], win32Opts());
     assert.equal(ghInv.file, ghExe);
     assert.deepEqual(ghInv.args, ["workflow", "run", "pages.yml"]);
 
-    const batInv = resolveCommandInvocation("custom", ["--flag", "ok"], {
-      platform: "win32",
-      env,
-      nodeExecPath: "C:\\node\\node.exe",
-    });
+    const batInv = resolveCommandInvocation("custom", ["--flag", "ok"], win32Opts());
     assert.equal(batInv.file, "C:\\Windows\\System32\\cmd.exe");
     assert.deepEqual(batInv.args, ["/d", "/s", "/c", plainBat, "--flag", "ok"]);
 
     assert.throws(
-      () => resolveCommandInvocation("custom", ["a&calc"], { platform: "win32", env }),
+      () => resolveCommandInvocation("custom", ["a&calc"], win32Opts()),
       /不安全字符/,
     );
 
