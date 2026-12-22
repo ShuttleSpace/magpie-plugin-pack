@@ -112,9 +112,9 @@ test("HTTP static UI applies strict CSP and only allows the bounded library allo
     let res = await rawRequest(server.port, { path: "/", headers: host });
     assert.equal(res.status, 200);
     assert.match(res.headers["content-security-policy"], /default-src 'none'/);
-    assert.match(res.headers["content-security-policy"], /connect-src 'self'(?:;|$)/);
+    assert.match(res.headers["content-security-policy"], new RegExp(`connect-src 'self' http://127\\.0\\.0\\.1:${server.port}(?:;|$)`));
     assert.doesNotMatch(res.headers["content-security-policy"], /http:\/\/127\.0\.0\.1:\*/);
-    assert.match(res.headers["content-security-policy"], /style-src 'self' 'unsafe-inline'/);
+    assert.match(res.headers["content-security-policy"], new RegExp(`style-src 'self' 'unsafe-inline' http://127\\.0\\.0\\.1:${server.port}`));
     assert.match(res.headers["content-type"], /text\/html/);
     const scripts = res.body.match(/<script\b[^>]*>[\s\S]*?<\/script>/gi) ?? [];
     assert.equal(scripts.length, 2);

@@ -23,13 +23,14 @@ const BASE_HEADERS = Object.freeze({
 // 'unsafe-inline' styles are required: Magpie's bridge injects its base
 // stylesheet as an inline <style> into every plugin page.
 function htmlCsp(boundPort) {
+  const service = `http://127.0.0.1:${boundPort}`;
   return [
     "default-src 'none'",
-    "script-src 'self'",
-    "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data:",
-    "font-src 'self'",
-    "connect-src 'self'",
+    `script-src 'self' ${service}`,
+    `style-src 'self' 'unsafe-inline' ${service}`,
+    `img-src 'self' data: ${service}`,
+    `font-src 'self' ${service}`,
+    `connect-src 'self' ${service}`,
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'none'",

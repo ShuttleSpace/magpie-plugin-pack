@@ -89,7 +89,7 @@ test("stock compat server serves the page CSP unchanged and routes reach chat va
     const host = { Host: `127.0.0.1:${server.port}` };
     const html = await rawRequest(server.port, { path: "/", headers: { ...host, Origin: "null" } });
     assert.equal(html.status, 200);
-    assert.match(html.headers["content-security-policy"], /connect-src 'self'(?:;|$)/);
+    assert.match(html.headers["content-security-policy"], new RegExp(`connect-src 'self' http://127\\.0\\.0\\.1:${server.port}(?:;|$)`));
     assert.match(html.headers["content-security-policy"], /default-src 'none'/);
     assert.equal(html.headers["access-control-allow-origin"], "*");
     const body = "{}";

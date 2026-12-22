@@ -60,11 +60,19 @@ export async function startNestManagerPlugin({
     serviceInfo: { name: PLUGIN_INFO.name, version: PLUGIN_INFO.version },
     hostSecret,
   });
-  try {
-    await server.start();
-  } catch (error) {
-    if (error?.code === "EADDRINUSE") throw new Error(`magpie-nest-manager port ${port} is already in use`);
-    throw new Error("magpie-nest-manager service could not start");
+  // A plugin reload can briefly overlap the previous instance's listener.
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await server.start();
+      break;
+    } catch (error) {
+      if (error?.code === "EADDRINUSE" && attempt < 4) {
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        continue;
+      }
+      if (error?.code === "EADDRINUSE") throw new Error(`magpie-nest-manager port ${port} is already in use`);
+      throw new Error("magpie-nest-manager service could not start");
+    }
   }
   installExitHook();
   const handle = Object.freeze({
