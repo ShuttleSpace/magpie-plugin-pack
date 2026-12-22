@@ -1,6 +1,6 @@
-# Patch Manifest — Stage 0 + Stage 1 + Stage 2 + Stage 2.1 + Stage 2.1.3 + Stage 3.4 + Stage 4 + Stage 5.1 + Stage 5.2 + Stage 5.3 + Stage 5.4 + Stage 5.5 + Stage 5.6
+# Patch Manifest — Stage 0 + Stage 1 + Stage 2 + Stage 2.1 + Stage 2.1.3 + Stage 3.4 + Stage 4 + Stage 5.1 + Stage 5.2 + Stage 5.3 + Stage 5.4 + Stage 5.5 + Stage 5.6 + Stage 6.1
 
-Status: **Stage 0 audit + Stage 1 contracts/config/pin/transport + Stage 2 Control Center UI (PARTIAL) + Nest Manager UI redesign & typed bridge (UI FROZEN) + Stage 2.1 Host security patch (OWNER REVIEW) + Stage 2.1.1 native Desktop verification PASS + Stage 2.1.2 owner review NO-GO + Stage 2.1.3 Host security remediation APPROVED by owner 2026-12-21 (three-artifact chain, authorized-Fork integration PENDING) + Stage 3.1–3.3 PASS + Stage 3.4.2 APPROVED + Stage 3.4.3 APPROVED + Stage 3.4.4 Mock E2E APPROVED — MOCK E2E ONLY (owner, 2026-12-22); Stage 3.4.5 WAITING on authorized Fork + Stage 4 APPROVED — ENGINE STORE FOUNDATION (owner, 2026-12-22; real distribution PENDING) + Stage 5 APPROVED TO START (owner, 2026-12-22) + Stage 5.1 Browser Process Manager IMPLEMENTED — pending Owner Review + Stage 5.2 CDP Connection Manager IMPLEMENTED — pending Owner Review + Stage 5.3 Capability Detection IMPLEMENTED — pending Owner Review + Stage 5.4 Browser Session Lifecycle IMPLEMENTED — pending Owner Review + Stage 5.5 Health & Resource Monitoring IMPLEMENTED — pending Owner Review + Stage 5.6 Nest Manager UI Integration IMPLEMENTED — pending Owner Review**
+Status: **Stage 0 audit + Stage 1 contracts/config/pin/transport + Stage 2 Control Center UI (PARTIAL) + Nest Manager UI redesign & typed bridge (UI FROZEN) + Stage 2.1 Host security patch (OWNER REVIEW) + Stage 2.1.1 native Desktop verification PASS + Stage 2.1.2 owner review NO-GO + Stage 2.1.3 Host security remediation APPROVED by owner 2026-12-21 (three-artifact chain, authorized-Fork integration PENDING) + Stage 3.1–3.3 PASS + Stage 3.4.2 APPROVED + Stage 3.4.3 APPROVED + Stage 3.4.4 Mock E2E APPROVED — MOCK E2E ONLY (owner, 2026-12-22); Stage 3.4.5 WAITING on authorized Fork + Stage 4 APPROVED — ENGINE STORE FOUNDATION (owner, 2026-12-22; real distribution PENDING) + Stage 5 APPROVED TO START (owner, 2026-12-22) + Stage 5.1 Browser Process Manager IMPLEMENTED — pending Owner Review + Stage 5.2 CDP Connection Manager IMPLEMENTED — pending Owner Review + Stage 5.3 Capability Detection IMPLEMENTED — pending Owner Review + Stage 5.4 Browser Session Lifecycle IMPLEMENTED — pending Owner Review + Stage 5.5 Health & Resource Monitoring IMPLEMENTED — pending Owner Review + Stage 5.6 Nest Manager UI Integration IMPLEMENTED — pending Owner Review + Stage 6.1 Fallback Engine Contract / Capability & Model Mapping IMPLEMENTED — pending Owner Review**
 Date: 2026-12-22
 Repository: `magpie-plugin-pack` (local branch `local` @ `967da85d173bf5393de81a745ab6782ef8e0501a`)
 Remotes changed / pushes / PRs / merges / tags: **None**
@@ -320,3 +320,17 @@ The regenerated patch passes both `git apply --check` and `patch -p1 --dry-run` 
 | `docs/browser-runtime/IMPLEMENTATION-STATUS.md`, `PATCH_MANIFEST.md` | Target repo docs | Updated | Stage 5.6 status |
 
 Verification: 5/5 Stage 5.6 tests, 506/506 Nest tests, 27/27 channel smoke. No dependencies/lockfiles changed; no 27-channel files touched; no Host patches touched.
+
+## Files added/updated in Stage 6.1 (Fallback Engine Contract, Capability & Model Mapping)
+
+| File | Area | Change | Purpose |
+|---|---|---|---|
+| `plugins/magpie-nest/manager/src/fallback/contracts.js` | Nest Manager runtime | New | Fallback engine ids, capability vocabulary/evidence rules, process-isolated adapter contract, request/event normalization reusing Stage 3.1 chat rules |
+| `plugins/magpie-nest/manager/src/fallback/provider-capability-mapping.js` | Nest Manager runtime | New | Source-audit capability map for all 27 Nest providers; fail-closed unknown provider |
+| `plugins/magpie-nest/manager/src/fallback/model-registry.js` | Nest Manager runtime | New | Model registry with model-over-provider capability resolution, no guessing |
+| `plugins/magpie-nest/manager/src/index.js` | Nest Manager runtime | Updated | Re-exports fallback modules |
+| `plugins/magpie-nest/manager/test/stage6.1-fallback-contracts.test.mjs` | Nest Manager tests | New | 7 tests |
+| `docs/browser-runtime/STAGE6.1-IMPLEMENTATION.md`, `STAGE6.1-TEST-REPORT.md` | Target repo docs | New | Stage 6.1 implementation and test report |
+| `docs/browser-runtime/IMPLEMENTATION-STATUS.md`, `PATCH_MANIFEST.md` | Target repo docs | Updated | Stage 6.1 status |
+
+Verification: 7/7 Stage 6.1 tests, 513/513 Nest tests, 27/27 channel smoke. No dependencies/lockfiles changed; no 27-channel files touched; no Host patches touched; no adapters/processes started.

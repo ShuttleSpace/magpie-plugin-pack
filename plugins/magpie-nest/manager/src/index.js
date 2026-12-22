@@ -22,3 +22,6 @@ export { CURRENT_CONFIG_VERSION, cloneDefaults, validateConfig } from "./config/
 export { CONFIG_MIGRATIONS, migrateConfig, parseConfig, parseConfigJson } from "./config/migrations.js";
 export * from "./magpie/index.js";
 export * from "./magpie-page/index.js";
+export * from "./fallback/contracts.js";
+export * from "./fallback/provider-capability-mapping.js";
+export * from "./fallback/model-registry.js";
