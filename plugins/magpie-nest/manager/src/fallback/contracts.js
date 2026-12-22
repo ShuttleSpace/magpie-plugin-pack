@@ -5,13 +5,14 @@ import { isRecord } from "../magpie/parse-utils.js";
 /**
  * Stage 6.1 — Fallback engine contracts.
  *
- * The two fallback engines (OmniChat, Universal Web API) run in their own
- * processes; this module only defines the data contract that crosses that
- * boundary. It reuses the Stage 3.1 chat request/stream rules so fallback
- * output can never invent a stream event the primary pipeline would refuse.
+ * The fallback engines drive web AI pages in a separately managed browser
+ * process (Stage 5 runtime); this module only defines the data contract that
+ * crosses that boundary. It reuses the Stage 3.1 chat request/stream rules so
+ * fallback output can never invent a stream event the primary pipeline would
+ * refuse.
  */
 
-export const FALLBACK_ENGINE_IDS = Object.freeze(["omnichat", "universal-web-api"]);
+export const FALLBACK_ENGINE_IDS = Object.freeze(["web-ai-browser", "web-ai-universal"]);
 export const FALLBACK_ISOLATION = "process";
 
 export const FALLBACK_CAPABILITIES = Object.freeze([

@@ -25,7 +25,7 @@ import {
 } from "../src/index.js";
 
 test("fallback engine ids and capability vocabulary are frozen and bounded", () => {
-  assert.deepEqual([...FALLBACK_ENGINE_IDS], ["omnichat", "universal-web-api"]);
+  assert.deepEqual([...FALLBACK_ENGINE_IDS], ["web-ai-browser", "web-ai-universal"]);
   assert.equal(FALLBACK_ISOLATION, "process");
   assert.equal(Object.isFrozen(FALLBACK_ENGINE_IDS), true);
   assert.equal(Object.isFrozen(FALLBACK_CAPABILITIES), true);
@@ -92,20 +92,20 @@ test("fallback capability entries require evidence for claims and reject unknown
 
 test("fallback request reuses the chat contract and never enables tools", () => {
   const request = normalizeFallbackRequest({
-    engineId: "omnichat",
+    engineId: "web-ai-browser",
     model: "fixture/alpha-1",
     messages: [{ role: "user", content: "hello" }],
     mode: "auto",
   });
-  assert.equal(request.engineId, "omnichat");
+  assert.equal(request.engineId, "web-ai-browser");
   assert.equal(Object.isFrozen(request), true);
   assert.equal(request.request.model, "fixture/alpha-1");
   assert.equal(request.request.stream, true);
   assert.equal(request.request.mode, "auto");
   assert.throws(() => normalizeFallbackRequest({ engineId: "nope", model: "m", messages: [{ role: "user", content: "x" }] }), ContractError);
-  assert.throws(() => normalizeFallbackRequest({ engineId: "omnichat", model: "m", messages: [{ role: "user", content: "x" }], tools: [] }), (error) => error instanceof ContractError && error.code === ERROR_CODES.TOOLS_DISABLED);
-  assert.throws(() => normalizeFallbackRequest({ engineId: "omnichat", model: "m", messages: [{ role: "user", content: "x" }], apiKey: "secret" }), ContractError);
-  assert.throws(() => normalizeFallbackRequest({ engineId: "universal-web-api", model: "m", messages: [] }), ContractError);
+  assert.throws(() => normalizeFallbackRequest({ engineId: "web-ai-browser", model: "m", messages: [{ role: "user", content: "x" }], tools: [] }), (error) => error instanceof ContractError && error.code === ERROR_CODES.TOOLS_DISABLED);
+  assert.throws(() => normalizeFallbackRequest({ engineId: "web-ai-browser", model: "m", messages: [{ role: "user", content: "x" }], apiKey: "secret" }), ContractError);
+  assert.throws(() => normalizeFallbackRequest({ engineId: "web-ai-universal", model: "m", messages: [] }), ContractError);
 });
 
 test("fallback stream events are the typed Stage 3.1 events only", () => {
@@ -177,7 +177,7 @@ test("model registry maps models to provider capabilities with model overrides a
 test("fallback adapter contract requires process isolation and typed capabilities", () => {
   const capabilities = normalizeFallbackCapabilities({ chat: { status: "supported", evidence: "adapter audit", evidenceKind: "manual" } });
   const adapter = {
-    engineId: "universal-web-api",
+    engineId: "web-ai-universal",
     isolation: "process",
     describeCapabilities: () => capabilities,
     listModels: () => [],

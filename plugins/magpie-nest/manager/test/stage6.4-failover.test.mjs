@@ -46,7 +46,7 @@ function makeAdapter(engineId, capabilityOverrides = {}, chatImpl = null) {
 test("circuit breaker opens, cools down to half-open, closes on probe success, reopens on probe failure", () => {
   let current = 0;
   const breaker = createCircuitBreaker({
-    engineId: "omnichat",
+    engineId: "web-ai-browser",
     failureThreshold: 2,
     cooldownMs: 1_000,
     successThreshold: 1,
@@ -99,63 +99,63 @@ test("health manager starts unknown, marks healthy/unhealthy from probes, and ti
     now: () => new Date(current),
     timeoutMs: 20,
     engines: {
-      omnichat: async () => {
+      "web-ai-browser": async () => {
         if (mode === "fail") throw new ContractError(ERROR_CODES.FALLBACK_ADAPTER_EXITED, "exited");
         if (mode === "hang") await new Promise(() => {});
         return ["m"];
       },
     },
   });
-  assert.equal(health.get("omnichat").status, "unknown");
-  assert.equal(health.get("universal-web-api").status, "unknown");
+  assert.equal(health.get("web-ai-browser").status, "unknown");
+  assert.equal(health.get("web-ai-universal").status, "unknown");
 
-  let snap = await health.check("omnichat");
+  let snap = await health.check("web-ai-browser");
   assert.equal(snap.status, "healthy");
   assert.equal(snap.lastCheckedAt, "2026-12-22T00:00:00.000Z");
   assert.equal(snap.lastErrorCode, null);
 
   mode = "fail";
   current += 1_000;
-  snap = await health.check("omnichat");
+  snap = await health.check("web-ai-browser");
   assert.equal(snap.status, "unhealthy");
   assert.equal(snap.consecutiveFailures, 1);
   assert.equal(snap.lastErrorCode, ERROR_CODES.FALLBACK_ADAPTER_EXITED);
 
   mode = "hang";
-  snap = await health.check("omnichat");
+  snap = await health.check("web-ai-browser");
   assert.equal(snap.status, "unhealthy");
   assert.equal(snap.consecutiveFailures, 2);
   assert.equal(snap.lastErrorCode, ERROR_CODES.FALLBACK_ADAPTER_TIMEOUT);
 
   mode = "ok";
-  snap = await health.check("omnichat");
+  snap = await health.check("web-ai-browser");
   assert.equal(snap.status, "healthy");
   assert.equal(snap.consecutiveFailures, 0);
   assert.equal(health.list().length, 1);
-  await assert.rejects(() => health.check("universal-web-api"), (error) => error.code === ERROR_CODES.INVALID_REQUEST);
+  await assert.rejects(() => health.check("web-ai-universal"), (error) => error.code === ERROR_CODES.INVALID_REQUEST);
 });
 
 test("failover selects only capable, healthy, non-open engines and fails closed", async () => {
-  const omnichat = makeAdapter("omnichat", { "tool-calling": "unknown" });
-  const universal = makeAdapter("universal-web-api", { "tool-calling": "translated" });
+  const browserEngine = makeAdapter("web-ai-browser", { "tool-calling": "unknown" });
+  const universal = makeAdapter("web-ai-universal", { "tool-calling": "translated" });
   const health = createFallbackHealthManager({
     engines: {
-      omnichat: async () => [],
-      "universal-web-api": async () => [],
+      "web-ai-browser": async () => [],
+      "web-ai-universal": async () => [],
     },
   });
-  const failover = createFailoverManager({ adapters: { omnichat, "universal-web-api": universal }, healthManager: health });
+  const failover = createFailoverManager({ adapters: { "web-ai-browser": browserEngine, "web-ai-universal": universal }, healthManager: health });
 
   assert.throws(
     () => failover.selectEngine(),
     (error) => error.code === ERROR_CODES.FALLBACK_NO_ENGINE_AVAILABLE,
   );
-  await health.check("omnichat");
-  await health.check("universal-web-api");
-  assert.equal(failover.selectEngine().engineId, "omnichat");
-  assert.equal(failover.selectEngine({ requiredCapabilities: ["chat", "tool-calling"] }).engineId, "universal-web-api");
+  await health.check("web-ai-browser");
+  await health.check("web-ai-universal");
+  assert.equal(failover.selectEngine().engineId, "web-ai-browser");
+  assert.equal(failover.selectEngine({ requiredCapabilities: ["chat", "tool-calling"] }).engineId, "web-ai-universal");
   assert.throws(
-    () => failover.selectEngine({ requiredCapabilities: ["chat", "tool-calling"], engineOrder: ["omnichat"] }),
+    () => failover.selectEngine({ requiredCapabilities: ["chat", "tool-calling"], engineOrder: ["web-ai-browser"] }),
     (error) => error.code === ERROR_CODES.FALLBACK_NO_ENGINE_AVAILABLE,
   );
   const snap = failover.snapshot({ requiredCapabilities: ["chat", "tool-calling"] });
@@ -165,25 +165,25 @@ test("failover selects only capable, healthy, non-open engines and fails closed"
 
 test("failover retries the next engine only on proven pre-acceptance failure", async () => {
   const calls = [];
-  const first = makeAdapter("omnichat", {}, async function* () {
-    calls.push("omnichat");
+  const first = makeAdapter("web-ai-browser", {}, async function* () {
+    calls.push("web-ai-browser");
     throw new ContractError(ERROR_CODES.INVALID_REQUEST, "request rejected before sending", {
       retryable: true,
       indeterminate: false,
     });
   });
-  const second = makeAdapter("universal-web-api", {}, async function* () {
-    calls.push("universal-web-api");
+  const second = makeAdapter("web-ai-universal", {}, async function* () {
+    calls.push("web-ai-universal");
     yield { type: "text.delta", text: "fallback" };
     yield { type: "done", finishReason: "stop" };
   });
   const health = createFallbackHealthManager({
-    engines: { omnichat: async () => [], "universal-web-api": async () => [] },
+    engines: { "web-ai-browser": async () => [], "web-ai-universal": async () => [] },
   });
-  await health.check("omnichat");
-  await health.check("universal-web-api");
+  await health.check("web-ai-browser");
+  await health.check("web-ai-universal");
   const failover = createFailoverManager({
-    adapters: { omnichat: first, "universal-web-api": second },
+    adapters: { "web-ai-browser": first, "web-ai-universal": second },
     healthManager: health,
     failureThreshold: 2,
   });
@@ -191,7 +191,7 @@ test("failover retries the next engine only on proven pre-acceptance failure", a
   for await (const event of failover.chat({ model: "auto", messages: [{ role: "user", content: "hi" }] })) {
     events.push(event);
   }
-  assert.deepEqual(calls, ["omnichat", "universal-web-api"]);
+  assert.deepEqual(calls, ["web-ai-browser", "web-ai-universal"]);
   assert.deepEqual(events.map((event) => event.type), ["text.delta", "done"]);
   assert.equal(failover.snapshot()[0].circuit.failures, 1);
   assert.equal(failover.snapshot()[1].circuit.failures, 0);
@@ -200,23 +200,23 @@ test("failover retries the next engine only on proven pre-acceptance failure", a
 test("failover never retries after output, on timeout, or on indeterminate errors", async () => {
   async function runScenario(error) {
     const calls = [];
-    const first = makeAdapter("omnichat", {}, async function* () {
-      calls.push("omnichat");
+    const first = makeAdapter("web-ai-browser", {}, async function* () {
+      calls.push("web-ai-browser");
       yield { type: "text.delta", text: "partial" };
       throw error;
     });
-    const second = makeAdapter("universal-web-api", {}, async function* () {
-      calls.push("universal-web-api");
+    const second = makeAdapter("web-ai-universal", {}, async function* () {
+      calls.push("web-ai-universal");
       yield { type: "text.delta", text: "should-not-run" };
     });
     let current = Date.parse("2026-12-22T01:00:00.000Z");
     const health = createFallbackHealthManager({
-      engines: { omnichat: async () => [], "universal-web-api": async () => [] },
+      engines: { "web-ai-browser": async () => [], "web-ai-universal": async () => [] },
     });
-    await health.check("omnichat");
-    await health.check("universal-web-api");
+    await health.check("web-ai-browser");
+    await health.check("web-ai-universal");
     const failover = createFailoverManager({
-      adapters: { omnichat: first, "universal-web-api": second },
+      adapters: { "web-ai-browser": first, "web-ai-universal": second },
       healthManager: health,
       failureThreshold: 1,
       cooldownMs: 500,
@@ -226,7 +226,7 @@ test("failover never retries after output, on timeout, or on indeterminate error
     await assert.rejects(async () => {
       for await (const event of failover.chat({ model: "auto", messages: [] })) seen.push(event);
     }, (thrown) => thrown === error);
-    assert.deepEqual(calls, ["omnichat"]);
+    assert.deepEqual(calls, ["web-ai-browser"]);
     assert.deepEqual(seen.map((event) => event.type), ["text.delta"]);
     assert.equal(failover.snapshot()[0].circuit.state, "open");
     return failover;
@@ -239,32 +239,32 @@ test("failover never retries after output, on timeout, or on indeterminate error
 
 test("failover does not retry a pre-output non-retryable error", async () => {
   const calls = [];
-  const first = makeAdapter("omnichat", {}, async function* () {
-    calls.push("omnichat");
+  const first = makeAdapter("web-ai-browser", {}, async function* () {
+    calls.push("web-ai-browser");
     throw new ContractError(ERROR_CODES.FALLBACK_ADAPTER_TIMEOUT, "timeout before output");
   });
-  const second = makeAdapter("universal-web-api", {}, async function* () {
-    calls.push("universal-web-api");
+  const second = makeAdapter("web-ai-universal", {}, async function* () {
+    calls.push("web-ai-universal");
     yield { type: "done", finishReason: "stop" };
   });
-  const health = createFallbackHealthManager({ engines: { omnichat: async () => [], "universal-web-api": async () => [] } });
-  await health.check("omnichat");
-  await health.check("universal-web-api");
-  const failover = createFailoverManager({ adapters: { omnichat: first, "universal-web-api": second }, healthManager: health });
+  const health = createFallbackHealthManager({ engines: { "web-ai-browser": async () => [], "web-ai-universal": async () => [] } });
+  await health.check("web-ai-browser");
+  await health.check("web-ai-universal");
+  const failover = createFailoverManager({ adapters: { "web-ai-browser": first, "web-ai-universal": second }, healthManager: health });
   await assert.rejects(async () => {
     for await (const _event of failover.chat({ messages: [] })) {
       // no events expected
     }
   }, (error) => error.code === ERROR_CODES.FALLBACK_ADAPTER_TIMEOUT);
-  assert.deepEqual(calls, ["omnichat"]);
+  assert.deepEqual(calls, ["web-ai-browser"]);
 });
 
 test("an open circuit skips the engine and half-open probe success closes it", async () => {
   let current = Date.parse("2026-12-22T02:00:00.000Z");
   const calls = [];
   let failOnce = true;
-  const first = makeAdapter("omnichat", {}, async function* () {
-    calls.push("omnichat");
+  const first = makeAdapter("web-ai-browser", {}, async function* () {
+    calls.push("web-ai-browser");
     if (failOnce) {
       failOnce = false;
       throw new ContractError(ERROR_CODES.FALLBACK_ADAPTER_UNAVAILABLE, "not started");
@@ -272,16 +272,16 @@ test("an open circuit skips the engine and half-open probe success closes it", a
     yield { type: "text.delta", text: "primary" };
     yield { type: "done", finishReason: "stop" };
   });
-  const second = makeAdapter("universal-web-api", {}, async function* () {
-    calls.push("universal-web-api");
+  const second = makeAdapter("web-ai-universal", {}, async function* () {
+    calls.push("web-ai-universal");
     yield { type: "text.delta", text: "ok" };
     yield { type: "done", finishReason: "stop" };
   });
-  const health = createFallbackHealthManager({ engines: { omnichat: async () => [], "universal-web-api": async () => [] } });
-  await health.check("omnichat");
-  await health.check("universal-web-api");
+  const health = createFallbackHealthManager({ engines: { "web-ai-browser": async () => [], "web-ai-universal": async () => [] } });
+  await health.check("web-ai-browser");
+  await health.check("web-ai-universal");
   const failover = createFailoverManager({
-    adapters: { omnichat: first, "universal-web-api": second },
+    adapters: { "web-ai-browser": first, "web-ai-universal": second },
     healthManager: health,
     failureThreshold: 1,
     cooldownMs: 1_000,
@@ -293,27 +293,27 @@ test("an open circuit skips the engine and half-open probe success closes it", a
     }
   }
   await consume();
-  assert.deepEqual(calls, ["omnichat", "universal-web-api"]);
+  assert.deepEqual(calls, ["web-ai-browser", "web-ai-universal"]);
   assert.equal(failover.snapshot()[0].circuit.state, "open");
 
   calls.length = 0;
   await consume();
-  assert.deepEqual(calls, ["universal-web-api"], "open circuit skips the engine");
+  assert.deepEqual(calls, ["web-ai-universal"], "open circuit skips the engine");
 
   current += 1_000;
   calls.length = 0;
   await consume();
-  assert.deepEqual(calls, ["omnichat"]);
+  assert.deepEqual(calls, ["web-ai-browser"]);
   assert.equal(failover.snapshot()[0].circuit.state, "closed", "half-open probe success closes the circuit");
 });
 
 test("abort before start throws cancellation and does not touch circuits", async () => {
-  const adapter = makeAdapter("omnichat", {}, async function* () {
+  const adapter = makeAdapter("web-ai-browser", {}, async function* () {
     yield { type: "text.delta", text: "x" };
   });
-  const health = createFallbackHealthManager({ engines: { omnichat: async () => [] } });
-  await health.check("omnichat");
-  const failover = createFailoverManager({ adapters: { omnichat: adapter }, healthManager: health });
+  const health = createFallbackHealthManager({ engines: { "web-ai-browser": async () => [] } });
+  await health.check("web-ai-browser");
+  const failover = createFailoverManager({ adapters: { "web-ai-browser": adapter }, healthManager: health });
   const controller = new AbortController();
   controller.abort();
   await assert.rejects(async () => {
@@ -326,11 +326,11 @@ test("abort before start throws cancellation and does not touch circuits", async
 
 test("manager validates adapters, capabilities and engine order", () => {
   assert.throws(
-    () => createFailoverManager({ adapters: { unknown: makeAdapter("omnichat") } }),
+    () => createFailoverManager({ adapters: { unknown: makeAdapter("web-ai-browser") } }),
     (error) => error.code === ERROR_CODES.INVALID_CONTRACT,
   );
   assert.throws(
-    () => createFailoverManager({ adapters: { omnichat: makeAdapter("omnichat") }, engineOrder: [] }),
+    () => createFailoverManager({ adapters: { "web-ai-browser": makeAdapter("web-ai-browser") }, engineOrder: [] }),
     (error) => error.code === ERROR_CODES.INVALID_CONTRACT,
   );
 });

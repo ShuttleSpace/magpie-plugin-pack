@@ -377,3 +377,22 @@ Verification: 4/4 Stage 6.3 tests, 523/523 Nest tests, 27/27 channel smoke; real
 | `docs/browser-runtime/IMPLEMENTATION-STATUS.md`, `PATCH_MANIFEST.md` | Target repo docs | Updated | Stage 6.4 status |
 
 Verification: 10/10 Stage 6.4 tests, 533/533 Nest tests, 27/27 channel smoke. No dependencies/lockfiles changed; no 27-channel files touched; no Host patches touched; no real fallback engine processes started.
+
+
+## Stage 6.2/6.3 rework (Nest-native web AI browser fallback, 2026-12-22)
+
+Owner correction (m16752): fallback migrates browser/web-AI interaction capability instead of embedding/copying OmniChat or Universal Web API projects.
+
+| File | Change |
+|---|---|
+| `plugins/magpie-nest/manager/src/fallback/web-ai-site-profiles.js` | New — Nest-owned site profiles and DOM page scripts |
+| `plugins/magpie-nest/manager/src/fallback/web-ai-browser-engine.js` | New — Stage 5 browser-session-driven web AI engine |
+| `plugins/magpie-nest/manager/src/fallback/web-ai-browser-adapter.js` | New — `web-ai-browser` adapter factory |
+| `plugins/magpie-nest/manager/src/fallback/web-ai-universal-adapter.js` | New — `web-ai-universal` adapter factory (explicit site profile) |
+| `plugins/magpie-nest/manager/src/fallback/process-client.js`, `omnichat-adapter.js`, `universal-web-api-adapter.js` | Removed — external project process shells |
+| `plugins/magpie-nest/manager/src/fallback/contracts.js` | Updated — engine ids |
+| `plugins/magpie-nest/manager/src/browser-runtime/contracts/runtime-errors.js` | Updated — `FALLBACK_LOGIN_REQUIRED` |
+| `plugins/magpie-nest/manager/test/stage6.2-web-ai-browser-adapter.test.mjs`, `stage6.3-web-ai-universal-adapter.test.mjs` | New — 7 tests total; old process tests removed |
+| `docs/browser-runtime/STAGE6.2-*`, `STAGE6.3-*`, `IMPLEMENTATION-STATUS.md`, `PATCH_MANIFEST.md` | Updated |
+
+Verification: 530/530 Nest tests, 27/27 smoke; real site/browser NOT verified.
