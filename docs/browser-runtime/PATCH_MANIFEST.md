@@ -348,3 +348,17 @@ Verification: 7/7 Stage 6.1 tests, 513/513 Nest tests, 27/27 channel smoke. No d
 | `docs/browser-runtime/IMPLEMENTATION-STATUS.md`, `PATCH_MANIFEST.md` | Target repo docs | Updated | Stage 6.2 status |
 
 Verification: 6/6 Stage 6.2 tests, 519/519 Nest tests, 27/27 channel smoke. No dependencies/lockfiles changed; no 27-channel files touched; no Host patches touched.
+
+## Files added/updated in Stage 6.3 (Universal Web API Adapter)
+
+| File | Area | Change | Purpose |
+|---|---|---|---|
+| `plugins/magpie-nest/manager/src/fallback/universal-web-api-adapter.js` | Nest Manager runtime | New | Universal Web API adapter over the Stage 6.2 process client |
+| `plugins/magpie-nest/manager/src/index.js` | Nest Manager runtime | Updated | Re-exports the Universal Web API adapter |
+| `plugins/magpie-nest/manager/test/stage6.3-universal-web-api-adapter.test.mjs` | Nest Manager tests | New | 4 tests |
+| `plugins/magpie-nest/manager/scripts/real-engine-smoke.mjs` | Nest Manager script | New | Operator-run real engine download/install/verify/CDP smoke |
+| `docs/browser-runtime/STAGE6.3-IMPLEMENTATION.md`, `STAGE6.3-TEST-REPORT.md`, `STAGE-REAL-ENGINE-SMOKE-REPORT.md` | Target repo docs | New | Stage 6.3 and real engine smoke reports |
+| `docs/browser-runtime/evidence/stage-real-engines/*.log` | Target repo evidence | New | Real engine download/install/CDP smoke logs |
+| `docs/browser-runtime/IMPLEMENTATION-STATUS.md`, `PATCH_MANIFEST.md` | Target repo docs | Updated | Stage 6.3 status; Workstream A Stage 3.4.5 dropped by owner policy |
+
+Verification: 4/4 Stage 6.3 tests, 523/523 Nest tests, 27/27 channel smoke; real engine smoke (Lightpanda 1.0.10, Obscura 0.2.9) executed on macOS arm64. No dependencies/lockfiles changed; no 27-channel files touched; **no Host patches modified or applied** (owner policy 2026-12-22: Workstream A dropped; patches remain archived only).

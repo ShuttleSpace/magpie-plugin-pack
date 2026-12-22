@@ -27,3 +27,4 @@ export * from "./fallback/provider-capability-mapping.js";
 export * from "./fallback/model-registry.js";
 export * from "./fallback/process-client.js";
 export * from "./fallback/omnichat-adapter.js";
+export * from "./fallback/universal-web-api-adapter.js";

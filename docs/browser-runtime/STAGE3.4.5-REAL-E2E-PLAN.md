@@ -1,3 +1,5 @@
+> **Status update 2026-12-22 (owner decision): Stage 3.4.5 is DROPPED.** The rule “only a Magpie plugin, never modify Magpie source” cannot be broken, so the Host patch integration / patched-Host real E2E described below will not be executed. This plan is retained for history only; real Provider E2E remains NOT VERIFIED. The archived patches are not applied to any Host.
+
 # Stage 3.4.5 — Real Host & Provider E2E Plan
 
 Status: **PLANNING — PREPARATION ONLY (owner-approved 2026-12-22)**. No sub-stage of 3.4.5 has started. Nothing in this plan authorizes connecting to the user's live Magpie Host, a real provider account, or any Host repository.

@@ -1,0 +1,78 @@
+{"engineId":"lightpanda","version":"1.0.10","checksumSource":"local-hash-only","verified":{"ok":true,"engineId":"lightpanda","version":"1.0.10","filesVerified":1,"symlinksVerified":0},"executablePath":"/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/nest-real-engine-store/engines/lightpanda/versions/1.0.10/lightpanda","versionOutput":"1.0.10","exitCode":0}
+{"engineId":"obscura","version":"0.2.9","checksumSource":"publisher","verified":{"ok":true,"engineId":"obscura","version":"0.2.9","filesVerified":2,"symlinksVerified":0},"executablePath":"/var/folders/gd/kplv_kf568q2klrxy2kg_rkw0000gn/T/nest-real-engine-store/engines/obscura/versions/0.2.9/obscura","versionOutput":"obscura 0.2.9","exitCode":0}
+{"engineId":"lightpanda","browser":"Chrome/124.0.6367.29","capabilityCounts":{"supported":4,"unsupported":2,"unknown":11,"not-tested":7},"profile":{"javascript-execution":{"status":"unknown","evidence":"CDP probe error: CDP request failed: BrowserContextNotLoaded","evidenceKind":"probe","probedAt":"2026-12-22T08:27:02.412Z"},"dom-query-mutation":{"status":"unknown","evidence":"CDP probe error: CDP request failed: BrowserContextNotLoaded","evidenceKind":"probe","probedAt":"2026-12-22T08:27:02.412Z"},"css-text-locators":{"status":"unknown","evidence":"CDP probe error: CDP request failed: BrowserContextNotLoaded","evidenceKind":"probe","probedAt":"2026-12-22T08:27:02.412Z"},"navigation-lifecycle-events":{"status":"unknown","evidence":"CDP probe error: CDP request failed: BrowserContextNotLoaded","evidenceKind":"probe","probedAt":"2026-12-22T08:27:02.412Z"},"cookies":{"status":"supported","evidence":"Storage.getCookies returned a cookies array","evidenceKind":"probe","probedAt":"2026-12-22T08:27:02.412Z"},"localstorage":{"status":"unknown","evidence":"CDP probe error: CDP request failed: BrowserContextNotLoaded","evidenceKind":"probe","probedAt":"2026-12-22T08:27:02.412Z"},"sessionstorage":{"status":"unknown","evidence":"CDP probe error: CDP request failed: BrowserContextNotLoaded","evidenceKind":"probe","probedAt":"2026-12-22T08:27:02.412Z"},"indexeddb":{"status":"unknown","evidence":"CDP probe error: CDP request failed: BrowserContextNotLoaded","evidenceKind":"probe","probedAt":"2026-12-22T08:27:02.412Z"},"context-isolation":{"status":"supported","evidence":"Target.createBrowserContext and Target.disposeBrowserContext succeeded","evidenceKind":"probe","probedAt":"2026-12-22T08:27:02.412Z"},"persistent-profile":{"status":"unsupported","evidence":"CDP rejected probe: CDP request failed: 'Browser.getBrowserCommandLine' wasn't found","evidenceKind":"probe","probedAt":"2026-12-22T08:27:02.412Z"},"network-observation":{"status":"supported","evidence":"Network.enable acknowledged and Network.disable cleaned up","evidenceKind":"probe","probedAt":"2026-12-22T08:27:02.412Z"},"request-interception-routing":{"status":"unknown","evidence":"CDP probe error: CDP request failed: BrowserContextNotLoaded","evidenceKind":"probe","probedAt":"2026-12-22T08:27:02.412Z"},"response-body":{"status":"not-tested","evidence":"requires an observed network response; deferred to session/network stage","evidenceKind":null,"probedAt":null},"downloads":{"status":"not-tested","evidence":"requires a browser download event; deferred to session lifecycle","evidenceKind":null,"probedAt":null},"uploads-file-chooser":{"status":"not-tested","evidence":"requires a file chooser interaction; deferred to session lifecycle","evidenceKind":null,"probedAt":null},"screenshots":{"status":"unknown","evidence":"CDP probe error: CDP request failed: BrowserContextNotLoaded","evidenceKind":"probe","probedAt":"2026-12-22T08:27:02.412Z"},"pdf":{"status":"unknown","evidence":"CDP probe error: CDP request failed: BrowserContextNotLoaded","evidenceKind":"probe","probedAt":"2026-12-22T08:27:02.412Z"},"websocket-observation":{"status":"not-tested","evidence":"requires observed WebSocket traffic; deferred to session/network stage","evidenceKind":null,"probedAt":null},"service-workers":{"status":"unsupported","evidence":"CDP rejected probe: CDP request failed: 'ServiceWorker.enable' wasn't found","evidenceKind":"probe","probedAt":"2026-12-22T08:27:02.412Z"},"iframe-interaction":{"status":"not-tested","evidence":"requires a frame target traversal; deferred to session lifecycle","evidenceKind":null,"probedAt":null},"popup-target":{"status":"supported","evidence":"Target.setDiscoverTargets(discover:true) acknowledged and reset to false","evidenceKind":"probe","probedAt":"2026-12-22T08:27:02.412Z"},"dialogs":{"status":"not-tested","evidence":"requires a real JavaScript dialog; deferred to session lifecycle","evidenceKind":null,"probedAt":null},"cancellation":{"status":"unknown","evidence":"CDP probe error: CDP request failed: BrowserContextNotLoaded","evidenceKind":"probe","probedAt":"2026-12-22T08:27:02.412Z"},"process-termination-cleanup":{"status":"not-tested","evidence":"requires a browser process lifecycle; covered by the process manager (Stage 5.1)","evidenceKind":null,"probedAt":null}}}
+{"engineId":"obscura","browser":"Chrome/143.0.0.0","capabilityCounts":{"supported":5,"unsupported":0,"unknown":12,"not-tested":7},"profile":{"javascript-execution":{"status":"unknown","evidence":"CDP probe error: CDP request failed: No page","evidenceKind":"probe","probedAt":"2026-12-22T08:27:02.528Z"},"dom-query-mutation":{"status":"unknown","evidence":"CDP probe error: CDP request failed: No page","evidenceKind":"probe","probedAt":"2026-12-22T08:27:02.528Z"},"css-text-locators":{"status":"unknown","evidence":"CDP probe error: CDP request failed: No page","evidenceKind":"probe","probedAt":"2026-12-22T08:27:02.528Z"},"navigation-lifecycle-events":{"status":"unknown","evidence":"CDP probe error: CDP request failed: No page for session","evidenceKind":"probe","probedAt":"2026-12-22T08:27:02.528Z"},"cookies":{"status":"supported","evidence":"Storage.getCookies returned a cookies array","evidenceKind":"probe","probedAt":"2026-12-22T08:27:02.528Z"},"localstorage":{"status":"unknown","evidence":"CDP probe error: CDP request failed: No page","evidenceKind":"probe","probedAt":"2026-12-22T08:27:02.528Z"},"sessionstorage":{"status":"unknown","evidence":"CDP probe error: CDP request failed: No page","evidenceKind":"probe","probedAt":"2026-12-22T08:27:02.528Z"},"indexeddb":{"status":"unknown","evidence":"CDP probe error: CDP request failed: No page","evidenceKind":"probe","probedAt":"2026-12-22T08:27:02.528Z"},"context-isolation":{"status":"supported","evidence":"Target.createBrowserContext and Target.disposeBrowserContext succeeded","evidenceKind":"probe","probedAt":"2026-12-22T08:27:02.528Z"},"persistent-profile":{"status":"unknown","evidence":"CDP probe error: CDP request failed: Unknown Browser method: getBrowserCommandLine","evidenceKind":"probe","probedAt":"2026-12-22T08:27:02.528Z"},"network-observation":{"status":"supported","evidence":"Network.enable acknowledged and Network.disable cleaned up","evidenceKind":"probe","probedAt":"2026-12-22T08:27:02.528Z"},"request-interception-routing":{"status":"unknown","evidence":"CDP probe error: CDP request failed: No page","evidenceKind":"probe","probedAt":"2026-12-22T08:27:02.528Z"},"response-body":{"status":"not-tested","evidence":"requires an observed network response; deferred to session/network stage","evidenceKind":null,"probedAt":null},"downloads":{"status":"not-tested","evidence":"requires a browser download event; deferred to session lifecycle","evidenceKind":null,"probedAt":null},"uploads-file-chooser":{"status":"not-tested","evidence":"requires a file chooser interaction; deferred to session lifecycle","evidenceKind":null,"probedAt":null},"screenshots":{"status":"unknown","evidence":"CDP probe error: CDP request failed: No page for session","evidenceKind":"probe","probedAt":"2026-12-22T08:27:02.528Z"},"pdf":{"status":"unknown","evidence":"CDP probe error: CDP request failed: No page for session","evidenceKind":"probe","probedAt":"2026-12-22T08:27:02.528Z"},"websocket-observation":{"status":"not-tested","evidence":"requires observed WebSocket traffic; deferred to session/network stage","evidenceKind":null,"probedAt":null},"service-workers":{"status":"supported","evidence":"ServiceWorker.enable acknowledged and ServiceWorker.disable cleaned up","evidenceKind":"probe","probedAt":"2026-12-22T08:27:02.528Z"},"iframe-interaction":{"status":"not-tested","evidence":"requires a frame target traversal; deferred to session lifecycle","evidenceKind":null,"probedAt":null},"popup-target":{"status":"supported","evidence":"Target.setDiscoverTargets(discover:true) acknowledged and reset to false","evidenceKind":"probe","probedAt":"2026-12-22T08:27:02.528Z"},"dialogs":{"status":"not-tested","evidence":"requires a real JavaScript dialog; deferred to session lifecycle","evidenceKind":null,"probedAt":null},"cancellation":{"status":"unknown","evidence":"CDP probe error: CDP request failed: Unknown Runtime method: terminateExecution","evidenceKind":"probe","probedAt":"2026-12-22T08:27:02.528Z"},"process-termination-cleanup":{"status":"not-tested","evidence":"requires a browser process lifecycle; covered by the process manager (Stage 5.1)","evidenceKind":null,"probedAt":null}}}
+{
+  "engines": [
+    {
+      "engineId": "playwright-chromium",
+      "displayName": "Playwright Chromium",
+      "family": "chromium",
+      "management": "managed",
+      "ownership": "managed-runtime-store",
+      "enabled": true,
+      "status": "missing",
+      "version": null,
+      "executablePath": null,
+      "activeVersion": null,
+      "previousVersion": null,
+      "pinnedVersion": null
+    },
+    {
+      "engineId": "chrome-for-testing",
+      "displayName": "Chrome for Testing",
+      "family": "chrome",
+      "management": "managed",
+      "ownership": "managed-runtime-store",
+      "enabled": false,
+      "status": "missing",
+      "version": null,
+      "executablePath": null,
+      "activeVersion": null,
+      "previousVersion": null,
+      "pinnedVersion": null
+    },
+    {
+      "engineId": "system-chrome",
+      "displayName": "Chrome / Chromium (system)",
+      "family": "chrome",
+      "management": "system",
+      "ownership": "system-detected-read-only",
+      "enabled": true,
+      "status": "detected",
+      "version": "159.0.8154.108",
+      "executablePath": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+      "activeVersion": null,
+      "previousVersion": null,
+      "pinnedVersion": null
+    },
+    {
+      "engineId": "lightpanda",
+      "displayName": "Lightpanda",
+      "family": "lightpanda",
+      "management": "managed",
+      "ownership": "managed-runtime-store",
+      "enabled": true,
+      "status": "installed",
+      "version": "1.0.10",
+      "executablePath": null,
+      "activeVersion": "1.0.10",
+      "previousVersion": null,
+      "pinnedVersion": "1.0.10"
+    },
+    {
+      "engineId": "obscura",
+      "displayName": "Obscura",
+      "family": "obscura",
+      "management": "managed",
+      "ownership": "managed-runtime-store",
+      "enabled": true,
+      "status": "installed",
+      "version": "0.2.9",
+      "executablePath": null,
+      "activeVersion": "0.2.9",
+      "previousVersion": null,
+      "pinnedVersion": "0.2.9"
+    }
+  ]
+}
