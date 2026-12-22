@@ -11,6 +11,7 @@ export * from "./browser-runtime/engine-catalog.js";
 export * from "./browser-runtime/zip-archive.js";
 export * from "./browser-runtime/system-detect.js";
 export * from "./browser-runtime/engine-store.js";
+export * from "./browser-runtime/process-manager.js";
 export { DEFAULT_CONFIG } from "./config/defaults.js";
 export { CURRENT_CONFIG_VERSION, cloneDefaults, validateConfig } from "./config/schema.js";
 export { CONFIG_MIGRATIONS, migrateConfig, parseConfig, parseConfigJson } from "./config/migrations.js";

@@ -1,6 +1,6 @@
-# Patch Manifest — Stage 0 + Stage 1 + Stage 2 + Stage 2.1 + Stage 2.1.3 + Stage 3.4 + Stage 4
+# Patch Manifest — Stage 0 + Stage 1 + Stage 2 + Stage 2.1 + Stage 2.1.3 + Stage 3.4 + Stage 4 + Stage 5.1
 
-Status: **Stage 0 audit + Stage 1 contracts/config/pin/transport + Stage 2 Control Center UI (PARTIAL) + Nest Manager UI redesign & typed bridge (UI FROZEN) + Stage 2.1 Host security patch (OWNER REVIEW) + Stage 2.1.1 native Desktop verification PASS + Stage 2.1.2 owner review NO-GO + Stage 2.1.3 Host security remediation APPROVED by owner 2026-12-21 (three-artifact chain, authorized-Fork integration PENDING) + Stage 3.1–3.3 PASS + Stage 3.4.2 APPROVED + Stage 3.4.3 APPROVED + Stage 3.4.4 Mock E2E APPROVED — MOCK E2E ONLY (owner, 2026-12-22); Stage 3.4.5 WAITING on authorized Fork + Stage 4 Browser Engine manifest/installer/store IMPLEMENTED — pending Owner Review**
+Status: **Stage 0 audit + Stage 1 contracts/config/pin/transport + Stage 2 Control Center UI (PARTIAL) + Nest Manager UI redesign & typed bridge (UI FROZEN) + Stage 2.1 Host security patch (OWNER REVIEW) + Stage 2.1.1 native Desktop verification PASS + Stage 2.1.2 owner review NO-GO + Stage 2.1.3 Host security remediation APPROVED by owner 2026-12-21 (three-artifact chain, authorized-Fork integration PENDING) + Stage 3.1–3.3 PASS + Stage 3.4.2 APPROVED + Stage 3.4.3 APPROVED + Stage 3.4.4 Mock E2E APPROVED — MOCK E2E ONLY (owner, 2026-12-22); Stage 3.4.5 WAITING on authorized Fork + Stage 4 APPROVED — ENGINE STORE FOUNDATION (owner, 2026-12-22; real distribution PENDING) + Stage 5 APPROVED TO START (owner, 2026-12-22) + Stage 5.1 Browser Process Manager IMPLEMENTED — pending Owner Review**
 Date: 2026-12-22
 Repository: `magpie-plugin-pack` (local branch `local` @ `967da85d173bf5393de81a745ab6782ef8e0501a`)
 Remotes changed / pushes / PRs / merges / tags: **None**
@@ -173,6 +173,17 @@ The regenerated patch passes both `git apply --check` and `patch -p1 --dry-run` 
 | `plugins/magpie-nest/manager/test/stage4-zip-archive.test.mjs`, `stage4-engine-store.test.mjs` | Nest Manager tests | New | 17 tests (6 ZIP + 11 store) |
 | `docs/browser-runtime/STAGE4-IMPLEMENTATION.md`, `STAGE4-TEST-REPORT.md` | Target repo docs | New | Stage 4 implementation and test report |
 | `docs/browser-runtime/IMPLEMENTATION-STATUS.md`, `PATCH_MANIFEST.md` | Target repo docs | Updated | Stage 4 status and inventory |
+
+## Files added in Stage 5.1 (Browser Process Manager)
+
+| File | Ownership | Change | Reason |
+|---|---|---|---|
+| `plugins/magpie-nest/manager/src/browser-runtime/process-manager.js` | Nest Manager | New | Managed browser process lifecycle: fail-closed launch gates (runtime/policy/artifact trust/install/integrity/limits/profile containment), allowlisted child env, array-arg spawn (`shell:false`), ownership records `0600`, exit/crash monitoring, stop escalation, restart, shutdown, ownership-proven orphan reaping |
+| `plugins/magpie-nest/manager/src/browser-runtime/contracts/runtime-errors.js` | Nest Manager | Updated | Adds `ENGINE_ARTIFACT_UNTRUSTED`, `PROCESS_NOT_FOUND`, `PROCESS_LAUNCH_FAILED`, `PROCESS_LAUNCH_TIMEOUT`, `PROCESS_LIMIT_REACHED`, `PROCESS_STOP_FAILED` |
+| `plugins/magpie-nest/manager/src/index.js` | Nest Manager | Updated | Export block for `process-manager.js` |
+| `plugins/magpie-nest/manager/test/stage5.1-process-manager.test.mjs` | Nest Manager tests | New | 9 tests (env/args, fail-closed gates, synthetic spawn, exit/crash, SIGKILL escalation + restart, profile containment + limits, launch timeout, orphan reaping) |
+| `docs/browser-runtime/STAGE5.1-IMPLEMENTATION.md`, `STAGE5.1-TEST-REPORT.md` | Target repo docs | New | Stage 5.1 implementation and test report |
+| `docs/browser-runtime/IMPLEMENTATION-STATUS.md`, `PATCH_MANIFEST.md` | Target repo docs | Updated | Stage 4 owner approval, Stage 5 approval and Stage 5.1 status |
 
 ## Stage 2.1.3 patch-chain boundaries
 
