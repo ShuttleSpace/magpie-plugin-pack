@@ -147,6 +147,11 @@
       navFaq: 'FAQ',
       navDocs: 'Docs',
       navFeedback: 'Feedback',
+      navSponsor: 'Sponsor',
+      navMore: 'More',
+      navOpen: 'Open navigation menu',
+      navClose: 'Close navigation menu',
+      navTitle: 'Contents',
 
       secTagOverview: 'OVERVIEW',
       secTagPackages: 'PACKAGES',
@@ -164,6 +169,37 @@
       secTagDocs: 'DOCS',
       secTagFeedback: 'FEEDBACK',
       secTagFaq: 'FAQ',
+      secTagSponsor: 'SPONSORSHIP',
+
+      sponsorRibbonTag: 'PARTNER',
+      sponsorRibbonTitle: 'OpenDesign Router',
+      sponsorRibbonText: 'One key for 100+ language, image, video and audio models — unlimited team seats, usage-based budget.',
+      sponsorRibbonCta: 'Why we recommend it',
+      sponsorRibbonBecomeTitle: 'Become a sponsor',
+      sponsorRibbonBecomeText: 'Put your developer tool in front of 27-channel AI power users — clearly labelled, never disguised as editorial.',
+      sponsorRibbonBecomeCta: 'Talk to the maintainer',
+      sponsorRibbonPrev: 'Previous sponsor message',
+      sponsorRibbonNext: 'Next sponsor message',
+      sponsorRibbonDismiss: 'Dismiss sponsor banner',
+
+      sponsorTitle: 'Sponsorship & partners',
+      sponsorLead: 'This project stays free because a few partners cover the unglamorous parts: CI minutes, test devices and the hours spent reproducing issues. We only recommend tools we actually use for AI coding work — and a sponsorship never buys a technical conclusion.',
+      sponsorWhyTitle: 'How we pick a partner',
+      sponsorWhy1: 'We use the product ourselves for at least two weeks before recommending it.',
+      sponsorWhy2: 'It has to help people running several AI agents or channels, not a generic ad network.',
+      sponsorWhy3: 'The recommendation is labelled, dismissible, and every commercial link is marked as sponsored.',
+      sponsorProductTag: 'CURRENT SPONSOR',
+      sponsorProductName: 'OpenDesign Router',
+      sponsorProductLead: 'An AI model gateway for teams that run several coding agents: one account and one API key for 100+ language, image, video and audio models, with shared quota and per-member budgets.',
+      sponsorProductPoint1: '100+ models behind one OpenAI-compatible endpoint, so switching models does not mean juggling keys.',
+      sponsorProductPoint2: 'Unlimited team seats, usage-based billing and per-member budgets instead of per-seat licences.',
+      sponsorProductPoint3: 'Handy when magpie-nest runs many channels and you want one cost line for all of them.',
+      sponsorProductCta: 'Explore OpenDesign Router',
+      sponsorReadmeCta: 'See it in the README',
+      sponsorDisclosure: 'Sponsored link: signing up through it may support this project at no extra cost to you. It does not change the price you pay, and we never see your prompts or usage.',
+      sponsorBecomeTitle: 'Want to sponsor?',
+      sponsorBecomeLead: 'Sponsorship covers CI, test hardware and maintenance time. Tell us what you build and how it helps people running local AI agents.',
+      sponsorBecomeCta: 'Email 2496155694@qq.com',
 
       langLabel: '中文',
       themeDark: 'Dark',
@@ -211,12 +247,20 @@
       filterDirect: 'Client import (3)',
       searchPh: 'Search provider ID, vendor, or model…',
       searchSitePh: 'Search 27 channels, docs, FAQ, changelog, roadmap…',
+      searchOpen: 'Search',
+      searchTitle: 'Site search',
+      searchHint: '↑↓ to move · Enter to open · Esc to close',
+      searchEmptyHint: 'No matches. Try: install, channels, license, sponsor, v0.5.0',
+      searchCount: '{n} results',
+      searchCountOne: '1 result',
       srChannel: 'Channel',
       srFaq: 'FAQ',
       srChangelog: 'Changelog',
       srRoadmap: 'Roadmap',
       srTutorial: 'Tutorial',
       srDoc: 'Doc',
+      srSection: 'Section',
+      srPlugin: 'Package',
       srEmpty: 'No matches. Try a channel ID, version number, or keyword.',
 
       jumpNav: 'Quick jump: back to top / jump to bottom',
@@ -402,6 +446,11 @@
       navFaq: '常见问题',
       navDocs: '文档',
       navFeedback: '留言',
+      navSponsor: '赞助',
+      navMore: '更多',
+      navOpen: '打开导航菜单',
+      navClose: '关闭导航菜单',
+      navTitle: '目录',
 
       secTagOverview: '概览',
       secTagPackages: '插件包',
@@ -417,6 +466,37 @@
       secTagCommunity: '社区',
       secTagTutorial: '使用教程',
       secTagFaq: '常见问题',
+      secTagSponsor: '赞助',
+
+      sponsorRibbonTag: '伙伴',
+      sponsorRibbonTitle: 'OpenDesign Router',
+      sponsorRibbonText: '一把 API Key 接入 100+ 语言、图像、视频与音频模型，团队席位不限、按用量控预算。',
+      sponsorRibbonCta: '看看我们为什么推荐',
+      sponsorRibbonBecomeTitle: '成为赞助商',
+      sponsorRibbonBecomeText: '把你的开发者工具推荐给 27 渠道的 AI 重度用户——明确标注，绝不伪装成正文。',
+      sponsorRibbonBecomeCta: '联系维护者',
+      sponsorRibbonPrev: '上一条赞助信息',
+      sponsorRibbonNext: '下一条赞助信息',
+      sponsorRibbonDismiss: '关闭赞助横幅',
+
+      sponsorTitle: '赞助与伙伴',
+      sponsorLead: '这个项目能一直免费，是因为有伙伴替我们承担了那些不性感的成本：CI 时长、测试设备，以及复现问题的时间。我们只推荐自己在 AI 编码里真的会用的工具，赞助也买不到技术结论。',
+      sponsorWhyTitle: '我们怎么选伙伴',
+      sponsorWhy1: '自己至少用满两周，确认它真的解决问题，才写推荐。',
+      sponsorWhy2: '必须对同时跑多个 AI Agent 或渠道的人有用，而不是通用广告位。',
+      sponsorWhy3: '推荐必须标注、可关闭，所有商业链接都标记为赞助链接。',
+      sponsorProductTag: '当前赞助商',
+      sponsorProductName: 'OpenDesign Router',
+      sponsorProductLead: '面向多 Agent 团队的 AI 模型网关：一个账号、一把 API Key 接入 100+ 语言、图像、视频与音频模型，额度与成员预算统一管理。',
+      sponsorProductPoint1: '100+ 模型统一到一个 OpenAI 兼容端点，换模型不用换一堆 Key。',
+      sponsorProductPoint2: '团队席位不限，按用量计费、按成员设预算，不按人头买席位。',
+      sponsorProductPoint3: '适合 magpie-nest 同时跑很多渠道、想把模型成本收成一条账的场景。',
+      sponsorProductCta: '了解 OpenDesign Router',
+      sponsorReadmeCta: '在 README 中查看',
+      sponsorDisclosure: '赞助链接：通过它注册可能为本项目带来支持，不会增加你的费用；我们也看不到你的提示词与用量。',
+      sponsorBecomeTitle: '想赞助这个项目？',
+      sponsorBecomeLead: '赞助用于 CI、测试硬件与维护时间。告诉我们你做什么、以及它如何帮助本机 AI Agent 用户。',
+      sponsorBecomeCta: '发邮件到 2496155694@qq.com',
 
       langLabel: 'EN',
       themeDark: '暗色',
@@ -464,12 +544,20 @@
       filterDirect: '客户端导入 (3)',
       searchPh: '搜索渠道 ID、厂商或模型名…',
       searchSitePh: '检索 27 家渠道、文档、FAQ、更新日志、路线图…',
+      searchOpen: '搜索',
+      searchTitle: '站内搜索',
+      searchHint: '↑↓ 选择 · Enter 打开 · Esc 关闭',
+      searchEmptyHint: '没有匹配结果，试试：安装、渠道、许可证、赞助、v0.5.0',
+      searchCount: '{n} 条结果',
+      searchCountOne: '1 条结果',
       srChannel: '渠道',
       srFaq: 'FAQ',
       srChangelog: '更新日志',
       srRoadmap: '路线图',
       srTutorial: '教程',
       srDoc: '文档',
+      srSection: '章节',
+      srPlugin: '插件',
       srEmpty: '没有匹配结果，试试渠道 ID、版本号或关键词。',
 
       jumpNav: '快速上到顶 / 快速下到底',
@@ -732,7 +820,13 @@
     if (siteSearchEl) {
       siteSearchEl.placeholder = t.searchSitePh
       siteSearchEl.setAttribute('aria-label', t.searchSitePh)
-      if (siteSearchEl.value.trim()) renderSearchResults(siteSearchEl.value)
+      if (siteSearchEl.value.trim()) renderSearchResults(siteSearchEl.value, 'hero')
+    }
+    const paletteInput = document.getElementById('searchPaletteInput')
+    if (paletteInput) {
+      paletteInput.placeholder = t.searchSitePh
+      paletteInput.setAttribute('aria-label', t.searchSitePh)
+      if (paletteInput.value.trim()) renderSearchResults(paletteInput.value, 'palette')
     }
     const quickJumpEl = document.getElementById('quickJump')
     if (quickJumpEl) quickJumpEl.setAttribute('aria-label', t.jumpNav)
@@ -756,7 +850,7 @@
     grid.innerHTML = PLUGINS.map((p) => {
       const loc = p[state.lang]
       return `
-        <article class="plugin-card">
+        <article class="plugin-card" data-plugin-id="${esc(p.id)}">
           <div class="plugin-card-head">
             <div class="plugin-icon-wrap" aria-hidden="true">${ICONS[p.id] || ''}</div>
             <div class="plugin-title-col">
@@ -1425,6 +1519,62 @@
   let searchIndexCache = { lang: null, items: [] }
   let searchHits = []
   let searchActive = -1
+  // 两处输入共用同一份索引：首屏大搜索框（hero）与顶栏命令面板（palette）
+  const SEARCH_SCOPES = {
+    hero: { input: 'siteSearch', results: 'siteSearchResults' },
+    palette: { input: 'searchPaletteInput', results: 'searchPaletteResults' },
+  }
+  let activeSearchScope = 'hero'
+
+  function searchEls(scope) {
+    const cfg = SEARCH_SCOPES[scope] || SEARCH_SCOPES.hero
+    return { input: document.getElementById(cfg.input), wrap: document.getElementById(cfg.results) }
+  }
+
+  function isTypingTarget(target) {
+    const tag = (target && target.tagName) || ''
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || Boolean(target && target.isContentEditable)
+  }
+
+  // 抽屉关闭钩子：抽屉的 DOM 绑定在 init() 里，模块级函数只能通过钩子调用，
+  // 否则会踩 ReferenceError（openSearchPalette 在模块作用域）
+  let closeNavDrawerHook = null
+
+  function openSearchPalette() {
+    const palette = document.getElementById('searchPalette')
+    if (!palette) return
+    // 抽屉与命令面板都盖住页面，同时开着会互相遮挡（层级 95 vs 90）
+    if (typeof closeNavDrawerHook === 'function') closeNavDrawerHook()
+    palette.hidden = false
+    document.body.classList.add('is-search-open')
+    const toggle = document.getElementById('searchToggle')
+    if (toggle) toggle.setAttribute('aria-expanded', 'true')
+    const input = document.getElementById('searchPaletteInput')
+    if (input) {
+      input.focus()
+      input.select()
+      if (input.value.trim()) renderSearchResults(input.value, 'palette')
+    }
+  }
+
+  function closeSearchPalette() {
+    const palette = document.getElementById('searchPalette')
+    if (palette) palette.hidden = true
+    document.body.classList.remove('is-search-open')
+    const toggle = document.getElementById('searchToggle')
+    if (toggle) toggle.setAttribute('aria-expanded', 'false')
+    const { input, wrap } = searchEls('palette')
+    if (wrap) {
+      wrap.hidden = true
+      wrap.innerHTML = ''
+    }
+    if (input) {
+      input.value = ''
+      input.setAttribute('aria-expanded', 'false')
+    }
+    searchHits = []
+    searchActive = -1
+  }
 
   function buildSearchIndex() {
     const lang = state.lang
@@ -1481,6 +1631,36 @@
         hay: `${step.title || ''} ${step.body || ''} ${step.code || ''}`.toLowerCase(),
       })
     }
+    // 章节锚点：搜「安装 / 许可证 / 赞助」能直接跳到对应章节，而不是只给文档标题
+    const seenSection = new Set()
+    document.querySelectorAll('section[id]').forEach((sec) => {
+      const id = sec.getAttribute('id')
+      if (!id || seenSection.has(id)) return
+      seenSection.add(id)
+      const heading = sec.querySelector('.sec-title, .hero-title, h2, h1')
+      const desc = sec.querySelector('.sec-desc, .hero-lead')
+      const title = heading ? heading.textContent.replace(/§/g, ' ').replace(/\s+/g, ' ').trim() : ''
+      if (!title) return
+      const sub = desc ? desc.textContent.replace(/\s+/g, ' ').trim() : ''
+      items.push({
+        type: 'section',
+        key: id,
+        title,
+        sub,
+        hay: `${id} ${title} ${sub}`.toLowerCase(),
+      })
+    })
+    // 插件包本身也要能被搜到（只搜文档标题会漏掉「鹊巢干什么」这类问题）
+    for (const plugin of PLUGINS) {
+      const loc = plugin[lang] || plugin.en
+      items.push({
+        type: 'plugin',
+        key: plugin.id,
+        title: loc.title,
+        sub: loc.summary,
+        hay: `${plugin.id} ${plugin.en?.title || ''} ${plugin.zh?.title || ''} ${loc.summary || ''} ${(loc.tags || []).join(' ')} ${(loc.highlights || []).join(' ')}`.toLowerCase(),
+      })
+    }
     for (const meta of (DOCS.meta || [])) {
       const body = (DOCS.files && DOCS.files[meta.key]) || ''
       items.push({
@@ -1511,9 +1691,9 @@
     return `${start > 0 ? '…' : ''}${cut}${start + 130 < plain.length ? '…' : ''}`
   }
 
-  function renderSearchResults(query) {
-    const wrap = document.getElementById('siteSearchResults')
-    const input = document.getElementById('siteSearch')
+  function renderSearchResults(query, scope = activeSearchScope) {
+    activeSearchScope = scope
+    const { input, wrap } = searchEls(scope)
     if (!wrap || !input) return
     const q = String(query || '').trim()
     if (!q) {
@@ -1541,11 +1721,13 @@
     const kindLabel = {
       channel: t.srChannel, faq: t.srFaq, changelog: t.srChangelog,
       roadmap: t.srRoadmap, tutorial: t.srTutorial, doc: t.srDoc,
+      section: t.srSection, plugin: t.srPlugin,
     }
     if (!searchHits.length) {
-      wrap.innerHTML = `<p class="sr-empty">${esc(t.srEmpty)}</p>`
+      wrap.innerHTML = `<p class="sr-empty">${esc(t.srEmpty)}</p><p class="sr-empty sr-empty-hint">${esc(t.searchEmptyHint)}</p>`
     } else {
-      wrap.innerHTML = searchHits.map((item, idx) => `
+      const countText = searchHits.length === 1 ? t.searchCountOne : String(t.searchCount).replace('{n}', String(searchHits.length))
+      wrap.innerHTML = `<p class="sr-count mono" aria-live="polite">${esc(countText)}</p>` + searchHits.map((item, idx) => `
         <button type="button" class="sr-item" role="option" data-sr-idx="${idx}" aria-selected="false">
           <span class="sr-kind mono">${esc(kindLabel[item.type] || item.type)}</span>
           <span class="sr-text">
@@ -1558,8 +1740,8 @@
     input.setAttribute('aria-expanded', 'true')
   }
 
-  function updateSearchActive() {
-    const wrap = document.getElementById('siteSearchResults')
+  function updateSearchActive(scope = activeSearchScope) {
+    const { wrap } = searchEls(scope)
     if (!wrap) return
     wrap.querySelectorAll('.sr-item').forEach((el, idx) => {
       const on = idx === searchActive
@@ -1570,15 +1752,16 @@
   }
 
   function clearSiteSearch() {
-    const wrap = document.getElementById('siteSearchResults')
-    const input = document.getElementById('siteSearch')
-    if (wrap) {
-      wrap.hidden = true
-      wrap.innerHTML = ''
-    }
-    if (input) {
-      input.setAttribute('aria-expanded', 'false')
-      input.blur()
+    for (const scope of Object.keys(SEARCH_SCOPES)) {
+      const { input, wrap } = searchEls(scope)
+      if (wrap) {
+        wrap.hidden = true
+        wrap.innerHTML = ''
+      }
+      if (input) {
+        input.setAttribute('aria-expanded', 'false')
+        if (scope === 'hero') input.blur()
+      }
     }
     searchHits = []
     searchActive = -1
@@ -1593,6 +1776,7 @@
   function openSearchHit(item) {
     if (!item) return
     clearSiteSearch()
+    closeSearchPalette()
     if (item.type === 'channel') {
       state.channelFilter = 'all'
       state.channelSearch = item.key
@@ -1635,6 +1819,23 @@
     if (item.type === 'doc') {
       window.location.hash = `docs?doc=${encodeURIComponent(item.key)}`
       openDocReader(item.key)
+      return
+    }
+    if (item.type === 'section') {
+      const el = document.getElementById(item.key)
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        highlightEl(el)
+        try {
+          history.replaceState(null, '', `#${item.key}`)
+        } catch (_) {}
+      }
+      return
+    }
+    if (item.type === 'plugin') {
+      const section = document.getElementById('plugins')
+      if (section) section.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      highlightEl(document.querySelector(`[data-plugin-id="${item.key}"]`) || section)
     }
   }
 
@@ -1721,19 +1922,21 @@
       })
     }
 
-    const siteSearchEl = document.getElementById('siteSearch')
-    const siteSearchResults = document.getElementById('siteSearchResults')
-    if (siteSearchEl) {
-      siteSearchEl.addEventListener('input', () => {
+    // 首屏大搜索框与顶栏命令面板共用一套索引与交互
+    for (const scope of Object.keys(SEARCH_SCOPES)) {
+      const { input, wrap } = searchEls(scope)
+      if (!input || !wrap) continue
+      input.addEventListener('input', () => {
         searchActive = -1
-        renderSearchResults(siteSearchEl.value)
+        renderSearchResults(input.value, scope)
       })
-      siteSearchEl.addEventListener('focus', () => {
-        if (siteSearchEl.value.trim()) renderSearchResults(siteSearchEl.value)
+      input.addEventListener('focus', () => {
+        if (input.value.trim()) renderSearchResults(input.value, scope)
       })
-      siteSearchEl.addEventListener('keydown', (e) => {
+      input.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
-          clearSiteSearch()
+          if (scope === 'palette') closeSearchPalette()
+          else clearSiteSearch()
           return
         }
         if (!searchHits.length) return
@@ -1741,40 +1944,178 @@
           e.preventDefault()
           const delta = e.key === 'ArrowDown' ? 1 : -1
           searchActive = (searchActive + delta + searchHits.length) % searchHits.length
-          updateSearchActive()
+          updateSearchActive(scope)
         } else if (e.key === 'Enter') {
           e.preventDefault()
           openSearchHit(searchHits[searchActive >= 0 ? searchActive : 0])
         }
       })
-    }
-    if (siteSearchResults) {
-      siteSearchResults.addEventListener('click', (e) => {
+      wrap.addEventListener('click', (e) => {
         const btn = e.target && e.target.closest ? e.target.closest('[data-sr-idx]') : null
         if (!btn) return
         openSearchHit(searchHits[Number(btn.getAttribute('data-sr-idx'))])
       })
     }
+
     const siteSearchBox = document.getElementById('siteSearchBox')
     if (siteSearchBox) {
+      // 点首屏搜索框以外的地方收起内联结果（命令面板有自己的遮罩）
       document.addEventListener('click', (e) => {
-        if (!siteSearchBox.contains(e.target)) {
-          const wrap = document.getElementById('siteSearchResults')
-          if (wrap) wrap.hidden = true
-        }
-      })
-      document.addEventListener('keydown', (e) => {
-        const tag = (e.target && e.target.tagName) || ''
-        const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable)
-        if (typing) return
-        const isSlash = e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey
-        const isPalette = (e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === 'k'
-        if (!isSlash && !isPalette) return
-        e.preventDefault()
-        siteSearchEl.focus()
-        siteSearchEl.select()
+        if (siteSearchBox.contains(e.target)) return
+        const palette = document.getElementById('searchPalette')
+        if (palette && !palette.hidden && palette.contains(e.target)) return
+        const { wrap } = searchEls('hero')
+        if (wrap) wrap.hidden = true
       })
     }
+
+    // Ctrl/⌘+K 与 / 直接开命令面板：无论滚到哪都能搜，不用先滚回首屏
+    document.addEventListener('keydown', (e) => {
+      if (isTypingTarget(e.target)) return
+      const isSlash = e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey
+      const isPaletteShortcut = (e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === 'k'
+      if (!isSlash && !isPaletteShortcut) return
+      e.preventDefault()
+      openSearchPalette()
+    })
+
+    const searchToggle = document.getElementById('searchToggle')
+    if (searchToggle) searchToggle.addEventListener('click', () => openSearchPalette())
+    const searchPalette = document.getElementById('searchPalette')
+    if (searchPalette) {
+      searchPalette.addEventListener('click', (e) => {
+        if (e.target && e.target.closest && e.target.closest('[data-search-close]')) closeSearchPalette()
+      })
+    }
+    const searchPaletteClose = document.getElementById('searchPaletteClose')
+    if (searchPaletteClose) searchPaletteClose.addEventListener('click', () => closeSearchPalette())
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return
+      const palette = document.getElementById('searchPalette')
+      if (palette && !palette.hidden) {
+        e.preventDefault()
+        closeSearchPalette()
+      }
+    })
+
+    // ── 顶部导航折叠：桌面「更多」下拉 + 窄屏汉堡抽屉 ─────────────────────
+    // 14 个章节入口不再挤成一行；窄屏改由抽屉列全，不用横向滚动把入口藏掉
+    const navMore = document.getElementById('navMore')
+    const navMoreBtn = document.getElementById('navMoreBtn')
+    const navMorePanel = document.getElementById('navMorePanel')
+    const navToggle = document.getElementById('navToggle')
+    const navDrawer = document.getElementById('navDrawer')
+    const navDrawerList = document.getElementById('navDrawerList')
+    const NAV_COLLAPSE_QUERY = '(min-width: 1121px)'
+
+    function setNavMore(open) {
+      if (!navMoreBtn || !navMorePanel) return
+      navMoreBtn.setAttribute('aria-expanded', String(!!open))
+      navMorePanel.hidden = !open
+    }
+
+    function navMoreIsOpen() {
+      return !!(navMoreBtn && navMoreBtn.getAttribute('aria-expanded') === 'true')
+    }
+
+    // 抽屉内容从 #siteNav 克隆：菜单只有一份数据源，改 HTML 不会漏改抽屉
+    function buildNavDrawer() {
+      if (!navDrawerList) return
+      const links = Array.from(document.querySelectorAll('#siteNav a'))
+      if (!links.length) return
+      const items = links.map((link) => {
+        const clone = link.cloneNode(true)
+        clone.className = 'nav-drawer-link'
+        // 克隆保留 data-i18n，切中英文时抽屉标签自动跟着变
+        const numEl = clone.querySelector('.nav-num')
+        const num = numEl ? numEl.textContent.trim() : ''
+        return { order: parseInt(num, 10) || 0, clone }
+      })
+      // 「更多」里的条目在 DOM 中排在后面，按编号重排回 01…14
+      items.sort((a, b) => a.order - b.order)
+      navDrawerList.replaceChildren(...items.map((item) => item.clone))
+    }
+
+    function openNavDrawer() {
+      if (!navDrawer) return
+      // 命令面板优先级更高，先收起再开抽屉，避免两层遮罩叠在一起
+      closeSearchPalette()
+      buildNavDrawer()
+      setNavMore(false)
+      navDrawer.hidden = false
+      document.body.classList.add('is-nav-open')
+      if (navToggle) navToggle.setAttribute('aria-expanded', 'true')
+      const closeBtn = document.getElementById('navDrawerClose')
+      if (closeBtn) closeBtn.focus({ preventScroll: true })
+    }
+
+    function closeNavDrawer() {
+      if (!navDrawer || navDrawer.hidden) return
+      navDrawer.hidden = true
+      document.body.classList.remove('is-nav-open')
+      if (navToggle) {
+        navToggle.setAttribute('aria-expanded', 'false')
+        navToggle.focus({ preventScroll: true })
+      }
+    }
+
+    if (navToggle) navToggle.addEventListener('click', () => openNavDrawer())
+    closeNavDrawerHook = closeNavDrawer
+    if (navDrawer) {
+      navDrawer.addEventListener('click', (e) => {
+        const target = e.target
+        if (!target || !target.closest) return
+        if (target.closest('[data-nav-close]')) {
+          closeNavDrawer()
+          return
+        }
+        if (target.closest('a')) closeNavDrawer()
+      })
+    }
+    const navDrawerCloseBtn = document.getElementById('navDrawerClose')
+    if (navDrawerCloseBtn) navDrawerCloseBtn.addEventListener('click', () => closeNavDrawer())
+
+    if (navMoreBtn) {
+      navMoreBtn.addEventListener('click', (e) => {
+        e.stopPropagation()
+        setNavMore(!navMoreIsOpen())
+      })
+    }
+    if (navMorePanel) {
+      navMorePanel.addEventListener('click', (e) => {
+        const target = e.target
+        if (target && target.closest && target.closest('a')) setNavMore(false)
+      })
+    }
+    document.addEventListener('click', (e) => {
+      if (!navMoreIsOpen()) return
+      if (navMore && e.target && navMore.contains(e.target)) return
+      setNavMore(false)
+    })
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return
+      if (navMoreIsOpen()) {
+        setNavMore(false)
+        if (navMoreBtn) navMoreBtn.focus({ preventScroll: true })
+        return
+      }
+      const drawer = document.getElementById('navDrawer')
+      if (drawer && !drawer.hidden) {
+        e.preventDefault()
+        closeNavDrawer()
+      }
+    })
+    // 拉宽窗口回到桌面断点时，抽屉的入口已经回到顶栏，收起来避免挡住页面
+    if (typeof window.matchMedia === 'function') {
+      const navWide = window.matchMedia(NAV_COLLAPSE_QUERY)
+      const onNavWide = (e) => {
+        if (e.matches) closeNavDrawer()
+      }
+      if (typeof navWide.addEventListener === 'function') navWide.addEventListener('change', onNavWide)
+      else if (typeof navWide.addListener === 'function') navWide.addListener(onNavWide)
+    }
+
+    buildNavDrawer()
 
     document.querySelectorAll('[data-install-tab]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1899,7 +2240,82 @@
       }
     })
 
+    function initSponsorRibbon() {
+      const ribbon = document.getElementById('sponsorRibbon')
+      if (!ribbon) return
+      const slides = Array.from(ribbon.querySelectorAll('[data-sponsor-slide]'))
+      const prevBtn = document.getElementById('sponsorPrev')
+      const nextBtn = document.getElementById('sponsorNext')
+      const dismissBtn = document.getElementById('sponsorDismiss')
+      const STORAGE_KEY = 'magpie_sponsor_ribbon_dismissed_v1'
+      try {
+        if (window.localStorage && window.localStorage.getItem(STORAGE_KEY) === '1') {
+          ribbon.hidden = true
+          return
+        }
+      } catch (_) {}
+
+      let idx = 0
+      let timer = 0
+      const reduced = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+
+      function show(nextIdx) {
+        if (!slides.length) return
+        idx = ((nextIdx % slides.length) + slides.length) % slides.length
+        slides.forEach((slide, i) => {
+          const active = i === idx
+          slide.hidden = !active
+          slide.classList.toggle('is-active', active)
+        })
+      }
+
+      function stopAuto() {
+        if (timer) {
+          window.clearInterval(timer)
+          timer = 0
+        }
+      }
+
+      function startAuto() {
+        if (reduced || slides.length < 2 || ribbon.hidden) return
+        stopAuto()
+        timer = window.setInterval(() => show(idx + 1), 7000)
+      }
+
+      if (prevBtn) prevBtn.addEventListener('click', () => { show(idx - 1); startAuto() })
+      if (nextBtn) nextBtn.addEventListener('click', () => { show(idx + 1); startAuto() })
+      if (dismissBtn) {
+        dismissBtn.addEventListener('click', () => {
+          stopAuto()
+          ribbon.hidden = true
+          try {
+            if (window.localStorage) window.localStorage.setItem(STORAGE_KEY, '1')
+          } catch (_) {}
+        })
+      }
+      ribbon.addEventListener('mouseenter', stopAuto)
+      ribbon.addEventListener('mouseleave', startAuto)
+      ribbon.addEventListener('focusin', stopAuto)
+      ribbon.addEventListener('focusout', startAuto)
+      show(0)
+      startAuto()
+    }
+
+    initSponsorRibbon()
     renderAll()
+
+    // 可分享的搜索深链：?search=安装 直接打开命令面板并填充关键词
+    try {
+      const deepQuery = new URLSearchParams(window.location.search).get('search')
+      if (deepQuery && deepQuery.trim()) {
+        openSearchPalette()
+        const input = document.getElementById('searchPaletteInput')
+        if (input) {
+          input.value = deepQuery.trim()
+          renderSearchResults(deepQuery.trim(), 'palette')
+        }
+      }
+    } catch (_) {}
   }
 
   if (document.readyState === 'loading') {

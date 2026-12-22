@@ -397,6 +397,10 @@ npm 包（`magpie-nest` / `magpie-hud`）、GitHub Release 四平台离线整包
 - [枫击 MapleStrike](https://github.com/hongmaple0820/maple-strike) · 零外部素材的浏览器战术游戏
 - [Magpie Plugin Pack](https://github.com/hongmaple0820/magpie-plugin-pack) · 本项目：多宿主通用插件套件（鹊巢 27 渠道 + 鹊楼桌面 HUD）
 
+### 🤝 合作伙伴与赞助 / Sponsorship
+
+- **[OpenDesign Router](https://go.open-design.ai/?utm_source=affiliate&utm_medium=creator&utm_campaign=affiliate_evergreen&utm_content=aff_097&ref=899f3749b63f4190961a5d37396e860a)**（赞助链接）：面向多 Agent 团队的统一 AI 模型网关——一把 API Key 接入 100+ 语言、图像、视频与音频模型，团队席位不限、按用量控预算；适合同时运行多个 `magpie-nest` 渠道并希望统一核算成本的场景。通过该链接注册可能为本项目带来维护支持，不增加你的使用费用，我们也无法看到你的提示词或用量。
+
 ### ☕ 自愿赞赏
 
 鹊巢插件包聚合了 **27 家网页版 / IDE AI 渠道（`magpie-nest`）** 与 **本机 AI Coding Agent 原生桌面 HUD + 7 个 MCP 工具（`magpie-hud`）**。如果这套插件为你节省了时间或提升了开发体验，欢迎自愿赞赏支持持续协议维护与社区迭代。

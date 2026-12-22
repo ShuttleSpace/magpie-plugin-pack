@@ -387,6 +387,12 @@ npm 包（`magpie-nest` / `magpie-hud`）、GitHub Release 四平台离线整包
 
 > 📌 打开知识库：[https://my.feishu.cn/wiki/CtlXw9ZXQiDWf6kg8oVcBocfnWb](https://my.feishu.cn/wiki/CtlXw9ZXQiDWf6kg8oVcBocfnWb)
 
+### 🤝 合作伙伴与赞助 / Sponsorship
+
+- **[OpenDesign Router](https://go.open-design.ai/?utm_source=affiliate&utm_medium=creator&utm_campaign=affiliate_evergreen&utm_content=aff_097&ref=899f3749b63f4190961a5d37396e860a)**（赞助链接）：面向多 Agent 团队的统一 AI 模型网关——一把 API Key 接入 100+ 语言、图像、视频与音频模型，团队席位不限、按用量控预算；适合同时运行多个 `magpie-nest` 渠道并希望统一核算成本的场景。通过该链接注册可能为本项目带来维护支持，不增加你的使用费用，我们也无法看到你的提示词或用量。
+
+选伙伴的三条规矩：自己至少用满两周才写推荐；必须真的对同时跑多个 AI Agent 或渠道的人有用；每条商业链接都明确标注、可关闭——赞助买不到技术结论。完整披露见[官网赞助章节](https://magpie-plugin-pack.hongmaple.top/#sponsor)。
+
 ### 🧩 更多产品
 
 更多开源产品、组件与工具，请前往作者官网查看：**[https://scale-os.hongmaple.top/](https://scale-os.hongmaple.top/)**

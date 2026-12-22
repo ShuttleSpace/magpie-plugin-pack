@@ -15,6 +15,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 import { checkDualDeploy, checkSiteLinks } from "./dual-deploy-gate.mjs";
+import { checkSponsorSurface } from "./sponsor-gate.mjs";
+import { checkNavCollapse } from "./nav-gate.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const jsonMode = process.argv.includes("--json");
@@ -205,22 +207,56 @@ check("路线图已完成项已回写，Now 只保留进行中项", () => {
   return "Now = 跨平台与签名离线分发 · 已完成项在 CHANGELOG";
 });
 
-check("官网提供全站检索（纯前端，无外域依赖）", () => {
+check("官网提供全站检索（命令面板 + 首屏双入口，纯前端无外域依赖）", () => {
   const html = read("docs/index.html");
-  for (const id of ["siteSearch", "siteSearchBox", "siteSearchResults"]) {
+  for (const id of [
+    "siteSearch",
+    "siteSearchBox",
+    "siteSearchResults",
+    // 全局命令面板：滚到任意位置都能 Ctrl/⌘+K 或 / 唤起
+    "searchToggle",
+    "searchPalette",
+    "searchPaletteInput",
+    "searchPaletteResults",
+    "searchPaletteClose",
+  ]) {
     assert(html.includes(`id="${id}"`), `index.html 缺少检索节点 id="${id}"`);
   }
   const site = read("docs/site.js");
-  for (const token of ["buildSearchIndex", "renderSearchResults", "openSearchHit", "searchSitePh"]) {
+  for (const token of [
+    "buildSearchIndex",
+    "renderSearchResults",
+    "openSearchHit",
+    "searchSitePh",
+    // 索引必须覆盖章节锚点与插件包，不能只搜文档标题
+    "type: 'section'",
+    "type: 'plugin'",
+    // 快捷键与作用域
+    "openSearchPalette",
+    "closeSearchPalette",
+    "isTypingTarget",
+    "SEARCH_SCOPES",
+  ]) {
     assert(site.includes(token), `site.js 缺少全站检索实现：${token}`);
   }
+  assert(/Search the site|searchOpen/.test(html), "顶栏缺少搜索入口文案");
   const css = read("docs/site.css");
-  for (const cls of [".site-search", ".site-search-input", ".site-search-results", ".sr-item", ".sr-kind"]) {
+  for (const cls of [
+    ".site-search",
+    ".site-search-input",
+    ".site-search-results",
+    ".sr-item",
+    ".sr-kind",
+    ".search-palette",
+    ".search-palette-backdrop",
+    ".search-palette-results",
+    ".sr-count",
+  ]) {
     assert(css.includes(cls), `site.css 缺少检索样式 ${cls}`);
   }
   const externalScripts = (html.match(/<script[^>]+src="(https?:)?\/\//g) || []).length;
   assert(externalScripts === 0, "全站检索不得引入外域脚本");
-  return "渠道 / FAQ / 更新日志 / 路线图 / 教程 / 文档 站内检索";
+  return "渠道 / FAQ / 更新日志 / 路线图 / 教程 / 文档 / 章节 / 插件 + Ctrl K 命令面板";
 });
 
 check("更新日志结构（最新条目 = 当前版本，中英双语）", () => {
@@ -594,13 +630,26 @@ check("双托管入口统一（site-links.js 单一数据源 + 官网页脚双�
   return "docs/site-links.js / 4 份 README / docs/RELEASE.md / index.html footer";
 });
 
-check("开源规范包含 §9 / §10 / §11 / §12 / §13 与 CLI 入口约定", () => {
+check("顶部导航折叠（≤5 直链 + 「更多」下拉 + 窄屏抽屉，不再横向滚动藏入口）", () => {
+  const issues = checkNavCollapse(root);
+  assert(issues.length === 0, `nav 门禁失败：${issues.join("; ")}`);
+  return "docs/index.html / site.css / site.js";
+});
+
+check("赞助与商业推荐披露（#sponsor 章节 + 可关闭横幅 + rel=sponsored + 四份 README 标注）", () => {
+  const issues = checkSponsorSurface(root);
+  assert(issues.length === 0, `sponsor 门禁失败：${issues.join("; ")}`);
+  return "docs/index.html / site.css / site.js / 4 份 README / 规范 §14";
+});
+
+check("开源规范包含 §9 / §10 / §11 / §12 / §13 / §14 与 CLI 入口约定", () => {
   const doc = read("docs/OPEN_SOURCE_GUIDELINES.md");
   assert(/^## 9\. /m.test(doc), "缺少 §9 章节");
   assert(/^## 10\. /m.test(doc), "缺少 §10 章节");
   assert(/^## 11\. /m.test(doc), "缺少 §11 章节");
   assert(/^## 12\. /m.test(doc), "缺少 §12 章节");
   assert(/^## 13\. /m.test(doc), "缺少 §13 章节");
+  assert(/^## 14\. /m.test(doc), "缺少 §14 章节");
   assert(doc.includes("docs/releases.js"), "§9 未约定 docs/releases.js 单一数据源");
   assert(doc.includes("docs/guides.js"), "§11 未约定 docs/guides.js 单一数据源");
   assert(doc.includes("docs/docs-data.js"), "§12 未约定 docs/docs-data.js 站内文档数据");
@@ -612,8 +661,9 @@ check("开源规范包含 §9 / §10 / §11 / §12 / §13 与 CLI 入口约定",
   assert(doc.includes("Cloudflare") && doc.includes("CLOUDFLARE_PAGES_DOMAIN"), "§13 未约定 Cloudflare 部署与域名变量");
   assert(doc.includes("v2.7"), "开源规范版本历史缺少 v2.7");
   assert(doc.includes("v2.9") && doc.includes("双入口统一"), "开源规范缺少 v2.9 双入口统一约定");
+  assert(doc.includes("v2.10") && doc.includes("赞助与商业推荐披露"), "开源规范缺少 v2.10 赞助披露约定");
   assert(doc.includes("magpie-pack"), "§10 未约定统一 CLI");
-  return "v2.9";
+  return "v2.10";
 });
 
 // ── 平台说明文档（各大 Agent 市场清单 + 双语 LISTING）门禁 ──

@@ -94,6 +94,10 @@ A **paid learning community, not a commercial licensing channel**. Exclusive ski
 
 - Open the knowledge base: [https://my.feishu.cn/wiki/CtlXw9ZXQiDWf6kg8oVcBocfnWb](https://my.feishu.cn/wiki/CtlXw9ZXQiDWf6kg8oVcBocfnWb)
 
+### 🤝 Sponsorship & Partners
+
+- **[OpenDesign Router](https://go.open-design.ai/?utm_source=affiliate&utm_medium=creator&utm_campaign=affiliate_evergreen&utm_content=aff_097&ref=899f3749b63f4190961a5d37396e860a)** *(sponsored link)*: an AI model gateway for multi-agent teams — one API key for 100+ language, image, video and audio models with unlimited team seats and usage-based per-member budgets, handy when running many `magpie-nest` channels under one cost line. Signing up through this link may support the project at no extra cost to you; we never see your prompts or usage.
+
 ### 🧩 More Products
 
 - [Memloom](https://github.com/hongmaple0820/memloom) · layered cognition and procedural memory OS

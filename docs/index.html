@@ -44,29 +44,104 @@
         <span class="version-pill" data-version>v0.4.0</span>
       </a>
 
-      <nav class="nav-links" aria-label="Primary Navigation">
+      <nav class="nav-links" id="siteNav" aria-label="Primary Navigation">
         <a href="#top"><span class="nav-num">01</span><span data-i18n="navOverview">Overview</span></a>
         <a href="#plugins"><span class="nav-num">02</span><span data-i18n="navPlugins">Packages</span></a>
-        <a href="#receipt"><span class="nav-num">03</span><span data-i18n="navReceipt">3D Receipt</span></a>
         <a href="#channels"><span class="nav-num">04</span><span data-i18n="navChannels">Channels</span></a>
         <a href="#install"><span class="nav-num">05</span><span data-i18n="navInstall">Install</span></a>
-        <a href="#contributing"><span class="nav-num">06</span><span data-i18n="navContrib">Contributing</span></a>
-        <a href="#roadmap"><span class="nav-num">07</span><span data-i18n="navRoadmap">Roadmap</span></a>
-        <a href="#changelog"><span class="nav-num">08</span><span data-i18n="navChangelog">Changelog</span></a>
-        <a href="#community"><span class="nav-num">09</span><span data-i18n="navCommunity">Community</span></a>
-        <a href="#tutorial"><span class="nav-num">10</span><span data-i18n="navTutorial">Tutorial</span></a>
-        <a href="#faq"><span class="nav-num">11</span><span data-i18n="navFaq">FAQ</span></a>
         <a href="#docs"><span class="nav-num">12</span><span data-i18n="navDocs">Docs</span></a>
-        <a href="#feedback"><span class="nav-num">13</span><span data-i18n="navFeedback">Feedback</span></a>
+        <span class="nav-more" id="navMore">
+          <button class="nav-more-btn" id="navMoreBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="navMorePanel">
+            <span data-i18n="navMore">More</span><span class="nav-more-caret" aria-hidden="true">▾</span>
+          </button>
+          <div class="nav-more-panel" id="navMorePanel" hidden>
+            <a href="#receipt"><span class="nav-num">03</span><span data-i18n="navReceipt">3D Receipt</span></a>
+            <a href="#contributing"><span class="nav-num">06</span><span data-i18n="navContrib">Contributing</span></a>
+            <a href="#roadmap"><span class="nav-num">07</span><span data-i18n="navRoadmap">Roadmap</span></a>
+            <a href="#changelog"><span class="nav-num">08</span><span data-i18n="navChangelog">Changelog</span></a>
+            <a href="#community"><span class="nav-num">09</span><span data-i18n="navCommunity">Community</span></a>
+            <a href="#tutorial"><span class="nav-num">10</span><span data-i18n="navTutorial">Tutorial</span></a>
+            <a href="#faq"><span class="nav-num">11</span><span data-i18n="navFaq">FAQ</span></a>
+            <a href="#feedback"><span class="nav-num">13</span><span data-i18n="navFeedback">Feedback</span></a>
+            <a href="#sponsor"><span class="nav-num">14</span><span data-i18n="navSponsor">Sponsor</span></a>
+          </div>
+        </span>
       </nav>
 
       <div class="header-actions">
+        <button id="navToggle" class="icon-btn nav-toggle" type="button" aria-expanded="false" aria-controls="navDrawer">
+          <span class="nav-toggle-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="sr-only" data-i18n="navOpen">Open navigation menu</span>
+        </button>
+        <button id="searchToggle" class="icon-btn icon-btn-search" type="button" aria-label="Search the site" aria-controls="searchPalette" aria-expanded="false">
+          <span class="mono" aria-hidden="true">⌕</span>
+          <span class="search-open-label" data-i18n="searchOpen">Search</span>
+          <kbd class="search-open-kbd mono" aria-hidden="true">Ctrl K</kbd>
+        </button>
         <button id="langToggle" class="icon-btn" type="button" aria-label="Switch Language">中文</button>
         <button id="themeToggle" class="icon-btn" type="button" aria-label="Toggle Theme">☾ Dark</button>
         <a class="icon-btn icon-btn-ghost" href="https://github.com/hongmaple0820/magpie-plugin-pack" target="_blank" rel="noreferrer noopener">GitHub ↗</a>
       </div>
     </div>
   </header>
+
+  <!-- 窄屏导航抽屉：内容由前端脚本从 #siteNav 克隆，保证与顶部菜单单一数据源 -->
+  <div class="nav-drawer" id="navDrawer" hidden>
+    <div class="nav-drawer-backdrop" data-nav-close></div>
+    <div class="nav-drawer-panel" role="dialog" aria-modal="true" aria-labelledby="navDrawerTitle">
+      <div class="nav-drawer-head">
+        <span class="mono nav-drawer-title" id="navDrawerTitle" data-i18n="navTitle">Contents</span>
+        <button class="nav-drawer-close" id="navDrawerClose" type="button">
+          <span aria-hidden="true">×</span>
+          <span class="sr-only" data-i18n="navClose">Close navigation menu</span>
+        </button>
+      </div>
+      <nav class="nav-drawer-list" id="navDrawerList" aria-label="All sections"></nav>
+    </div>
+  </div>
+
+  <!-- 全局搜索：Ctrl/⌘+K 或 / 打开命令面板，覆盖全站内容（不只是首屏输入框） -->
+  <div class="search-palette" id="searchPalette" hidden>
+    <div class="search-palette-backdrop" data-search-close></div>
+    <div class="search-palette-panel" role="dialog" aria-modal="true" aria-labelledby="searchPaletteLabel">
+      <div class="search-palette-head">
+        <span class="mono search-palette-label" id="searchPaletteLabel" data-i18n="searchTitle">Site search</span>
+        <button class="search-palette-close mono" id="searchPaletteClose" type="button" aria-label="Close search">Esc</button>
+      </div>
+      <div class="site-search site-search-palette">
+        <span class="site-search-icon mono" aria-hidden="true">⌕</span>
+        <input id="searchPaletteInput" class="site-search-input" type="search" autocomplete="off" spellcheck="false"
+          placeholder="Search channels, docs, FAQ, changelog, roadmap, sections" aria-label="Site search"
+          aria-controls="searchPaletteResults" aria-expanded="false" />
+        <div id="searchPaletteResults" class="site-search-results search-palette-results" role="listbox" aria-label="Search results" hidden></div>
+      </div>
+      <p class="search-palette-hint" data-i18n="searchHint">↑↓ to move · Enter to open · Esc to close</p>
+    </div>
+  </div>
+
+  <!-- 顶栏下方的伙伴横幅：轮播、可关闭、明确标注，不遮挡导航与主操作 -->
+  <aside class="sponsor-ribbon" id="sponsorRibbon" aria-label="Partner recommendation">
+    <div class="container sponsor-ribbon-inner">
+      <span class="sponsor-ribbon-tag mono" data-i18n="sponsorRibbonTag">PARTNER</span>
+      <div class="sponsor-ribbon-viewport">
+        <a class="sponsor-slide is-active" href="#sponsor" data-sponsor-slide>
+          <strong data-i18n="sponsorRibbonTitle">OpenDesign Router</strong>
+          <span class="sponsor-slide-text" data-i18n="sponsorRibbonText">One key for 100+ language, image, video and audio models — unlimited team seats, usage-based budget.</span>
+          <span class="sponsor-slide-cta" data-i18n="sponsorRibbonCta">Why we recommend it →</span>
+        </a>
+        <a class="sponsor-slide" href="mailto:2496155694@qq.com?subject=Magpie%20Plugin%20Pack%20sponsorship" data-sponsor-slide hidden>
+          <strong data-i18n="sponsorRibbonBecomeTitle">Become a sponsor</strong>
+          <span class="sponsor-slide-text" data-i18n="sponsorRibbonBecomeText">Put your developer tool in front of 27-channel AI power users — clearly labelled, never disguised as editorial.</span>
+          <span class="sponsor-slide-cta" data-i18n="sponsorRibbonBecomeCta">Talk to the maintainer →</span>
+        </a>
+      </div>
+      <div class="sponsor-ribbon-actions">
+        <button type="button" class="sponsor-ribbon-btn" id="sponsorPrev"><span aria-hidden="true">‹</span><span class="sr-only" data-i18n="sponsorRibbonPrev">Previous sponsor message</span></button>
+        <button type="button" class="sponsor-ribbon-btn" id="sponsorNext"><span aria-hidden="true">›</span><span class="sr-only" data-i18n="sponsorRibbonNext">Next sponsor message</span></button>
+        <button type="button" class="sponsor-ribbon-btn" id="sponsorDismiss"><span aria-hidden="true">×</span><span class="sr-only" data-i18n="sponsorRibbonDismiss">Dismiss sponsor banner</span></button>
+      </div>
+    </div>
+  </aside>
 
   <main>
     <!-- ══════════════════════════ 01 / OVERVIEW ══════════════════════════ -->
@@ -723,6 +798,65 @@
       </div>
     </section>
 
+    <!-- ══════════════════════════ 14 / SPONSORSHIP ══════════════════════════ -->
+    <section class="section sponsor-section" id="sponsor">
+      <div class="container">
+        <div class="sec-head">
+          <div class="sec-num mono">14</div>
+          <div class="sec-copy">
+            <h2 class="sec-title"><span class="hash" aria-hidden="true">§</span> <span data-i18n="sponsorTitle">Sponsorship &amp; partners</span></h2>
+            <p class="sec-desc" data-i18n="sponsorLead">
+              This project stays free because a few partners cover the unglamorous parts: CI minutes, test devices and the hours spent reproducing issues. We only recommend tools we actually use for AI coding work — and a sponsorship never buys a technical conclusion.
+            </p>
+          </div>
+          <div class="sec-tag mono" data-i18n="secTagSponsor">SPONSORSHIP</div>
+        </div>
+
+        <div class="sponsor-grid">
+          <article class="panel sponsor-card">
+            <div class="panel-head">
+              <span class="panel-code mono" data-i18n="sponsorProductTag">CURRENT SPONSOR</span>
+              <h3 data-i18n="sponsorProductName">OpenDesign Router</h3>
+            </div>
+            <p class="sponsor-product-lead" data-i18n="sponsorProductLead">
+              An AI model gateway for teams that run several coding agents: one account and one API key for 100+ language, image, video and audio models, with shared quota and per-member budgets.
+            </p>
+            <ul class="sponsor-points">
+              <li data-i18n="sponsorProductPoint1">100+ models behind one OpenAI-compatible endpoint, so switching models does not mean juggling keys.</li>
+              <li data-i18n="sponsorProductPoint2">Unlimited team seats, usage-based billing and per-member budgets instead of per-seat licences.</li>
+              <li data-i18n="sponsorProductPoint3">Handy when magpie-nest runs many channels and you want one cost line for all of them.</li>
+            </ul>
+            <div class="sponsor-card-actions">
+              <a class="btn btn-primary" href="https://go.open-design.ai/?utm_source=affiliate&amp;utm_medium=creator&amp;utm_campaign=affiliate_evergreen&amp;utm_content=aff_097&amp;ref=899f3749b63f4190961a5d37396e860a" target="_blank" rel="sponsored noopener noreferrer">
+                <span data-i18n="sponsorProductCta">Explore OpenDesign Router</span><span class="btn-arrow" aria-hidden="true">↗</span>
+              </a>
+              <a class="btn btn-secondary btn-sm" href="#docs?doc=readme" data-i18n="sponsorReadmeCta">See it in the README</a>
+            </div>
+            <p class="sponsor-disclosure" data-i18n="sponsorDisclosure">
+              Sponsored link: signing up through it may support this project at no extra cost to you. It does not change the price you pay, and we never see your prompts or usage.
+            </p>
+          </article>
+
+          <aside class="panel sponsor-side">
+            <div class="panel-head">
+              <span class="panel-code mono">14.1</span>
+              <h3 data-i18n="sponsorWhyTitle">How we pick a partner</h3>
+            </div>
+            <ul class="sponsor-rules">
+              <li data-i18n="sponsorWhy1">We use the product ourselves for at least two weeks before recommending it.</li>
+              <li data-i18n="sponsorWhy2">It has to help people running several AI agents or channels, not a generic ad network.</li>
+              <li data-i18n="sponsorWhy3">The recommendation is labelled, dismissible, and every commercial link is marked as sponsored.</li>
+            </ul>
+            <div class="sponsor-become">
+              <h4 data-i18n="sponsorBecomeTitle">Want to sponsor?</h4>
+              <p data-i18n="sponsorBecomeLead">Sponsorship covers CI, test hardware and maintenance time. Tell us what you build and how it helps people running local AI agents.</p>
+              <a class="btn btn-secondary btn-sm" href="mailto:2496155694@qq.com?subject=Magpie%20Plugin%20Pack%20sponsorship" data-i18n="sponsorBecomeCta">Email 2496155694@qq.com</a>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
   <footer class="site-footer">
     <div class="container footer-inner">
       <div class="footer-brand">
@@ -743,6 +877,7 @@
         <a href="#faq">11</a>
         <a href="#docs">12</a>
         <a href="#feedback">13</a>
+        <a href="#sponsor">14</a>
         <span class="footer-sep" aria-hidden="true">·</span>
         <a href="https://scale-os.hongmaple.top/" target="_blank" rel="noreferrer noopener">Website</a>
         <a href="https://my.feishu.cn/wiki/CtlXw9ZXQiDWf6kg8oVcBocfnWb" target="_blank" rel="noreferrer noopener" data-i18n="footerKb">Knowledge Base</a>

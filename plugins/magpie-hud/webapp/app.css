@@ -14,6 +14,214 @@ html, body {
 
 h1, h2, h3 { margin: 0; font-weight: 650; letter-spacing: -0.015em; }
 
+/* ── 开机加载动画（boot.mjs 控制进度与退出）────────────────
+ * 纯 CSS 负责视觉，JS 只推进度、跳过与切骨架屏；
+ * 动画最短 5 秒，但任何时刻都能跳过，且不会无限遮挡操作。
+ */
+.boot-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background:
+    radial-gradient(1200px 620px at 50% 18%, var(--primary-soft), transparent 62%),
+    var(--bg);
+  transition: opacity 460ms ease, transform 460ms ease;
+}
+.boot-splash.is-leaving {
+  opacity: 0;
+  transform: scale(1.015);
+  pointer-events: none;
+}
+.boot-orbit {
+  position: absolute;
+  width: min(560px, 82vw);
+  aspect-ratio: 1;
+  pointer-events: none;
+  opacity: 0.75;
+}
+.boot-orbit span {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--primary) 16%, transparent);
+  animation: boot-spin 18s linear infinite;
+}
+.boot-orbit span:nth-child(2) {
+  inset: 12%;
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--primary) 22%, transparent);
+  animation-duration: 26s;
+  animation-direction: reverse;
+}
+.boot-orbit span:nth-child(3) {
+  inset: 26%;
+  border: 0;
+  background: radial-gradient(circle at 50% 0, color-mix(in srgb, var(--primary) 26%, transparent), transparent 58%);
+  animation: boot-pulse 4.2s ease-in-out infinite;
+}
+.boot-card {
+  position: relative;
+  width: min(420px, calc(100vw - 48px));
+  padding: 30px 30px 24px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-xl);
+  background: color-mix(in srgb, var(--card) 92%, transparent);
+  box-shadow: 0 26px 70px rgba(0, 0, 0, 0.34);
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  text-align: center;
+  animation: boot-card-in 520ms cubic-bezier(.2, .9, .25, 1) both;
+  backdrop-filter: blur(10px);
+}
+.boot-mark {
+  width: 64px;
+  height: 64px;
+  border-radius: 17px;
+  box-shadow: 0 10px 26px color-mix(in srgb, var(--primary) 22%, transparent);
+  animation: boot-float 3.4s ease-in-out infinite;
+}
+.boot-brand { display: grid; gap: 3px; }
+.boot-brand strong { font-size: 20px; letter-spacing: 0.06em; }
+.boot-brand-sub {
+  font: 600 12px/1 var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.boot-phase {
+  margin: 8px 0 0;
+  min-height: 20px;
+  font-size: 12.5px;
+  color: var(--fg-2);
+}
+.boot-track {
+  width: 100%;
+  height: 4px;
+  margin-top: 4px;
+  border-radius: 999px;
+  background: var(--track);
+  overflow: hidden;
+}
+.boot-bar {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  transform: scaleX(0);
+  transform-origin: left center;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--primary) 55%, transparent), var(--primary));
+  transition: transform 160ms linear;
+}
+.boot-foot {
+  width: 100%;
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.boot-pct {
+  font: 600 12px/1 var(--mono);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.boot-skip {
+  appearance: none;
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--fg-2);
+  border-radius: 999px;
+  padding: 7px 13px;
+  font: 600 12px/1 var(--font);
+  cursor: pointer;
+  transition: color 160ms ease, border-color 160ms ease, background 160ms ease;
+}
+.boot-skip:hover,
+.boot-skip:focus-visible {
+  color: var(--primary);
+  border-color: color-mix(in srgb, var(--primary) 55%, transparent);
+  background: var(--primary-soft);
+  outline: none;
+}
+.boot-hint {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+/* 开机期间主壳先隐藏，退出时淡入，避免动画与内容闪断 */
+.shell.is-booting { opacity: 0; }
+.shell.is-ready { opacity: 1; transition: opacity 380ms ease 60ms; }
+
+/* 骨架屏：服务慢时替代空白，首个视图渲染即被替换 */
+.view-skeleton { display: grid; gap: 18px; }
+.skel {
+  background: linear-gradient(100deg, var(--card-2) 20%, var(--card-hover) 40%, var(--card-2) 60%);
+  background-size: 220% 100%;
+  border-radius: var(--r-md);
+  animation: skel-sweep 1.5s ease-in-out infinite;
+}
+.skel-row { display: grid; gap: 12px; }
+.skel-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.skel-kpi { height: 86px; border-radius: var(--r-lg); }
+.skel-panel {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--card) 70%, transparent);
+}
+.skel-line { height: 12px; }
+.skel-block { height: 168px; border-radius: var(--r-md); }
+.skel-w24 { width: 24%; }
+.skel-w30 { width: 30%; }
+.skel-w55 { width: 55%; }
+.skel-w70 { width: 70%; }
+
+@keyframes boot-spin { to { transform: rotate(360deg); } }
+@keyframes boot-pulse {
+  0%, 100% { opacity: 0.35; transform: scale(0.96); }
+  50% { opacity: 0.8; transform: scale(1.02); }
+}
+@keyframes boot-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+@keyframes boot-card-in {
+  from { opacity: 0; transform: translateY(14px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes skel-sweep {
+  from { background-position: 120% 0; }
+  to { background-position: -60% 0; }
+}
+
+/* 嵌入式 focus 面板：卡片收紧，避免占满宿主可视区 */
+body.slot-mode .boot-card { width: min(360px, calc(100vw - 40px)); padding: 24px 22px 18px; gap: 8px; }
+body.slot-mode .boot-orbit { display: none; }
+body.slot-mode .boot-hint { display: none; }
+body.slot-mode .skel-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+@media (max-width: 640px) {
+  .skel-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .boot-card { padding: 24px 20px 18px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boot-orbit,
+  .boot-orbit span,
+  .boot-mark { animation: none; }
+  .boot-splash,
+  .boot-card,
+  .skel { animation: none; transition: none; }
+}
+
 /* ── 主壳：左侧导航 + 右侧工作区 ─────────────────────────── */
 .shell {
   display: grid;

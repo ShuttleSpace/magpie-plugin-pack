@@ -2,6 +2,7 @@
 // 1. 左侧 6 视图导航（总览 / 会话 / 额度 / 用量与性能 / 消息协作 / 设置）；
 // 2. 彻底修复 Magpie 三个嵌入式面板槽位（#focus=agents | usage | settings）；
 // 3. 统一数据拉取与先写 store 再渲染（杜绝首屏卡片闪现消失竞态）。
+import { bootReady } from "../boot.mjs";
 import { api } from "../shared/api.mjs";
 import { collabApi } from "./collab-api.mjs";
 import { el } from "../shared/components.mjs";
@@ -616,6 +617,9 @@ async function refreshAll() {
         refreshAll();
       }, delay);
     } finally {
+      // 首次数据回来（成功或失败都算）就通知开机动画：5 秒到点后可以安全退场，
+      // 失败时由 banner 接管提示，不会把用户锁在加载层里。
+      bootReady();
       refreshInflight = null;
     }
   })();
