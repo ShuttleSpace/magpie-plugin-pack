@@ -20,6 +20,7 @@ const rootChecks = [
   { label: "site-check (releases/guides · i18n · DOM · 平台文档 · 规范 §9/§11)", cmd: "node scripts/site-check.mjs" },
   { label: "marketplace docs (平台清单 · 双语 LISTING · 截图 · 版本同步)", cmd: "node --test scripts/marketplace.test.mjs" },
   { label: "release + dual-deploy (CI-First · 双托管部署 · Secrets)", cmd: "node --test --test-reporter=spec scripts/release.test.mjs scripts/deploy-site.test.mjs scripts/setup-secrets.test.mjs scripts/dual-deploy-gate.test.mjs" },
+  { label: "sponsorship disclosure (§14 · 赞助章节 · 可关闭横幅 · rel=sponsored)", cmd: "node --test --test-reporter=spec scripts/sponsor-gate.test.mjs" },
   { label: "magpie-pack CLI (品牌横幅 · 非 TTY JSON · 卸载确认 · §10)", cmd: "node --test scripts/magpie-pack.test.mjs" },
   { label: "standalone PC installer builder (Windows/macOS/Linux)", cmd: "node --test scripts/build-standalone.test.mjs" },
 ];

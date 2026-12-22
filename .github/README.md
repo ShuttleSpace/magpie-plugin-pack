@@ -337,6 +337,12 @@ Grow together with serious AI coding developers in **枫琳agent社群** (hosted
 
 > 📌 Open the knowledge base: [https://my.feishu.cn/wiki/CtlXw9ZXQiDWf6kg8oVcBocfnWb](https://my.feishu.cn/wiki/CtlXw9ZXQiDWf6kg8oVcBocfnWb)
 
+### 🤝 Sponsorship & Partners
+
+- **[OpenDesign Router](https://go.open-design.ai/?utm_source=affiliate&utm_medium=creator&utm_campaign=affiliate_evergreen&utm_content=aff_097&ref=899f3749b63f4190961a5d37396e860a)** *(sponsored link)*: an AI model gateway for multi-agent teams — one API key for 100+ language, image, video and audio models with unlimited team seats and usage-based per-member budgets, handy when running many `magpie-nest` channels under one cost line. Signing up through this link may support the project at no extra cost to you; we never see your prompts or usage.
+
+Partner picks follow three rules: we use the product ourselves for at least two weeks, it must genuinely help people running several AI agents or channels, and every commercial link is labelled and dismissible — a sponsorship never buys a technical conclusion. See the [site's sponsorship section](https://magpie-plugin-pack.hongmaple.top/#sponsor) for the full disclosure.
+
 ### 🧩 More Products
 
 More open-source products, components and tools live on the author website: **[https://scale-os.hongmaple.top/](https://scale-os.hongmaple.top/)**

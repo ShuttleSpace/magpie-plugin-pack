@@ -147,6 +147,7 @@
       navFaq: 'FAQ',
       navDocs: 'Docs',
       navFeedback: 'Feedback',
+      navSponsor: 'Sponsor',
 
       secTagOverview: 'OVERVIEW',
       secTagPackages: 'PACKAGES',
@@ -164,6 +165,37 @@
       secTagDocs: 'DOCS',
       secTagFeedback: 'FEEDBACK',
       secTagFaq: 'FAQ',
+      secTagSponsor: 'SPONSORSHIP',
+
+      sponsorRibbonTag: 'PARTNER',
+      sponsorRibbonTitle: 'OpenDesign Router',
+      sponsorRibbonText: 'One key for 100+ language, image, video and audio models — unlimited team seats, usage-based budget.',
+      sponsorRibbonCta: 'Why we recommend it',
+      sponsorRibbonBecomeTitle: 'Become a sponsor',
+      sponsorRibbonBecomeText: 'Put your developer tool in front of 27-channel AI power users — clearly labelled, never disguised as editorial.',
+      sponsorRibbonBecomeCta: 'Talk to the maintainer',
+      sponsorRibbonPrev: 'Previous sponsor message',
+      sponsorRibbonNext: 'Next sponsor message',
+      sponsorRibbonDismiss: 'Dismiss sponsor banner',
+
+      sponsorTitle: 'Sponsorship & partners',
+      sponsorLead: 'This project stays free because a few partners cover the unglamorous parts: CI minutes, test devices and the hours spent reproducing issues. We only recommend tools we actually use for AI coding work — and a sponsorship never buys a technical conclusion.',
+      sponsorWhyTitle: 'How we pick a partner',
+      sponsorWhy1: 'We use the product ourselves for at least two weeks before recommending it.',
+      sponsorWhy2: 'It has to help people running several AI agents or channels, not a generic ad network.',
+      sponsorWhy3: 'The recommendation is labelled, dismissible, and every commercial link is marked as sponsored.',
+      sponsorProductTag: 'CURRENT SPONSOR',
+      sponsorProductName: 'OpenDesign Router',
+      sponsorProductLead: 'An AI model gateway for teams that run several coding agents: one account and one API key for 100+ language, image, video and audio models, with shared quota and per-member budgets.',
+      sponsorProductPoint1: '100+ models behind one OpenAI-compatible endpoint, so switching models does not mean juggling keys.',
+      sponsorProductPoint2: 'Unlimited team seats, usage-based billing and per-member budgets instead of per-seat licences.',
+      sponsorProductPoint3: 'Handy when magpie-nest runs many channels and you want one cost line for all of them.',
+      sponsorProductCta: 'Explore OpenDesign Router',
+      sponsorReadmeCta: 'See it in the README',
+      sponsorDisclosure: 'Sponsored link: signing up through it may support this project at no extra cost to you. It does not change the price you pay, and we never see your prompts or usage.',
+      sponsorBecomeTitle: 'Want to sponsor?',
+      sponsorBecomeLead: 'Sponsorship covers CI, test hardware and maintenance time. Tell us what you build and how it helps people running local AI agents.',
+      sponsorBecomeCta: 'Email 2496155694@qq.com',
 
       langLabel: '中文',
       themeDark: 'Dark',
@@ -402,6 +434,7 @@
       navFaq: '常见问题',
       navDocs: '文档',
       navFeedback: '留言',
+      navSponsor: '赞助',
 
       secTagOverview: '概览',
       secTagPackages: '插件包',
@@ -417,6 +450,37 @@
       secTagCommunity: '社区',
       secTagTutorial: '使用教程',
       secTagFaq: '常见问题',
+      secTagSponsor: '赞助',
+
+      sponsorRibbonTag: '伙伴',
+      sponsorRibbonTitle: 'OpenDesign Router',
+      sponsorRibbonText: '一把 API Key 接入 100+ 语言、图像、视频与音频模型，团队席位不限、按用量控预算。',
+      sponsorRibbonCta: '看看我们为什么推荐',
+      sponsorRibbonBecomeTitle: '成为赞助商',
+      sponsorRibbonBecomeText: '把你的开发者工具推荐给 27 渠道的 AI 重度用户——明确标注，绝不伪装成正文。',
+      sponsorRibbonBecomeCta: '联系维护者',
+      sponsorRibbonPrev: '上一条赞助信息',
+      sponsorRibbonNext: '下一条赞助信息',
+      sponsorRibbonDismiss: '关闭赞助横幅',
+
+      sponsorTitle: '赞助与伙伴',
+      sponsorLead: '这个项目能一直免费，是因为有伙伴替我们承担了那些不性感的成本：CI 时长、测试设备，以及复现问题的时间。我们只推荐自己在 AI 编码里真的会用的工具，赞助也买不到技术结论。',
+      sponsorWhyTitle: '我们怎么选伙伴',
+      sponsorWhy1: '自己至少用满两周，确认它真的解决问题，才写推荐。',
+      sponsorWhy2: '必须对同时跑多个 AI Agent 或渠道的人有用，而不是通用广告位。',
+      sponsorWhy3: '推荐必须标注、可关闭，所有商业链接都标记为赞助链接。',
+      sponsorProductTag: '当前赞助商',
+      sponsorProductName: 'OpenDesign Router',
+      sponsorProductLead: '面向多 Agent 团队的 AI 模型网关：一个账号、一把 API Key 接入 100+ 语言、图像、视频与音频模型，额度与成员预算统一管理。',
+      sponsorProductPoint1: '100+ 模型统一到一个 OpenAI 兼容端点，换模型不用换一堆 Key。',
+      sponsorProductPoint2: '团队席位不限，按用量计费、按成员设预算，不按人头买席位。',
+      sponsorProductPoint3: '适合 magpie-nest 同时跑很多渠道、想把模型成本收成一条账的场景。',
+      sponsorProductCta: '了解 OpenDesign Router',
+      sponsorReadmeCta: '在 README 中查看',
+      sponsorDisclosure: '赞助链接：通过它注册可能为本项目带来支持，不会增加你的费用；我们也看不到你的提示词与用量。',
+      sponsorBecomeTitle: '想赞助这个项目？',
+      sponsorBecomeLead: '赞助用于 CI、测试硬件与维护时间。告诉我们你做什么、以及它如何帮助本机 AI Agent 用户。',
+      sponsorBecomeCta: '发邮件到 2496155694@qq.com',
 
       langLabel: 'EN',
       themeDark: '暗色',
@@ -1899,6 +1963,68 @@
       }
     })
 
+    function initSponsorRibbon() {
+      const ribbon = document.getElementById('sponsorRibbon')
+      if (!ribbon) return
+      const slides = Array.from(ribbon.querySelectorAll('[data-sponsor-slide]'))
+      const prevBtn = document.getElementById('sponsorPrev')
+      const nextBtn = document.getElementById('sponsorNext')
+      const dismissBtn = document.getElementById('sponsorDismiss')
+      const STORAGE_KEY = 'magpie_sponsor_ribbon_dismissed_v1'
+      try {
+        if (window.localStorage && window.localStorage.getItem(STORAGE_KEY) === '1') {
+          ribbon.hidden = true
+          return
+        }
+      } catch (_) {}
+
+      let idx = 0
+      let timer = 0
+      const reduced = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+
+      function show(nextIdx) {
+        if (!slides.length) return
+        idx = ((nextIdx % slides.length) + slides.length) % slides.length
+        slides.forEach((slide, i) => {
+          const active = i === idx
+          slide.hidden = !active
+          slide.classList.toggle('is-active', active)
+        })
+      }
+
+      function stopAuto() {
+        if (timer) {
+          window.clearInterval(timer)
+          timer = 0
+        }
+      }
+
+      function startAuto() {
+        if (reduced || slides.length < 2 || ribbon.hidden) return
+        stopAuto()
+        timer = window.setInterval(() => show(idx + 1), 7000)
+      }
+
+      if (prevBtn) prevBtn.addEventListener('click', () => { show(idx - 1); startAuto() })
+      if (nextBtn) nextBtn.addEventListener('click', () => { show(idx + 1); startAuto() })
+      if (dismissBtn) {
+        dismissBtn.addEventListener('click', () => {
+          stopAuto()
+          ribbon.hidden = true
+          try {
+            if (window.localStorage) window.localStorage.setItem(STORAGE_KEY, '1')
+          } catch (_) {}
+        })
+      }
+      ribbon.addEventListener('mouseenter', stopAuto)
+      ribbon.addEventListener('mouseleave', startAuto)
+      ribbon.addEventListener('focusin', stopAuto)
+      ribbon.addEventListener('focusout', startAuto)
+      show(0)
+      startAuto()
+    }
+
+    initSponsorRibbon()
     renderAll()
   }
 

@@ -1,11 +1,11 @@
 # 鸿枫开源项目规范 / Open Source Guidelines
 
 > **适用范围：** `magpie-plugin-pack`、`dsh-plugin-pack`、`memloom`、`maple-strike` 及其它由鸿枫维护的开源项目。
-> **版本：** v2.9 · 2026-12-21
+> **版本：** v2.10 · 2026-12-22
 > **协议基准：** Community License v2.0 = PolyForm Perimeter License 1.0.1 + Additional Terms（制品免费 / 源码商用付费）。
 > **效力顺序：** 单个项目仓库的 `AGENTS.md`、`README*`、`LICENSE` 与本文冲突时，以项目文件为准，并同步修订本文。旧版本项目文件尚未升级时，仍按其自身版本执行。
 
-这份文档把过去散落在各项目 README、发版清单和长期约定里的规则收拢成一处，供新项目照抄、老项目对照。共 13 项。
+这份文档把过去散落在各项目 README、发版清单和长期约定里的规则收拢成一处，供新项目照抄、老项目对照。共 14 项。
 
 ---
 
@@ -174,8 +174,23 @@
 
 ---
 
+## 14. 赞助与商业推荐披露（Sponsorship & Disclosure）
+
+开源项目要活下来，接受赞助是正常的；但不标注的商业推荐会消耗读者信任。以下规则让「接受赞助」和「说真话」并存。
+
+- **必须披露**：任何带返佣 / 返点 / 分成 / 免费额度的链接，一律视为**商业推荐**，必须①在链接可见文案里写「赞助链接 / sponsored link」，②官网链接加 `rel="sponsored noopener noreferrer"` 与 `target="_blank"`，③紧随其后给出披露段落（是否影响用户付费价格、作者能拿到什么、作者看不到什么）。
+- **不得伪装成正文结论**：赞助位不得出现在「性能对比 / 选型建议 / 评测结论」中当作客观推荐；不得写「我们测过，它最快」这类无法验证的结论；不得用赞助商替换或隐藏真实的负面评价。
+- **独立章节 + 可关闭入口**：官网赞助内容放在独立章节（如 `#sponsor`，编号连续、进入导航与页脚），顶部赞助横幅必须①标明 `PARTNER` / `伙伴` 之类的身份标签，②可关闭且关闭状态写入 `localStorage`，③尊重 `prefers-reduced-motion`（不自动轮播），④不遮挡导航与首屏正文，⑤移动端可换行不溢出。
+- **入选标准要公开**：官网赞助章节必须写明「我们怎么选伙伴」的判定条件（例如：自己长期使用、确实服务多 Agent / 多渠道人群、标注与可关闭），禁止只放 logo 与按钮。
+- **文档侧推荐要克制**：四份 README（`README.md` / `README.en.md` / `.github/README.md` / `.github/README.zh-CN.md`）在「社区 / Community」区放**一条**赞助商推荐，包含：产品一句话定位、与本项目真实相关的使用场景、赞助链接标注、不增加用户费用的说明；禁止多图 banner、禁止「限时优惠」式话术、禁止把赞助商排在作者与许可证信息之前。
+- **赞助商变更与撤下**：结束合作后必须在同一发版内撤下官网横幅、章节卡片与 README 推荐，不得留下失效返佣链接；`site-check` 校验上述锚点、`rel`、披露文案与关闭逻辑存在。
+- **门禁与负向测试**：`scripts/site-check.mjs` 至少校验：`#sponsor` 章节与导航 / 页脚编号存在、赞助链接含 `rel="sponsored"`、披露文案与「如何选伙伴」三条存在、横幅含可关闭按钮与 `localStorage` 记忆、四份 README 均含赞助推荐与「赞助链接」字样；删改任一契约时负向测试必须失败。
+
+---
+
 ## 版本历史
 
+- **v2.10（2026-12-22）**：新增 §14「赞助与商业推荐披露」：商业推荐必须标注赞助链接与 `rel="sponsored"`、官网独立 `#sponsor` 章节 + 可关闭且记住关闭状态的顶部横幅 + 公开入选标准，四份 README 只放一条克制推荐并写明不增加用户费用，合作结束后须同版本撤下，全部纳入 `site-check` 门禁与负向测试。
 - **v2.9（2026-12-21）**：§13 新增「双入口统一与防失联」：GitHub Pages 镜像与 Cloudflare Pages 自定义域名主站须同时展示在四份 README、发版手册与官网页脚，域名由 `docs/site-links.js` 单一数据源维护并纳入 `site-check`；同时修正 Cloudflare 自定义域名改用 REST API 绑定并自动创建 DNS CNAME。
 - **v2.8（2026-12-19）**：`§1` 新增 `§1.1 多位开发者与贡献者展示（Contributors）`：当项目存在 ≥ 2 位开发者/贡献者时，三份 README 与静态官网「社区 / Community」章节均须展示贡献者列表，包含头像、名称与作者个人仓库/主页地址（官网只读拉取配本地静态兜底与头像降级，严禁伪造）。
 - **v2.7（2026-12-18）**：新增 §13「发版部署：CI-First 防线与 GitHub Pages + Cloudflare 双托管」：`release.mjs` 先云端构建并核验 Release 资产再发 npm，`deploy-site.mjs` / `deploy-site.ps1` / `deploy-site.sh` / `scripts/release-both.cmd` 支持双端部署与自定义域名，`setup-secrets.mjs` 加密写入两项 Secrets，Cloudflare Actions 缺 Secrets 硬失败，并纳入 `scripts/site-check.mjs` 的 `dual-deploy` 门禁与负向自测。

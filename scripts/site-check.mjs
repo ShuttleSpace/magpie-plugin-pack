@@ -15,6 +15,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 import { checkDualDeploy, checkSiteLinks } from "./dual-deploy-gate.mjs";
+import { checkSponsorSurface } from "./sponsor-gate.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const jsonMode = process.argv.includes("--json");
@@ -594,13 +595,20 @@ check("双托管入口统一（site-links.js 单一数据源 + 官网页脚双�
   return "docs/site-links.js / 4 份 README / docs/RELEASE.md / index.html footer";
 });
 
-check("开源规范包含 §9 / §10 / §11 / §12 / §13 与 CLI 入口约定", () => {
+check("赞助与商业推荐披露（#sponsor 章节 + 可关闭横幅 + rel=sponsored + 四份 README 标注）", () => {
+  const issues = checkSponsorSurface(root);
+  assert(issues.length === 0, `sponsor 门禁失败：${issues.join("; ")}`);
+  return "docs/index.html / site.css / site.js / 4 份 README / 规范 §14";
+});
+
+check("开源规范包含 §9 / §10 / §11 / §12 / §13 / §14 与 CLI 入口约定", () => {
   const doc = read("docs/OPEN_SOURCE_GUIDELINES.md");
   assert(/^## 9\. /m.test(doc), "缺少 §9 章节");
   assert(/^## 10\. /m.test(doc), "缺少 §10 章节");
   assert(/^## 11\. /m.test(doc), "缺少 §11 章节");
   assert(/^## 12\. /m.test(doc), "缺少 §12 章节");
   assert(/^## 13\. /m.test(doc), "缺少 §13 章节");
+  assert(/^## 14\. /m.test(doc), "缺少 §14 章节");
   assert(doc.includes("docs/releases.js"), "§9 未约定 docs/releases.js 单一数据源");
   assert(doc.includes("docs/guides.js"), "§11 未约定 docs/guides.js 单一数据源");
   assert(doc.includes("docs/docs-data.js"), "§12 未约定 docs/docs-data.js 站内文档数据");
@@ -612,8 +620,9 @@ check("开源规范包含 §9 / §10 / §11 / §12 / §13 与 CLI 入口约定",
   assert(doc.includes("Cloudflare") && doc.includes("CLOUDFLARE_PAGES_DOMAIN"), "§13 未约定 Cloudflare 部署与域名变量");
   assert(doc.includes("v2.7"), "开源规范版本历史缺少 v2.7");
   assert(doc.includes("v2.9") && doc.includes("双入口统一"), "开源规范缺少 v2.9 双入口统一约定");
+  assert(doc.includes("v2.10") && doc.includes("赞助与商业推荐披露"), "开源规范缺少 v2.10 赞助披露约定");
   assert(doc.includes("magpie-pack"), "§10 未约定统一 CLI");
-  return "v2.9";
+  return "v2.10";
 });
 
 // ── 平台说明文档（各大 Agent 市场清单 + 双语 LISTING）门禁 ──
