@@ -25,6 +25,39 @@
   background: transparent !important;
 }
 
+/* 启动呼吸骨架：HUD 是常驻悬浮条，不做 5 秒遮挡，只用一颗药丸提示「正在连接」 */
+#hud-root[data-state="loading"]::before {
+  content: "";
+  display: block;
+  width: 128px;
+  height: 28px;
+  margin: 1px auto;
+  border-radius: 999px;
+  background: rgba(var(--hud-rgb), 0.86);
+  border: 1px solid var(--hud-border);
+  box-shadow: var(--hud-highlight), var(--hud-shadow);
+  animation: hud-boot-breathe 1.5s ease-in-out infinite;
+}
+#hud-root[data-state="loading"]::after {
+  content: "鹊楼 · 连接中";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font: 600 10.5px/1 var(--font);
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  pointer-events: none;
+}
+#hud-root { position: relative; }
+@keyframes hud-boot-breathe {
+  0%, 100% { opacity: 0.55; transform: scaleX(0.96); }
+  50% { opacity: 1; transform: scaleX(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #hud-root[data-state="loading"]::before { animation: none; }
+}
+
 html.notch #hud-root { padding: 0 6px 6px; }
 html.notch.notch-floating #hud-root { padding: 3px; }
 html.vertical #hud-root { padding: 3px; }

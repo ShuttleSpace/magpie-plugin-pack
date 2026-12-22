@@ -25,6 +25,25 @@
   background: transparent !important;
 }
 
+/* 桌宠首帧：渲染前用一枚呼吸鸟蛋占位，避免透明窗口里「什么都没有」 */
+#pet-root[data-mood="idle"]:empty::before {
+  content: "";
+  width: 56px;
+  height: 56px;
+  border-radius: 50% 50% 46% 46%;
+  background: rgba(var(--hud-rgb), 0.75);
+  border: 1px solid var(--hud-border);
+  box-shadow: var(--hud-highlight), var(--hud-shadow);
+  animation: pet-boot-breathe 1.6s ease-in-out infinite;
+}
+@keyframes pet-boot-breathe {
+  0%, 100% { opacity: 0.45; transform: translateY(2px) scale(0.96); }
+  50% { opacity: 0.95; transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #pet-root[data-mood="idle"]:empty::before { animation: none; }
+}
+
 .pet-stage {
   display: flex;
   flex-direction: column;

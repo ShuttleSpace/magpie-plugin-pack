@@ -77,17 +77,32 @@
     paint("未处理的异步错误", String((reason && (reason.stack || reason.message)) || reason || ""));
   });
 
-  // 最后一道：脚本没报错但也没渲染（模块图被别的模块拖死、或 app.js 根本没跑）
+  // 最后一道：脚本没报错但也没渲染（模块图被别的模块拖死、或 app.js 根本没跑）。
+  // 开机动画最短 5 秒、硬上限 9 秒，所以这里等到 10 秒再判定；
+  // 若 10 秒时既无导航也只剩静态骨架屏，说明 app.js 根本没成功挂载，必须给出可见错误。
   window.setTimeout(function () {
     if (shown) return;
+    if (document.getElementById("boot-splash")) return;
     var nav = document.getElementById("sb-nav");
     var body = document.getElementById("view-body");
-    var rendered = (nav && nav.children.length > 0) || (body && body.textContent.trim().length > 0);
+    var hasRealBody = false;
+    if (body) {
+      for (var i = 0; i < body.children.length; i += 1) {
+        if (body.children[i].id !== "view-skeleton") {
+          hasRealBody = true;
+          break;
+        }
+      }
+      if (!hasRealBody && !document.getElementById("view-skeleton") && body.textContent.trim().length > 0) {
+        hasRealBody = true;
+      }
+    }
+    var rendered = (nav && nav.children.length > 0) || hasRealBody;
     if (!rendered) {
       paint(
-        "界面在 6 秒内没有渲染出任何内容（前端脚本未完成加载）",
+        "界面在 10 秒内没有渲染出任何内容（前端脚本未完成加载）",
         "location=" + location.href,
       );
     }
-  }, 6000);
+  }, 10000);
 })();

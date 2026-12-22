@@ -99,6 +99,8 @@ const FILES = {
   // 启动守卫：普通脚本（非 module），专门用来把「模块语法错误 → 整页空白」
   // 变成屏幕上可见的一句话。必须是独立文件：CSP 没有 unsafe-inline。
   "boot-guard.js": "text/javascript; charset=utf-8",
+  // 开机动画控制器：最短 5 秒、可跳过、结束后切骨架屏（模块，由 app.html 直接加载）
+  "boot.mjs": "text/javascript; charset=utf-8",
   "app.css": "text/css; charset=utf-8",
   "notify.mjs": "text/javascript; charset=utf-8",
   "hud.html": "text/html; charset=utf-8",
@@ -1894,8 +1896,8 @@ export function createPageService({ port = 0, engine = null, deckBridge = null, 
           warmupTimer = setTimeout(() => {
             warmupTimer = null;
             if (!server.listening) return;
-            refreshSessions().catch(() => {});
-            refreshQuotas().catch(() => {});
+            if (!sessionsCache) refreshSessions().catch(() => {});
+            if (!quotaCache) refreshQuotas().catch(() => {});
             engine.refreshAgents?.(false)?.catch?.(() => {});
             try { engine.tokenUsage?.("24h", { scope: "all" }); } catch { /* ignore */ }
             probeNetworkEnvironment({ force: false, settings: readSettings() }).catch(() => {});

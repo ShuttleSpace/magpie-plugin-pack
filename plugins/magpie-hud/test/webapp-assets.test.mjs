@@ -88,7 +88,54 @@ test("app.html ships a non-module boot guard so blank pages become a visible mes
   execFileSync(process.execPath, ["--check", join(WEBAPP, "boot-guard.js")], { encoding: "utf8", stdio: "pipe" });
   assert.match(guardSrc, /addEventListener\("error"/, "要抓同步脚本/资源错误");
   assert.match(guardSrc, /unhandledrejection/, "要抓未处理的异步错误");
-  assert.match(guardSrc, /6000/, "要有「N 秒内没渲染」的兜底提示");
+  assert.match(guardSrc, /10000/, "要有「N 秒内没渲染」的兜底提示（需给开机动画留出时间）");
+});
+
+test("app.html ships a skippable >=5s boot animation and a skeleton screen", () => {
+  const html = readFileSync(join(WEBAPP, "app.html"), "utf8");
+  for (const id of ["boot-splash", "boot-phase", "boot-bar", "boot-pct", "boot-skip", "view-skeleton"]) {
+    assert.ok(html.includes(`id="${id}"`), `app.html 缺少开机动画节点 #${id}`);
+  }
+  assert.ok(html.includes('src="boot.mjs"'), "app.html 必须加载 boot.mjs");
+  assert.ok(
+    html.indexOf('src="boot.mjs"') < html.indexOf('src="app.js"'),
+    "boot.mjs 必须先于 app.js，动画才能在首帧出现",
+  );
+  assert.ok(html.includes("跳过动画"), "必须有可点击的跳过入口");
+
+  const boot = readFileSync(join(WEBAPP, "boot.mjs"), "utf8");
+  execFileSync(process.execPath, ["--check", join(WEBAPP, "boot.mjs")], { encoding: "utf8", stdio: "pipe" });
+  assert.match(boot, /MIN_VISIBLE_MS\s*=\s*5200/, "最短展示时间不得少于 5 秒");
+  assert.match(boot, /prefers-reduced-motion/, "必须尊重减少动态效果偏好");
+  assert.match(boot, /export function bootReady/, "必须暴露数据就绪信号");
+  assert.match(boot, /data-boot=|dataset\.boot/, "结束时要标记 boot 状态，供启动守卫判断");
+
+  const css = readFileSync(join(WEBAPP, "app.css"), "utf8");
+  for (const cls of [".boot-splash", ".boot-card", ".boot-track", ".boot-skip", ".view-skeleton", ".skel"]) {
+    assert.ok(css.includes(cls), `app.css 缺少开机动画 / 骨架屏样式 ${cls}`);
+  }
+});
+
+test("page service whitelists the boot animation and host entries paint a veil", async () => {
+  const { createPageService } = await import("../lib/pageservice.mjs");
+  const service = createPageService({ port: 0, engine: null });
+  const port = await service.start();
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/boot.mjs`, { headers: { origin: "null" } });
+    assert.equal(res.status, 200, "白名单没有登记 boot.mjs 的话开机动画会 404");
+    assert.match(res.headers.get("content-type") || "", /javascript/);
+  } finally {
+    await service.stop();
+  }
+
+  const pageDir = join(PLUGIN_ROOT, "page");
+  const veil = readFileSync(join(pageDir, "boot-veil.js"), "utf8");
+  execFileSync(process.execPath, ["--check", join(pageDir, "boot-veil.js")], { encoding: "utf8", stdio: "pipe" });
+  assert.match(veil, /鹊楼正在载入/, "跳转前要有可见提示");
+  for (const name of ["index.html", "panel-agents.html", "panel-usage.html", "panel-settings.html"]) {
+    const html = readFileSync(join(pageDir, name), "utf8");
+    assert.ok(html.includes('src="boot-veil.js"'), `${name} 必须引入 boot-veil.js`);
+  }
 });
 
 test("page service serves boot-guard.js from its static whitelist", async () => {

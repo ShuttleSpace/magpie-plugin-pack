@@ -277,10 +277,13 @@ test("page service caches /api/state scans within TTL", async () => {
   };
   const svc = createPageService({ port: 0, engine });
   const port = await svc.start();
-  const get = () => fetch("http://127.0.0.1:" + port + "/api/state", { headers: { origin: "null" } }).then((r) => r.json());
-  await get(); await get(); await get();
-  assert.equal(scans, 1, "TTL 内只扫一次");
-  await svc.stop();
+  try {
+    const get = () => fetch("http://127.0.0.1:" + port + "/api/state", { headers: { origin: "null" } }).then((r) => r.json());
+    await get(); await get(); await get();
+    assert.equal(scans, 1, "TTL 内只扫一次");
+  } finally {
+    await svc.stop();
+  }
 });
 
 test("startPageService retries EADDRINUSE during host restart and binds once port is released", async () => {

@@ -9,6 +9,25 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
+<!-- 开机动画：最短 5 秒，可跳过；数据就绪或到时后切骨架屏，不做无限遮挡 -->
+<div id="boot-splash" class="boot-splash" role="status" aria-live="polite">
+  <div class="boot-orbit" aria-hidden="true"><span></span><span></span><span></span></div>
+  <div class="boot-card">
+    <img class="boot-mark" src="icon.svg" alt="" width="64" height="64" />
+    <div class="boot-brand">
+      <strong>鹊楼</strong>
+      <span class="boot-brand-sub">MAGPIE HUD · 指挥台</span>
+    </div>
+    <p id="boot-phase" class="boot-phase">正在唤醒本机 Agent…</p>
+    <div class="boot-track" aria-hidden="true"><span id="boot-bar" class="boot-bar"></span></div>
+    <div class="boot-foot">
+      <span id="boot-pct" class="boot-pct">0%</span>
+      <button id="boot-skip" class="boot-skip" type="button">跳过动画 <span aria-hidden="true">→</span></button>
+    </div>
+    <p class="boot-hint">首次启动会扫描本机会话，之后会快很多 · 随时可按 Esc 跳过</p>
+  </div>
+</div>
+
 <div id="shell" class="shell">
   <aside id="sidebar" class="sidebar" aria-label="导航">
     <div class="sb-brand">
@@ -41,13 +60,33 @@
       <div id="view-actions" class="tb-right"></div>
     </header>
     <div id="banner" class="banner" hidden></div>
-    <div id="view-body" class="view-body"></div>
+    <div id="view-body" class="view-body">
+      <!-- 骨架屏：首个视图渲染时由 main.mjs 的 replaceChildren 替换 -->
+      <div id="view-skeleton" class="view-skeleton" aria-hidden="true">
+        <div class="skel-row skel-kpis">
+          <div class="skel skel-kpi"></div>
+          <div class="skel skel-kpi"></div>
+          <div class="skel skel-kpi"></div>
+          <div class="skel skel-kpi"></div>
+        </div>
+        <div class="skel-panel">
+          <div class="skel skel-line skel-w30"></div>
+          <div class="skel skel-line skel-w70"></div>
+          <div class="skel skel-line skel-w55"></div>
+        </div>
+        <div class="skel-panel">
+          <div class="skel skel-line skel-w24"></div>
+          <div class="skel skel-block"></div>
+        </div>
+      </div>
+    </div>
   </main>
 </div>
 
 <div id="toasts" class="toasts" aria-live="polite"></div>
 
 <script src="boot-guard.js"></script>
+<script type="module" src="boot.mjs"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>
