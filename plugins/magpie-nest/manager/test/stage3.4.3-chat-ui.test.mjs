@@ -179,7 +179,7 @@ test("Stage 3.4.3 UI assets expose the chat workspace without inline handlers or
     readFile(path.join(root, "web/app.js"), "utf8"),
     readFile(path.join(root, "web/styles.css"), "utf8"),
   ]);
-  for (const marker of ["chat-view-model.js", "chat-contract.js", "function Chat(", "ChatMessage", "createChatSession", "sendChatMessage", "retry", "parseMarkdown"]) {
+  for (const marker of ["chat-view-model.js", "chat-contract.js", "function Chat(", "ChatMessage", "createChatSession", "sendChatMessage", "retry", "parseMarkdown", "refreshChatSession", "chat-nav", "chat-spinner", "chat-reasoning-hint", "data-q-anchor"]) {
     assert.ok(app.includes(marker), `app.js should contain ${marker}`);
   }
   for (const content of [html, app, css]) {
@@ -188,6 +188,7 @@ test("Stage 3.4.3 UI assets expose the chat workspace without inline handlers or
   assert.equal(/\son[a-z]+\s*=/i.test(html), false, "CSP forbids inline event handlers");
   assert.equal(/["']style["']\s*:/.test(app), false, "app must not create inline style attributes");
   assert.ok(css.includes(".chat-messages"), "chat message styles exist");
+  assert.ok(css.includes(".chat-nav") && css.includes(".chat-spinner") && css.includes(".chat-reasoning-body"), "chat scroll navigation, spinner and reasoning styles exist");
   await withServer(async (server) => {
     const headers = { Host: `127.0.0.1:${server.port}` };
     for (const asset of ["/app.js", "/lib/ui/chat-view-model.js", "/lib/magpie/chat-contract.js", "/lib/magpie-page/chat-service.js"]) {

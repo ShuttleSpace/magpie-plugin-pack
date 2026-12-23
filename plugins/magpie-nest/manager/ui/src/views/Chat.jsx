@@ -18,13 +18,14 @@ function ChatMessage({ message, messageKey, streaming, chat, store }) {
     <article
       className={`chat-message ${role}${message.status ? ` status-${message.status}` : ""}${streaming ? " streaming" : ""}`}
       data-message-key={messageKey}
+      data-q-anchor={role === "user" ? "1" : undefined}
     >
       <div className="chat-message-head">
-        <span className="chat-message-role">{role === "user" ? "你" : "助手"}</span>
-        {providerLabel ? (
+        <span className="chat-message-role">{role === "user" ? "我" : providerLabel ?? "助手"}</span>
+        {path?.id === "fallback" ? (
           <Badge
             text={providerLabel}
-            tone={path.id === "fallback" ? "warn" : "info"}
+            tone="warn"
             title={`执行路径：${path.label}${path.detail ? ` · ${path.detail}` : ""}`}
           />
         ) : null}
@@ -46,14 +47,20 @@ function ChatMessage({ message, messageKey, streaming, chat, store }) {
             {message.reasoning ? (
               <details
                 className="chat-reasoning"
-                open={chat.reasoningOpen.has(messageKey)}
+                open={streaming || chat.reasoningOpen.has(messageKey) ? true : undefined}
                 onToggle={(event) => {
+                  if (streaming) return;
                   const open = event.currentTarget.open;
-                  if (open !== chat.reasoningOpen.has(messageKey)) store.toggleReasoning(messageKey);
+                  if (open !== chat.reasoningOpen.has(messageKey)) store.toggleReasoning(messageKey, open);
                 }}
               >
-                <summary>推理过程（Reasoning）</summary>
-                <pre className="chat-reasoning-text">{message.reasoning}</pre>
+                <summary>
+                  思考过程
+                  <span className="chat-reasoning-hint">{streaming ? "（进行中…）" : "（点击展开）"}</span>
+                </summary>
+                <div className="chat-reasoning-body">
+                  <Markdown text={message.reasoning} />
+                </div>
               </details>
             ) : null}
             {content ? (
@@ -61,7 +68,9 @@ function ChatMessage({ message, messageKey, streaming, chat, store }) {
                 <Markdown text={content} />
               </div>
             ) : streaming ? (
-              <div className="chat-typing">等待响应…</div>
+              <div className="chat-typing" role="status" aria-label="正在生成回复">
+                <span className="chat-spinner" aria-hidden="true" />
+              </div>
             ) : message.toolCalls?.length ? (
               <div className="chat-typing">无文本内容</div>
             ) : null}
@@ -164,6 +173,9 @@ export default function Chat({ store }) {
     { value: "", label: "全部 Nest 渠道" },
     ...nestCatalog.map((provider) => ({ value: provider.id, label: provider.name })),
   ];
+  const providerNameLabel = state.chatProvider
+    ? nestCatalog.find((provider) => provider.id === state.chatProvider)?.name ?? state.chatProvider
+    : "全部 Nest 渠道";
   const modelOptions = [
     { value: "", label: modelIds.length ? "选择模型…" : "暂无可用模型" },
     ...modelIds.map((id) => ({ value: id, label: id })),
@@ -238,12 +250,65 @@ export default function Chat({ store }) {
   const canSend = Boolean(bridge) && !busy && store.canSend({ hasSession, draft, busy });
   const blockedReason = store.sendBlocked({ hasSession, draft, busy });
 
-  useEffect(() => {
+  const inputRef = useRef(null);
+  const totalLen = (
+    (activeSession?.messages ?? []).reduce((sum, m) => sum + (m.content?.length ?? 0) + (m.reasoning?.length ?? 0), 0)
+    + activeOverlay.reduce((sum, m) => sum + (m.content?.length ?? 0) + (m.reasoning?.length ?? 0), 0)
+    + (activeStream?.state ? (activeStream.state.text?.length ?? 0) + (activeStream.state.reasoning?.length ?? 0) : 0)
+  );
+  const sessionMessages = activeSession?.messages ?? null;
+  const NEAR_BOTTOM_PX = 48;
+  const ANCHOR_EPS = 24;
+  const ANCHOR_PAD = 8;
+
+  function scrollMessagesToBottom() {
+    const box = messagesRef.current;
+    if (box) box.scrollTop = box.scrollHeight;
+  }
+  function jumpTo(top) {
+    const box = messagesRef.current;
+    if (box) box.scrollTo({ top, behavior: "smooth" });
+  }
+  function anchorTops() {
+    const box = messagesRef.current;
+    if (!box) return [];
+    const base = box.getBoundingClientRect().top - box.scrollTop;
+    return Array.from(box.querySelectorAll("[data-q-anchor]")).map((node) => node.getBoundingClientRect().top - base);
+  }
+  function goTop() {
+    jumpTo(0);
+  }
+  function goBottom() {
+    const box = messagesRef.current;
+    if (box) jumpTo(box.scrollHeight);
+  }
+  function goPrevQ() {
     const box = messagesRef.current;
     if (!box) return;
-    if (chat.autoScroll) box.scrollTop = box.scrollHeight;
-    else box.scrollTop = chat.scrollTop;
-  });
+    const hit = anchorTops().filter((top) => top < box.scrollTop - ANCHOR_EPS).pop();
+    jumpTo(hit == null ? 0 : hit - ANCHOR_PAD);
+  }
+  function goNextQ() {
+    const box = messagesRef.current;
+    if (!box) return;
+    const hit = anchorTops().find((top) => top > box.scrollTop + ANCHOR_EPS);
+    jumpTo(hit == null ? box.scrollHeight : hit - ANCHOR_PAD);
+  }
+
+  // 切换/刷新/新建会话或回填整段消息 → 重新贴底；流式增量只在贴底状态时跟随。
+  useEffect(() => {
+    if (!chat.autoScroll) store.setAutoScroll(true);
+    scrollMessagesToBottom();
+  }, [activeId, sessionMessages]);
+  useEffect(() => {
+    if (chat.autoScroll) scrollMessagesToBottom();
+  }, [totalLen, chat.autoScroll]);
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 180)}px`;
+  }, [draft]);
 
   const searchValue = chat.search ?? "";
   const filteredSessions = chat.sessions.filter((session) => {
@@ -299,25 +364,6 @@ export default function Chat({ store }) {
           disabled={store.state.chatMode !== "pinned" || eligibleAccounts.length === 0}
           label="置顶账号"
         />
-      </div>
-      <div className="chat-toolbar-actions">
-        <button
-          id="chat-autoscroll"
-          className="button secondary"
-          type="button"
-          title="新消息到达时自动滚动到末尾"
-          onClick={() => {
-            store.setAutoScroll(!chat.autoScroll);
-            chat.scrollTop = Number.POSITIVE_INFINITY;
-          }}
-        >
-          {`自动滚动：${chat.autoScroll ? "开" : "关"}`}
-        </button>
-        {!chat.autoScroll ? (
-          <button className="button secondary" type="button" onClick={() => store.setAutoScroll(true)}>
-            跳到最新
-          </button>
-        ) : null}
       </div>
     </div>
   );
@@ -459,20 +505,27 @@ export default function Chat({ store }) {
     );
   } else {
     body = (
-      <div
-        className="chat-messages"
-        id="chat-messages"
-        role="log"
-        aria-live="polite"
-        ref={messagesRef}
-        onScroll={(event) => {
-          const el = event.currentTarget;
-          const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight <= 24;
-          chat.scrollTop = el.scrollTop;
-          if (atBottom !== chat.autoScroll) store.setAutoScroll(atBottom);
-        }}
-      >
-        {messageNodes}
+      <div className="chat-wrap">
+        <div
+          className="chat-messages"
+          id="chat-messages"
+          role="log"
+          aria-live="polite"
+          ref={messagesRef}
+          onScroll={(event) => {
+            const el = event.currentTarget;
+            const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight <= NEAR_BOTTOM_PX;
+            if (atBottom !== chat.autoScroll) store.setAutoScroll(atBottom);
+          }}
+        >
+          {messageNodes}
+        </div>
+        <div className="chat-nav" role="group" aria-label="消息导航">
+          <button className="chat-nav-btn" type="button" title="回到顶端" aria-label="回到顶端" onClick={goTop}>«</button>
+          <button className="chat-nav-btn" type="button" title="上一个问题" aria-label="上一个问题" onClick={goPrevQ}>‹</button>
+          <button className="chat-nav-btn" type="button" title="下一个问题" aria-label="下一个问题" onClick={goNextQ}>›</button>
+          <button className="chat-nav-btn" type="button" title="回到底部" aria-label="回到底部" onClick={goBottom}>»</button>
+        </div>
       </div>
     );
   }
@@ -494,10 +547,11 @@ export default function Chat({ store }) {
       <div className="composer-box">
         <textarea
           id="chat-input"
-          rows={3}
+          ref={inputRef}
+          rows={2}
           disabled={!bridge}
           value={draft}
-          placeholder={busy ? "正在生成回复…可先输入下一条消息" : "输入消息…（Enter 发送 · Shift+Enter 换行）"}
+          placeholder={busy ? "正在生成回复…可先输入下一条消息" : "输入消息，Enter 发送（Shift+Enter 换行）"}
           aria-label="消息输入"
           onChange={(event) => store.setChatDraft(draftKey, event.target.value)}
           onKeyDown={(event) => {
@@ -544,6 +598,26 @@ export default function Chat({ store }) {
       <div className="chat-shell">
         {history}
         <div className="chat-main">
+          <div className="chat-session-head">
+            <div className="chat-session-title">
+              <strong>{activeSession ? sessionTitle(activeSession, "新对话") : "新对话"}</strong>
+              <span className="chat-session-sub">{providerNameLabel}</span>
+            </div>
+            <div className="chat-session-actions">
+              <button className="button secondary" type="button" disabled={!bridge} onClick={() => store.createChatSession()}>
+                新建会话
+              </button>
+              <button
+                className="button secondary"
+                type="button"
+                disabled={!bridge || !activeSession || busy || chat.refreshingSession}
+                title="重新拉取当前会话的消息"
+                onClick={() => store.refreshChatSession()}
+              >
+                {chat.refreshingSession ? "刷新中…" : "刷新会话"}
+              </button>
+            </div>
+          </div>
           <div className="chat-runtime-strip" id="chat-runtime-strip">
             <Badge
               text={`当前执行路径：${currentPathText}`}

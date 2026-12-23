@@ -82,6 +82,7 @@ export function createNestStore({ storage = getStorage() } = {}) {
       activeId: null,
       activeSession: null,
       loadingSession: false,
+      refreshingSession: false,
       search: "",
       streams: new Map(),
       overlays: new Map(),
@@ -506,10 +507,33 @@ export function createNestStore({ storage = getStorage() } = {}) {
     notify();
   }
 
-  function toggleReasoning(key) {
-    if (state.chat.reasoningOpen.has(key)) state.chat.reasoningOpen.delete(key);
-    else state.chat.reasoningOpen.add(key);
+  function toggleReasoning(key, open) {
+    const next = open === undefined ? !state.chat.reasoningOpen.has(key) : open;
+    if (next) state.chat.reasoningOpen.add(key);
+    else state.chat.reasoningOpen.delete(key);
     notify();
+  }
+
+  async function refreshChatSession() {
+    const conversationId = state.chat.activeId;
+    const chat = state.chat;
+    if (!bridge || !conversationId || !chat.activeSession || chat.refreshingSession) return;
+    if (chat.streams.has(conversationId)) return;
+    chat.refreshingSession = true;
+    notify();
+    try {
+      const loaded = await bridge.chat.getSession(conversationId);
+      if (chat.activeId !== conversationId) return;
+      chat.activeSession = loaded.data;
+      chat.overlays.delete(conversationId);
+      chat.autoScroll = true;
+      applyChatConfig(loaded.data);
+    } catch (error) {
+      notifyToast(error?.safeMessage ?? "刷新会话失败。");
+    } finally {
+      chat.refreshingSession = false;
+      if (state.view === "chat") notify();
+    }
   }
 
   function setAutoScroll(value) {
@@ -566,6 +590,7 @@ export function createNestStore({ storage = getStorage() } = {}) {
     const overlay = chat.overlays.get(conversationId) ?? [];
     const pendingUser = overlay.find((message) => message.role === "user" && message.pending);
     if (entry.state.status === "done") {
+      if (chat.activeId === conversationId) chat.autoScroll = true;
       if (chat.activeId === conversationId && chat.activeSession?.conversationId === conversationId) {
         const messages = [...(chat.activeSession.messages ?? [])];
         if (pendingUser) messages.push({ role: "user", content: pendingUser.content });
@@ -592,6 +617,7 @@ export function createNestStore({ storage = getStorage() } = {}) {
           error: entry.state.error ?? null,
         });
         chat.overlays.set(conversationId, overlay.map((message) => ({ ...message, pending: false, failed: false })));
+        if (chat.activeId === conversationId) chat.autoScroll = true;
         if (chat.activeId === conversationId && chat.activeSession?.conversationId === conversationId && pendingUser) {
           chat.activeSession = {
             ...chat.activeSession,
@@ -811,6 +837,7 @@ export function createNestStore({ storage = getStorage() } = {}) {
     requestDelete,
     setChatDraft,
     toggleReasoning,
+    refreshChatSession,
     setAutoScroll,
     setChatMode,
     setChatPath,

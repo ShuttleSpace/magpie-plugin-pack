@@ -679,17 +679,18 @@ function ChatMessage({ message, messageKey, streaming, chat, store }) {
 	return /* @__PURE__ */ import_jsx_runtime.jsxs("article", {
 		className: `chat-message ${role}${message.status ? ` status-${message.status}` : ""}${streaming ? " streaming" : ""}`,
 		"data-message-key": messageKey,
+		"data-q-anchor": role === "user" ? "1" : void 0,
 		children: [
 			/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 				className: "chat-message-head",
 				children: [
 					/* @__PURE__ */ import_jsx_runtime.jsx("span", {
 						className: "chat-message-role",
-						children: role === "user" ? "你" : "助手"
+						children: role === "user" ? "我" : providerLabel ?? "助手"
 					}),
-					providerLabel ? /* @__PURE__ */ import_jsx_runtime.jsx(Badge, {
+					path?.id === "fallback" ? /* @__PURE__ */ import_jsx_runtime.jsx(Badge, {
 						text: providerLabel,
-						tone: path.id === "fallback" ? "warn" : "info",
+						tone: "warn",
 						title: `执行路径：${path.label}${path.detail ? ` · ${path.detail}` : ""}`
 					}) : null,
 					streaming ? /* @__PURE__ */ import_jsx_runtime.jsx(Badge, {
@@ -732,13 +733,18 @@ function ChatMessage({ message, messageKey, streaming, chat, store }) {
 				}) : /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [
 					message.reasoning ? /* @__PURE__ */ import_jsx_runtime.jsxs("details", {
 						className: "chat-reasoning",
-						open: chat.reasoningOpen.has(messageKey),
+						open: streaming || chat.reasoningOpen.has(messageKey) ? true : void 0,
 						onToggle: (event) => {
-							if (event.currentTarget.open !== chat.reasoningOpen.has(messageKey)) store.toggleReasoning(messageKey);
+							if (streaming) return;
+							const open = event.currentTarget.open;
+							if (open !== chat.reasoningOpen.has(messageKey)) store.toggleReasoning(messageKey, open);
 						},
-						children: [/* @__PURE__ */ import_jsx_runtime.jsx("summary", { children: "推理过程（Reasoning）" }), /* @__PURE__ */ import_jsx_runtime.jsx("pre", {
-							className: "chat-reasoning-text",
-							children: message.reasoning
+						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("summary", { children: ["思考过程", /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+							className: "chat-reasoning-hint",
+							children: streaming ? "（进行中…）" : "（点击展开）"
+						})] }), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+							className: "chat-reasoning-body",
+							children: /* @__PURE__ */ import_jsx_runtime.jsx(Markdown, { text: message.reasoning })
 						})]
 					}) : null,
 					content ? /* @__PURE__ */ import_jsx_runtime.jsx("div", {
@@ -746,7 +752,12 @@ function ChatMessage({ message, messageKey, streaming, chat, store }) {
 						children: /* @__PURE__ */ import_jsx_runtime.jsx(Markdown, { text: content })
 					}) : streaming ? /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 						className: "chat-typing",
-						children: "等待响应…"
+						role: "status",
+						"aria-label": "正在生成回复",
+						children: /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+							className: "chat-spinner",
+							"aria-hidden": "true"
+						})
 					}) : message.toolCalls?.length ? /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 						className: "chat-typing",
 						children: "无文本内容"
@@ -851,6 +862,7 @@ function Chat({ store }) {
 		value: provider.id,
 		label: provider.name
 	}))];
+	const providerNameLabel = state.chatProvider ? nestCatalog.find((provider) => provider.id === state.chatProvider)?.name ?? state.chatProvider : "全部 Nest 渠道";
 	const modelOptions = [{
 		value: "",
 		label: modelIds.length ? "选择模型…" : "暂无可用模型"
@@ -935,21 +947,70 @@ function Chat({ store }) {
 		draft,
 		busy
 	});
-	import_react.useEffect(() => {
+	const inputRef = import_react.useRef(null);
+	const totalLen = (activeSession?.messages ?? []).reduce((sum, m) => sum + (m.content?.length ?? 0) + (m.reasoning?.length ?? 0), 0) + activeOverlay.reduce((sum, m) => sum + (m.content?.length ?? 0) + (m.reasoning?.length ?? 0), 0) + (activeStream?.state ? (activeStream.state.text?.length ?? 0) + (activeStream.state.reasoning?.length ?? 0) : 0);
+	const sessionMessages = activeSession?.messages ?? null;
+	const NEAR_BOTTOM_PX = 48;
+	const ANCHOR_EPS = 24;
+	const ANCHOR_PAD = 8;
+	function scrollMessagesToBottom() {
+		const box = messagesRef.current;
+		if (box) box.scrollTop = box.scrollHeight;
+	}
+	function jumpTo(top) {
+		const box = messagesRef.current;
+		if (box) box.scrollTo({
+			top,
+			behavior: "smooth"
+		});
+	}
+	function anchorTops() {
+		const box = messagesRef.current;
+		if (!box) return [];
+		const base = box.getBoundingClientRect().top - box.scrollTop;
+		return Array.from(box.querySelectorAll("[data-q-anchor]")).map((node) => node.getBoundingClientRect().top - base);
+	}
+	function goTop() {
+		jumpTo(0);
+	}
+	function goBottom() {
+		const box = messagesRef.current;
+		if (box) jumpTo(box.scrollHeight);
+	}
+	function goPrevQ() {
 		const box = messagesRef.current;
 		if (!box) return;
-		if (chat.autoScroll) box.scrollTop = box.scrollHeight;
-		else box.scrollTop = chat.scrollTop;
-	});
+		const hit = anchorTops().filter((top) => top < box.scrollTop - ANCHOR_EPS).pop();
+		jumpTo(hit == null ? 0 : hit - ANCHOR_PAD);
+	}
+	function goNextQ() {
+		const box = messagesRef.current;
+		if (!box) return;
+		const hit = anchorTops().find((top) => top > box.scrollTop + ANCHOR_EPS);
+		jumpTo(hit == null ? box.scrollHeight : hit - ANCHOR_PAD);
+	}
+	import_react.useEffect(() => {
+		if (!chat.autoScroll) store.setAutoScroll(true);
+		scrollMessagesToBottom();
+	}, [activeId, sessionMessages]);
+	import_react.useEffect(() => {
+		if (chat.autoScroll) scrollMessagesToBottom();
+	}, [totalLen, chat.autoScroll]);
+	import_react.useEffect(() => {
+		const el = inputRef.current;
+		if (!el) return;
+		el.style.height = "auto";
+		el.style.height = `${Math.min(el.scrollHeight, 180)}px`;
+	}, [draft]);
 	const searchValue = chat.search ?? "";
 	const filteredSessions = chat.sessions.filter((session) => {
 		if (!searchValue.trim()) return true;
 		const needle = searchValue.trim().toLowerCase();
 		return sessionTitle(session, "新对话").toLowerCase().includes(needle);
 	});
-	const toolbar = /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+	const toolbar = /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 		className: "chat-toolbar",
-		children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+		children: /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 			className: "chat-selects",
 			children: [
 				/* @__PURE__ */ import_jsx_runtime.jsx(Select, {
@@ -1009,25 +1070,7 @@ function Chat({ store }) {
 					label: "置顶账号"
 				})
 			]
-		}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-			className: "chat-toolbar-actions",
-			children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
-				id: "chat-autoscroll",
-				className: "button secondary",
-				type: "button",
-				title: "新消息到达时自动滚动到末尾",
-				onClick: () => {
-					store.setAutoScroll(!chat.autoScroll);
-					chat.scrollTop = Number.POSITIVE_INFINITY;
-				},
-				children: `自动滚动：${chat.autoScroll ? "开" : "关"}`
-			}), !chat.autoScroll ? /* @__PURE__ */ import_jsx_runtime.jsx("button", {
-				className: "button secondary",
-				type: "button",
-				onClick: () => store.setAutoScroll(true),
-				children: "跳到最新"
-			}) : null]
-		})]
+		})
 	});
 	const history = /* @__PURE__ */ import_jsx_runtime.jsxs("aside", {
 		className: "chat-history",
@@ -1180,19 +1223,59 @@ function Chat({ store }) {
 			]
 		})
 	});
-	else body = /* @__PURE__ */ import_jsx_runtime.jsx("div", {
-		className: "chat-messages",
-		id: "chat-messages",
-		role: "log",
-		"aria-live": "polite",
-		ref: messagesRef,
-		onScroll: (event) => {
-			const el = event.currentTarget;
-			const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight <= 24;
-			chat.scrollTop = el.scrollTop;
-			if (atBottom !== chat.autoScroll) store.setAutoScroll(atBottom);
-		},
-		children: messageNodes
+	else body = /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+		className: "chat-wrap",
+		children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
+			className: "chat-messages",
+			id: "chat-messages",
+			role: "log",
+			"aria-live": "polite",
+			ref: messagesRef,
+			onScroll: (event) => {
+				const el = event.currentTarget;
+				const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight <= NEAR_BOTTOM_PX;
+				if (atBottom !== chat.autoScroll) store.setAutoScroll(atBottom);
+			},
+			children: messageNodes
+		}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+			className: "chat-nav",
+			role: "group",
+			"aria-label": "消息导航",
+			children: [
+				/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+					className: "chat-nav-btn",
+					type: "button",
+					title: "回到顶端",
+					"aria-label": "回到顶端",
+					onClick: goTop,
+					children: "«"
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+					className: "chat-nav-btn",
+					type: "button",
+					title: "上一个问题",
+					"aria-label": "上一个问题",
+					onClick: goPrevQ,
+					children: "‹"
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+					className: "chat-nav-btn",
+					type: "button",
+					title: "下一个问题",
+					"aria-label": "下一个问题",
+					onClick: goNextQ,
+					children: "›"
+				}),
+				/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+					className: "chat-nav-btn",
+					type: "button",
+					title: "回到底部",
+					"aria-label": "回到底部",
+					onClick: goBottom,
+					children: "»"
+				})
+			]
+		})]
 	});
 	const retryBanner = retryCandidate ? /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 		className: "chat-retry",
@@ -1213,10 +1296,11 @@ function Chat({ store }) {
 			className: "composer-box",
 			children: [/* @__PURE__ */ import_jsx_runtime.jsx("textarea", {
 				id: "chat-input",
-				rows: 3,
+				ref: inputRef,
+				rows: 2,
 				disabled: !bridge,
 				value: draft,
-				placeholder: busy ? "正在生成回复…可先输入下一条消息" : "输入消息…（Enter 发送 · Shift+Enter 换行）",
+				placeholder: busy ? "正在生成回复…可先输入下一条消息" : "输入消息，Enter 发送（Shift+Enter 换行）",
 				"aria-label": "消息输入",
 				onChange: (event) => store.setChatDraft(draftKey, event.target.value),
 				onKeyDown: (event) => {
@@ -1279,6 +1363,32 @@ function Chat({ store }) {
 			children: [history, /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 				className: "chat-main",
 				children: [
+					/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+						className: "chat-session-head",
+						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "chat-session-title",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx("strong", { children: activeSession ? sessionTitle(activeSession, "新对话") : "新对话" }), /* @__PURE__ */ import_jsx_runtime.jsx("span", {
+								className: "chat-session-sub",
+								children: providerNameLabel
+							})]
+						}), /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+							className: "chat-session-actions",
+							children: [/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								className: "button secondary",
+								type: "button",
+								disabled: !bridge,
+								onClick: () => store.createChatSession(),
+								children: "新建会话"
+							}), /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+								className: "button secondary",
+								type: "button",
+								disabled: !bridge || !activeSession || busy || chat.refreshingSession,
+								title: "重新拉取当前会话的消息",
+								onClick: () => store.refreshChatSession(),
+								children: chat.refreshingSession ? "刷新中…" : "刷新会话"
+							})]
+						})]
+					}),
 					/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 						className: "chat-runtime-strip",
 						id: "chat-runtime-strip",
@@ -2421,6 +2531,7 @@ function createNestStore({ storage = getStorage() } = {}) {
 			activeId: null,
 			activeSession: null,
 			loadingSession: false,
+			refreshingSession: false,
 			search: "",
 			streams: /* @__PURE__ */ new Map(),
 			overlays: /* @__PURE__ */ new Map(),
@@ -2824,10 +2935,31 @@ function createNestStore({ storage = getStorage() } = {}) {
 		state.chat.drafts.set(key, value);
 		notify();
 	}
-	function toggleReasoning(key) {
-		if (state.chat.reasoningOpen.has(key)) state.chat.reasoningOpen.delete(key);
-		else state.chat.reasoningOpen.add(key);
+	function toggleReasoning(key, open) {
+		if (open === void 0 ? !state.chat.reasoningOpen.has(key) : open) state.chat.reasoningOpen.add(key);
+		else state.chat.reasoningOpen.delete(key);
 		notify();
+	}
+	async function refreshChatSession() {
+		const conversationId = state.chat.activeId;
+		const chat = state.chat;
+		if (!bridge || !conversationId || !chat.activeSession || chat.refreshingSession) return;
+		if (chat.streams.has(conversationId)) return;
+		chat.refreshingSession = true;
+		notify();
+		try {
+			const loaded = await bridge.chat.getSession(conversationId);
+			if (chat.activeId !== conversationId) return;
+			chat.activeSession = loaded.data;
+			chat.overlays.delete(conversationId);
+			chat.autoScroll = true;
+			applyChatConfig(loaded.data);
+		} catch (error) {
+			notifyToast(error?.safeMessage ?? "刷新会话失败。");
+		} finally {
+			chat.refreshingSession = false;
+			if (state.view === "chat") notify();
+		}
 	}
 	function setAutoScroll(value) {
 		state.chat.autoScroll = value;
@@ -2877,6 +3009,7 @@ function createNestStore({ storage = getStorage() } = {}) {
 		const overlay = chat.overlays.get(conversationId) ?? [];
 		const pendingUser = overlay.find((message) => message.role === "user" && message.pending);
 		if (entry.state.status === "done") {
+			if (chat.activeId === conversationId) chat.autoScroll = true;
 			if (chat.activeId === conversationId && chat.activeSession?.conversationId === conversationId) {
 				const messages = [...chat.activeSession.messages ?? []];
 				if (pendingUser) messages.push({
@@ -2910,6 +3043,7 @@ function createNestStore({ storage = getStorage() } = {}) {
 					pending: false,
 					failed: false
 				})));
+				if (chat.activeId === conversationId) chat.autoScroll = true;
 				if (chat.activeId === conversationId && chat.activeSession?.conversationId === conversationId && pendingUser) chat.activeSession = {
 					...chat.activeSession,
 					messages: [...chat.activeSession.messages ?? [], {
@@ -3140,6 +3274,7 @@ function createNestStore({ storage = getStorage() } = {}) {
 		requestDelete,
 		setChatDraft,
 		toggleReasoning,
+		refreshChatSession,
 		setAutoScroll,
 		setChatMode,
 		setChatPath,
