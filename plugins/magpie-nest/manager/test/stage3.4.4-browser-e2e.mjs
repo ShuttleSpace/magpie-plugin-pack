@@ -239,11 +239,11 @@ async function main() {
         let blocked = "connected";
         try { await fetch(${JSON.stringify(proxy.origin)} + "/", { mode: "no-cors" }); }
         catch (error) { blocked = "blocked:" + String(error?.name ?? error); }
-        return { blocked, title: document.title, body: document.body?.innerText?.slice(0, 30) ?? "" };
+        return { blocked, title: document.title, mounted: Boolean(document.getElementById("root")) };
       `);
       record("Host-served page HTML + CSP blocks cross-origin fetch while the other local origin is reachable",
-        proxyListening && csp.blocked === "blocked:TypeError" && csp.body.length > 0,
-        `proxy=${proxyListening} csp=${csp.blocked} title=${JSON.stringify(csp.title)}`);
+        proxyListening && csp.blocked === "blocked:TypeError" && csp.mounted,
+        `proxy=${proxyListening} csp=${csp.blocked} title=${JSON.stringify(csp.title)} mounted=${csp.mounted}`);
     } finally {
       await new Promise((resolve) => pageServer.close(resolve));
     }

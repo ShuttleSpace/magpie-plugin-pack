@@ -303,6 +303,6 @@ test("Chat page renders execution path and fallback status from the snapshot", a
   assert.match(app, /describeFallbackStatus\(state\.snapshot\?\.fallback/);
   assert.match(app, /id: "chat-runtime-strip"/);
   assert.match(app, /"chat-path"/);
-  assert.match(app, /executionPath: state\.chatPath/);
+  assert.match(app, /value: state\.chatPath/);
   assert.match(app, /describeExecutionPath\(message\.provider\)/);
 });

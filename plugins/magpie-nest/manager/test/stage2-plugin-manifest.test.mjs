@@ -33,7 +33,10 @@ function rawServer(port, handler) {
 test("manifest declares the manager page, settings switch, icon, read permission and service port", async () => {
   assert.equal(pkg.type, "module");
   assert.equal(pkg.main, "./index.mjs");
-  assert.equal(pkg.files.includes("manager"), true);
+  for (const entry of ["manager/index.mjs", "manager/page", "manager/src", "manager/web"]) {
+    assert.equal(pkg.files.includes(entry), true, `package.json files must include ${entry}`);
+  }
+  assert.equal(pkg.files.some((entry) => entry.includes("/ui")), false, "the Vite ui workspace must not ship in the plugin tarball");
   assert.equal(pkg.magpie.permissions.includes("providers:list"), true);
   assert.equal(pkg.magpie.page.title, "Nest");
   assert.deepEqual(pkg.magpie.page.titles, {
@@ -78,8 +81,10 @@ test("user-visible page and panel names use the localized Nest brand", async () 
   }
   const web = await readFile(path.join(root, "manager/web/index.html"), "utf8");
   assert.match(web, /<title>Nest<\/title>/);
-  assert.match(web, /id="brand-name">Nest</);
-  assert.match(web, /id="crumb-brand">Nest</);
+  const webApp = await readFile(path.join(root, "manager/web/app.js"), "utf8");
+  assert.match(webApp, /id: "brand-name"/);
+  assert.match(webApp, /id: "crumb-brand"/);
+  assert.match(webApp, /function brandName\(/);
 });
 
 test("showTab can be re-enabled from the plugin settings panel while the tab is hidden", async () => {

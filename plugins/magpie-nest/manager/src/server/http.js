@@ -48,6 +48,7 @@ const FIXED_STATIC = Object.freeze({
   "/": "index.html",
   "/index.html": "index.html",
   "/app.js": "app.js",
+  "/app-react.js": "app-react.js",
   "/styles.css": "styles.css",
   "/icon.svg": "icon.svg",
 });

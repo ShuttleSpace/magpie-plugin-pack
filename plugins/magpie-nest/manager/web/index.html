@@ -5,97 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Nest</title>
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <script src="../bridge.js"></script>
+  <script type="module" src="./app.js"></script>
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-  <div class="app">
-    <aside class="sidebar">
-      <div class="brand">
-        <img class="brand-icon" src="./icon.svg" alt="" width="32" height="32">
-        <div>
-          <div class="brand-name" id="brand-name">Nest</div>
-          <div class="brand-sub">MAGPIE CONTROL CENTER</div>
-        </div>
-      </div>
-
-      <div class="nav-label">工作区</div>
-      <nav class="nav-list" aria-label="主导航">
-        <button class="nav-item active" type="button" data-view="overview">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
-          <span class="nav-text">总览</span>
-        </button>
-        <button class="nav-item" type="button" data-view="providers">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.5 2.2 3.8 5 3.8 8s-1.3 5.8-3.8 8c-2.5-2.2-3.8-5-3.8-8S9.5 6.2 12 4Z"/></svg>
-          <span class="nav-text">Providers</span>
-          <span class="nav-count" id="nav-provider-count">—</span>
-        </button>
-        <button class="nav-item" type="button" data-view="chat">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v7A2.5 2.5 0 0 1 17.5 15H10l-4.5 4v-4H6.5A2.5 2.5 0 0 1 4 12.5v-7Z"/></svg>
-          <span class="nav-text">Chat</span>
-        </button>
-        <button class="nav-item" type="button" data-view="browser">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.5h.01M10 6.5h.01"/></svg>
-          <span class="nav-text">Browser Runtime</span>
-        </button>
-        <button class="nav-item" type="button" data-view="activity">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 12h4l2.2-6 4.2 12 2.2-6H21"/></svg>
-          <span class="nav-text">活动记录</span>
-        </button>
-      </nav>
-
-      <div class="nav-label">系统</div>
-      <nav class="nav-list" aria-label="系统导航">
-        <button class="nav-item" type="button" data-view="settings">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4V21a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 3 14H2.8v-4H3a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1a1.7 1.7 0 0 0 1.9.3A1.7 1.7 0 0 0 10 3V2.8h4V3a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4H21a1.7 1.7 0 0 0-1.6 1Z"/></svg>
-          <span class="nav-text">设置</span>
-        </button>
-      </nav>
-
-      <div class="sidebar-spacer"></div>
-
-      <div class="host-card">
-        <div class="host-head">
-          <span class="host-dot" id="host-dot"></span>
-          <span class="host-label">MAGPIE HOST</span>
-          <span class="host-pill" id="host-pill">HOST BRIDGE</span>
-        </div>
-        <div class="host-sub" id="host-card-text">正在连接 Host Bridge…</div>
-      </div>
-      <div class="sidebar-foot">本地桥接 · 只读透明<br>ACCOUNT REUSE · 不制造冗余请求</div>
-    </aside>
-
-    <main class="main">
-      <header class="topbar">
-        <div class="crumbs">
-          <span id="crumb-brand">Nest</span><span>/</span><span class="crumb-current" id="crumb-current">总览</span>
-        </div>
-        <div class="top-actions">
-          <span class="preview-pill" id="bridge-pill">MAGPIE BRIDGE · 连接中</span>
-          <button class="icon-button" id="refresh-button" type="button" aria-label="刷新 Magpie 数据" title="刷新 Magpie 数据">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
-          </button>
-          <div class="avatar" aria-hidden="true">M</div>
-        </div>
-      </header>
-
-      <div class="content" id="main"></div>
-    </main>
-  </div>
-
-  <div class="modal-backdrop" id="provider-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-    <div class="modal wide" role="document">
-      <div class="modal-head">
-        <h3 id="modal-title">Provider 详情</h3>
-        <button class="modal-close" id="modal-close" type="button" aria-label="关闭">×</button>
-      </div>
-      <p id="modal-description"></p>
-      <div class="modal-body" id="modal-body"></div>
-    </div>
-  </div>
-
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
-
-  <script src="../bridge.js"></script>
-  <script type="module" src="./app.js"></script>
+  <div id="root"></div>
 </body>
 </html>

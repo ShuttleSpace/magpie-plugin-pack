@@ -22,7 +22,10 @@
     "README.md",
     "icon.svg",
     "LICENSE",
-    "manager"
+    "manager/index.mjs",
+    "manager/page",
+    "manager/src",
+    "manager/web"
   ],
   "keywords": [
     "magpie",

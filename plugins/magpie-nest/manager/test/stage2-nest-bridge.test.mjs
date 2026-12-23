@@ -162,8 +162,8 @@ test("Nest UI assets avoid demo data, external network and inline script/style h
   assert.match(html, /src="\.\/app\.js" type="module"|type="module" src="\.\/app\.js"/);
   assert.match(app, /createNestBridge/);
   assert.match(app, /createPageTransport/);
-  for (const view of ["overview", "providers", "chat", "browser", "activity", "settings"]) {
-    assert.match(html, new RegExp(`data-view="${view}"`));
+  for (const view of ["Overview", "Providers", "Chat", "Browser", "Activity", "Settings"]) {
+    assert.match(app, new RegExp(`function ${view}\\(`), `the app renders the ${view} view`);
   }
   assert.equal(/\bfetch\s*\(|XMLHttpRequest|EventSource|WebSocket/.test(app), false);
 });

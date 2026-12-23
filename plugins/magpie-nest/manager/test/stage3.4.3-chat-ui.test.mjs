@@ -179,7 +179,7 @@ test("Stage 3.4.3 UI assets expose the chat workspace without inline handlers or
     readFile(path.join(root, "web/app.js"), "utf8"),
     readFile(path.join(root, "web/styles.css"), "utf8"),
   ]);
-  for (const marker of ["chat-view-model.js", "chat-contract.js", "renderChat(", "createChatSession", "sendChatMessage", "retry", "parseMarkdown"]) {
+  for (const marker of ["chat-view-model.js", "chat-contract.js", "function Chat(", "ChatMessage", "createChatSession", "sendChatMessage", "retry", "parseMarkdown"]) {
     assert.ok(app.includes(marker), `app.js should contain ${marker}`);
   }
   for (const content of [html, app, css]) {
