@@ -1,7 +1,7 @@
 {
   "name": "magpie-nest",
   "version": "0.5.0",
-  "description": "鹊巢 (magpie-nest) — 27 web-session & IDE AI channels for magpie / OpenCode in one install, plus the optional Nest (鹊巢) manager tab.",
+  "description": "鹊巢 (magpie-nest) — 27 web-session & IDE AI channels for magpie / OpenCode in one install.",
   "repository": {
     "type": "git",
     "url": "https://github.com/hongmaple0820/magpie-plugin-pack.git",
@@ -21,11 +21,7 @@
     "assets",
     "README.md",
     "icon.svg",
-    "LICENSE",
-    "manager/index.mjs",
-    "manager/page",
-    "manager/src",
-    "manager/web"
+    "LICENSE"
   ],
   "keywords": [
     "magpie",
@@ -34,8 +30,7 @@
     "opencode-plugin",
     "provider",
     "web-session",
-    "magpie-nest",
-    "magpie-page"
+    "magpie-nest"
   ],
   "author": "鸿枫 / hongmaple <2496155694@qq.com> (https://scale-os.hongmaple.top/)",
   "license": "SEE LICENSE IN LICENSE",
@@ -43,7 +38,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "node --test test/*.test.mjs manager/test/*.test.mjs",
+    "test": "node --test test/*.test.mjs",
     "smoke": "node tools/smoke-channels.mjs",
     "smoke:live": "node tools/smoke-channels.mjs --mode=live"
   },
@@ -58,58 +53,9 @@
       "zh": "鹊巢：27 家网页渠道合订为一个包，统一使用独立 nest-* 命名空间（nest-inkstone、nest-lobsterai、nest-zai-web、nest-opencode-free、nest-glm、nest-qwen-ai、nest-qwen-web、nest-kimi-web、nest-doubao、nest-loomy、nest-gemini-code-assist、nest-perplexity、nest-raccoon、nest-minimax、nest-agnes、nest-deepseek-web、nest-chatgpt-web、nest-cline、nest-qoder、nest-qoder-cn、nest-trae-global、nest-trae-cn、nest-workbuddy-ai、nest-workbuddy、nest-codebuddy、nest-autoclaw、nest-autoclaw-cn），与已有社区插件完全零冲突、各自登录互不影响。"
     },
     "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSJtYWdwaWUtbmVzdCBsb2dvIj4KICA8ZGVmcz4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0ic2t5IiB4MT0iMCIgeDI9IjAiIHkxPSIwIiB5Mj0iMSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzI0MzM1MyIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMwZDE0MjAiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9Im5lc3QiIHgxPSIwIiB4Mj0iMCIgeTE9IjAiIHkyPSIxIj4KICAgICAgPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjOWE2YTMzIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzVjM2ExNiIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0idGFpbCIgeDE9IjEiIHgyPSIwIiB5MT0iMSIgeTI9IjAiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMxMjQwNGIiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIuNTUiIHN0b3AtY29sb3I9IiMxZjcyODgiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjNDZjYmUyIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJnZW0xIiB4MT0iMCIgeDI9IjEiIHkxPSIwIiB5Mj0iMSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2ZmZDk4YSIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNmNTlmMWIiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImdlbTIiIHgxPSIwIiB4Mj0iMSIgeTE9IjAiIHkyPSIxIj4KICAgICAgPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjOGNlYWY3Ii8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzFlOWZiZSIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0iZ2VtMyIgeDE9IjAiIHgyPSIxIiB5MT0iMCIgeTI9IjEiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNmZmFmZDAiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjZTk1NThjIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPHJhZGlhbEdyYWRpZW50IGlkPSJnbG93IiBjeD0iLjUiIGN5PSIuNSIgcj0iLjUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNiZmVhZmYiIHN0b3Atb3BhY2l0eT0iLjg1Ii8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2JmZWFmZiIgc3RvcC1vcGFjaXR5PSIwIi8+CiAgICA8L3JhZGlhbEdyYWRpZW50PgogIDwvZGVmcz4KCiAgPHJlY3Qgd2lkdGg9IjEyOCIgaGVpZ2h0PSIxMjgiIHJ4PSIzMCIgZmlsbD0idXJsKCNza3kpIi8+CgogIDwhLS0g6L+c5aSE5pif5a2Q77yI6YG/5byA5bem5LiK5bC+5bim77yJIC0tPgogIDxjaXJjbGUgY3g9IjU4IiBjeT0iMTAiIHI9IjEuNCIgZmlsbD0iI2NmZTJmZiIgb3BhY2l0eT0iLjgiLz4KICA8Y2lyY2xlIGN4PSI3MCIgY3k9IjYiIHI9IjEiIGZpbGw9IiNjZmUyZmYiIG9wYWNpdHk9Ii41Ii8+CiAgPGNpcmNsZSBjeD0iMTIiIGN5PSIyMiIgcj0iMS4xIiBmaWxsPSIjY2ZlMmZmIiBvcGFjaXR5PSIuNSIvPgogIDxjaXJjbGUgY3g9IjgiIGN5PSI2MCIgcj0iMS4yIiBmaWxsPSIjY2ZlMmZmIiBvcGFjaXR5PSIuNTUiLz4KCiAgPCEtLSDplb/lsL7vvJrkuIDniYfpnZLnvr3ku47ouqvlkI7mjJHlkJHlt6bkuIogLS0+CiAgPHBhdGggZD0iTTY4IDc2IEM1NiA2MiA0NiA0OCAzOCAzNiBDMzMgMjkgMzAgMjQgMjYgMTkgQzMzIDIzIDM4IDI5IDQ0IDM3IEM1MiA0OSA2MCA2MCA3MiA3MCBaIiBmaWxsPSJ1cmwoI3RhaWwpIi8+CiAgPHBhdGggZD0iTTY0IDcyIEM1NCA2MCA0NSA0OCAzOCAzOCBDNDUgNDkgNTUgNjIgNjggNzQgWiIgZmlsbD0iIzdmZDhlYSIgb3BhY2l0eT0iLjMiLz4KCiAgPCEtLSDllpzpuYrouqvlrZDvvJrnmb3nvr3mraPlr7nop4LogIUgLS0+CiAgPGVsbGlwc2UgY3g9Ijc0IiBjeT0iNjYiIHJ4PSIxNyIgcnk9IjE0IiBmaWxsPSIjZjJmNWY3Ii8+CgogIDwhLS0g6buR57+F55uW5Zyo5bem6IKpIC0tPgogIDxwYXRoIGQ9Ik01NiA1OSBRNjggNTEgODMgNTcgUTc2IDY3IDYzIDY4IFE1NSA2NSA1NiA1OSBaIiBmaWxsPSIjMjAyNDJjIi8+CgogIDwhLS0g5aS0ICsg55m95p6VIC0tPgogIDxjaXJjbGUgY3g9Ijg4IiBjeT0iNTAiIHI9IjEyIiBmaWxsPSIjMjAyNDJjIi8+CiAgPHBhdGggZD0iTTc5IDQ0IFE4MyA0MCA4OCA0MSBRODQgNDMgODEgNDcgWiIgZmlsbD0iI2YyZjVmNyIgb3BhY2l0eT0iLjg1Ii8+CgogIDwhLS0g55y8IC8g5ZaZIC0tPgogIDxjaXJjbGUgY3g9IjkyIiBjeT0iNDgiIHI9IjIuMiIgZmlsbD0iI2ZmYzQ0ZCIvPgogIDxjaXJjbGUgY3g9IjkyLjgiIGN5PSI0Ny4yIiByPSIuNzUiIGZpbGw9IiNmZmYiIG9wYWNpdHk9Ii45NSIvPgogIDxwYXRoIGQ9Ik05OSA0OCBMMTEwIDUxLjUgTDk5IDU1IFoiIGZpbGw9IiNmZmM0NGQiLz4KCiAgPCEtLSDnq5nlnKjlt6Lmsr/nmoTohb8gLS0+CiAgPHBhdGggZD0iTTcyIDc5IEw3NCA4OCBNODIgNzggTDg0IDg2IiBzdHJva2U9IiMzZDI2MTAiIHN0cm9rZS13aWR0aD0iMi44IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KCiAgPCEtLSDlt6LvvJrnopcgLS0+CiAgPHBhdGggZD0iTTIwIDkwIFE2NCA4MiAxMDggOTAgUTEwNCAxMTIgNjQgMTE2IFEyNCAxMTIgMjAgOTAgWiIgZmlsbD0idXJsKCNuZXN0KSIvPgoKICA8IS0tIOW3ouS4reWuneefs++8iDE2IOa4oOmBk++8iSAtLT4KICA8ZWxsaXBzZSBjeD0iNDAiIGN5PSI4OCIgcng9IjgiIHJ5PSI3IiBmaWxsPSJ1cmwoI2dlbTEpIi8+CiAgPGVsbGlwc2UgY3g9IjYyIiBjeT0iOTIiIHJ4PSI5LjUiIHJ5PSI3LjUiIGZpbGw9InVybCgjZ2VtMikiLz4KICA8ZWxsaXBzZSBjeD0iODQiIGN5PSI4Ny41IiByeD0iNyIgcnk9IjYuNSIgZmlsbD0idXJsKCNnZW0zKSIvPgogIDxjaXJjbGUgY3g9IjM3IiBjeT0iODUiIHI9IjEuOCIgZmlsbD0iI2ZmZiIgb3BhY2l0eT0iLjkyIi8+CiAgPGNpcmNsZSBjeD0iNTguNSIgY3k9Ijg4LjUiIHI9IjIuMSIgZmlsbD0iI2ZmZiIgb3BhY2l0eT0iLjkyIi8+CiAgPGNpcmNsZSBjeD0iODEuNSIgY3k9Ijg0LjUiIHI9IjEuNiIgZmlsbD0iI2ZmZiIgb3BhY2l0eT0iLjkyIi8+CgogIDwhLS0g5bei55qE57yW57uH57q555CG77yI5Y6L6L+H5a6d55+z5LiL5Y2K77yM6JCl6YCg56qd5oSf77yJIC0tPgogIDxwYXRoIGQ9Ik0yNiA5MyBRNjQgODggMTAyIDkzIiBzdHJva2U9IiMzZDI2MTAiIHN0cm9rZS13aWR0aD0iMi40IiBmaWxsPSJub25lIiBvcGFjaXR5PSIuNiIvPgogIDxwYXRoIGQ9Ik0yNyA5OSBRNjQgOTUgMTAxIDk5IiBzdHJva2U9IiMzZDI2MTAiIHN0cm9rZS13aWR0aD0iMi40IiBmaWxsPSJub25lIiBvcGFjaXR5PSIuNSIvPgogIDxwYXRoIGQ9Ik0zMSAxMDUgUTY0IDEwMiA5NyAxMDUiIHN0cm9rZT0iIzNkMjYxMCIgc3Ryb2tlLXdpZHRoPSIyLjQiIGZpbGw9Im5vbmUiIG9wYWNpdHk9Ii40Ii8+CiAgPHBhdGggZD0iTTQ0IDg3IFE0OCAxMDAgNDQgMTExIiBzdHJva2U9IiMzZDI2MTAiIHN0cm9rZS13aWR0aD0iMS43IiBmaWxsPSJub25lIiBvcGFjaXR5PSIuMzUiLz4KICA8cGF0aCBkPSJNNjIgODYgUTYzIDEwMCA2MyAxMTQiIHN0cm9rZT0iIzNkMjYxMCIgc3Ryb2tlLXdpZHRoPSIxLjciIGZpbGw9Im5vbmUiIG9wYWNpdHk9Ii4zNSIvPgogIDxwYXRoIGQ9Ik04MCA4NiBRNzcgMTAwIDgxIDExMSIgc3Ryb2tlPSIjM2QyNjEwIiBzdHJva2Utd2lkdGg9IjEuNyIgZmlsbD0ibm9uZSIgb3BhY2l0eT0iLjM1Ii8+CgogIDwhLS0g5ZaZ5bCW6KGU5p2l55qE5pifIC0tPgogIDxjaXJjbGUgY3g9IjExOCIgY3k9IjQ4IiByPSI3IiBmaWxsPSJ1cmwoI2dsb3cpIi8+CiAgPHBhdGggZD0iTTExOCA0Mi41IGwxLjUgMyAzLjIgMS41IC0zLjIgMS41IC0xLjUgMyAtMS41IC0zIC0zLjIgLTEuNSAzLjIgLTEuNSBaIiBmaWxsPSIjZThmN2ZmIi8+Cjwvc3ZnPgo=",
-    "page": {
-      "title": "Nest",
-      "titles": {
-        "zh": "鹊巢",
-        "zh-TW": "鵲巢",
-        "en": "Nest",
-        "ja": "ネスト",
-        "de": "Nest",
-        "ko": "둥지"
-      },
-      "file": "manager/page/index.html",
-      "icon": "manager/page/icon.svg",
-      "service": {
-        "port": 3487,
-        "option": "port"
-      },
-      "showWhen": "showTab"
-    },
-    "panels": [
-      {
-        "slot": "settings",
-        "title": "Nest",
-        "titles": {
-          "zh": "鹊巢",
-          "zh-TW": "鵲巢",
-          "en": "Nest",
-          "ja": "ネスト",
-          "de": "Nest",
-          "ko": "둥지"
-        },
-        "file": "manager/page/settings.html"
-      },
-      {
-        "slot": "provider",
-        "title": "Nest",
-        "titles": {
-          "zh": "鹊巢",
-          "zh-TW": "鵲巢",
-          "en": "Nest",
-          "ja": "ネスト",
-          "de": "Nest",
-          "ko": "둥지"
-        },
-        "file": "manager/page/settings.html"
-      }
-    ],
-    "permissions": [
-      "providers:list"
-    ],
     "options": {
-      "port": 3487,
-      "showTab": false
+      "showBrowserUi": false,
+      "defaultEngine": "auto"
     }
   }
 }

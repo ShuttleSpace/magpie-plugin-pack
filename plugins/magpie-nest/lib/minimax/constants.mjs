@@ -196,7 +196,7 @@ export function stripModel(value) {
 /** 站点配置（单版本，无 region 分裂）。 */
 export const SITE = {
   id: "nest-minimax",
-  name: "鹊巢 · MiniMax Code",
+  name: "MiniMax Code",
   authBase: "https://account.minimax.cn",
   api: "https://agent.minimax.cn",
   clientId: "mcode-public",

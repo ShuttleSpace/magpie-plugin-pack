@@ -1,10 +1,10 @@
 ---
 name: no-ai-slop
-description: 编写或修改 Nest Manager 等界面文案时，去掉 AI 味口号、重复说明和空泛形容词，只保留用户做决定需要的事实。
+description: 编写或修改 Nest 插件选项面板等界面文案时，去掉 AI 味口号、重复说明和空泛形容词，只保留用户做决定需要的事实。
 ---
 # 界面文案去 AI 味清单
 
-修改 `plugins/magpie-nest/manager/**` 的界面文案或新增页面时逐项核对：
+修改 `plugins/magpie-nest/options/**` 的界面文案或新增页面时逐项核对：
 
 1. **不写口号与愿景**
    - 禁止 "把 X、Y、Z 放在一个清晰视图里"、"账号复用是基线原则"、"不制造冗余请求" 这类品牌标语和原则宣言。
@@ -18,4 +18,3 @@ description: 编写或修改 Nest Manager 等界面文案时，去掉 AI 味口�
    - Unknown 不写成"正常"，未验证不写成"已连接"；错误提示写清失败对象与可执行的下一步，不堆叠修饰语。
 5. **验证命令**
    - `cd plugins/magpie-nest && npm test`
-   - `cd plugins/magpie-nest/manager/ui && npm run build`（改 UI 源码后重建 `manager/web`）

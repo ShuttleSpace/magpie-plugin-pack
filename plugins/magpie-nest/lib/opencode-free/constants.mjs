@@ -6,7 +6,7 @@
 // one canonical session id, and the CLI's own read/shell tool definitions.
 
 export const ID = "nest-opencode-free";
-export const NAME = "鹊巢 · OpenCode Free";
+export const NAME = "OpenCode Free";
 export const NPM = "@ai-sdk/openai-compatible";
 export const API_BASE = "https://opencode.ai/inference/v1";
 export const CHAT_PATH = "/chat/completions";

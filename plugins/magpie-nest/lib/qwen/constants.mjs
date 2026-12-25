@@ -7,7 +7,7 @@
 import { randomUUID } from "node:crypto";
 
 export const ID = "nest-qwen-web";
-export const NAME = "鹊巢 · Qwen 网页版";
+export const NAME = "Qwen";
 export const NPM = "@ai-sdk/openai-compatible";
 export const API_BASE = "https://chat2.qianwen.com";
 export const CHAT_PATH = "/api/v2/chat";

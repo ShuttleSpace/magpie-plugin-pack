@@ -25,6 +25,21 @@ test("weblogin browser: resolves proxy env and builds launch args with offscreen
   assert.equal(args.at(-1), "https://chat.deepseek.com");
 });
 
+test("weblogin browser: headless launch uses a normal Chrome user agent", () => {
+  const args = buildLaunchArgs({
+    profileDir: "/tmp/p",
+    port: 9222,
+    startUrl: "https://chatgpt.com/",
+    headless: true,
+    proxy: "",
+  });
+  assert.ok(args.includes("--headless=new"));
+  const ua = args.find((a) => a.startsWith("--user-agent="));
+  assert.ok(ua && !/HeadlessChrome/.test(ua));
+  assert.match(ua, /Chrome\/\d+\./);
+  assert.ok(!args.includes("--window-position=-32000,-32000"));
+});
+
 test("weblogin cdp: matches sibling subdomain cookies and explains net errors", () => {
   assert.equal(cookieMatchesDomains(".chat.qwen.ai", ["qwen.ai"]), true);
   assert.equal(cookieMatchesDomains("qwen.ai", ["qwen.ai"]), true);

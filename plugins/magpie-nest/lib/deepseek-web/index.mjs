@@ -22,6 +22,9 @@ import { powHeaderOf } from "./pow.mjs";
 import { newState, foldEvent, drain, completionBody } from "./stream.mjs";
 import { accountKeyOf, webRiskGuard } from "../guard/riskGuard.mjs";
 import { webLoginMethod } from "../weblogin/index.mjs";
+import { chatViaWebPage } from "../webai/page-driver.mjs";
+import { browserUiOptions } from "../options/runtime.mjs";
+import { deepseekWebAiProfile } from "../webai/profiles/deepseek-web.mjs";
 import {
   applyToolsToCompletion,
   flattenTranscript,
@@ -211,6 +214,7 @@ export const DeepSeekWebPlugin = async () => ({
   auth: {
     provider: ID,
     maxConcurrency: 1,
+    options: browserUiOptions(),
     methods: [
       webLoginMethod({
         channel: "deepseek-web",
@@ -245,6 +249,21 @@ export const DeepSeekWebPlugin = async () => ({
             if (!modelRows()[model]) {
               throw Object.assign(new Error("deepseek-web: no such model: " + model), { status: 404 });
             }
+
+            // Gray rollout: page-driven fallback path (Plan 2) behind an explicit
+            // env switch; the reverse-engineered PoW path stays the default.
+            if (process.env.MAGPIE_NEST_DEEPSEEK_WEB_PAGECHAT === "1") {
+              return await webRiskGuard.run(
+                { key: accountKeyOf(ID, cred.token), signal: request.signal, label: NAME },
+                () => chatViaWebPage({
+                  profile: deepseekWebAiProfile,
+                  body: { ...body, messages: body?.messages ?? [] },
+                  model,
+                  signal: request.signal,
+                }),
+              );
+            }
+
             const toolsActive = hasToolsActive(body?.tools, body?.tool_choice);
             const prompt = toolsActive
               ? flattenTranscript(body?.messages, { tools: body.tools, toolChoice: body.tool_choice })

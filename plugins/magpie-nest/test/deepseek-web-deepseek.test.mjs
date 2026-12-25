@@ -90,6 +90,33 @@ test("a completion body carries the answer", () => {
   assert.equal(completionBody(state, "deepseek-chat").choices[0].message.content, "hi");
 });
 
+test("deepseek-web pagechat stays gray behind MAGPIE_NEST_DEEPSEEK_WEB_PAGECHAT=1", async () => {
+  const source = await readFile(new URL("../lib/deepseek-web/index.mjs", import.meta.url), "utf8");
+  assert.match(source, /MAGPIE_NEST_DEEPSEEK_WEB_PAGECHAT === "1"/);
+  assert.match(source, /chatViaWebPage/);
+  assert.match(source, /deepseekWebAiProfile/);
+  // default remains reverse-engineered PoW path when flag is not set
+  assert.match(source, /powHeaderOf/);
+});
+
+test("deepseek webai profile targets chat.deepseek.com with expected selectors", async () => {
+  const { deepseekWebAiProfile } = await import("../lib/webai/profiles/deepseek-web.mjs");
+  assert.equal(deepseekWebAiProfile.id, "deepseek-web");
+  assert.equal(deepseekWebAiProfile.channelId, "deepseek-web");
+  assert.equal(deepseekWebAiProfile.url, "https://chat.deepseek.com/");
+  assert.deepEqual(deepseekWebAiProfile.targetDomains, ["chat.deepseek.com", "deepseek.com"]);
+  assert.equal(typeof deepseekWebAiProfile.scripts.loginCheck, "function");
+  assert.equal(typeof deepseekWebAiProfile.scripts.submit, "function");
+  assert.equal(typeof deepseekWebAiProfile.scripts.read, "function");
+  assert.equal(typeof deepseekWebAiProfile.scripts.stop, "function");
+  const submit = deepseekWebAiProfile.scripts.submit("hello");
+  assert.match(submit, /textarea/);
+  assert.match(submit, /hello/);
+  const read = deepseekWebAiProfile.scripts.read();
+  assert.match(read, /ds-markdown/);
+});
+
+
 test("the shipped PoW wasm instantiates with the exports the solver calls", async () => {
   const path = fileURLToPath(new URL("../assets/sha3_wasm_bg.wasm", import.meta.url));
   const bytes = await readFile(path);

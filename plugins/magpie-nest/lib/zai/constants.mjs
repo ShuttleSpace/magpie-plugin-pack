@@ -4,7 +4,7 @@
 // the web session, which is a different credential and a different model set,
 // so it carries its own id rather than fighting for the name.
 export const ID = "nest-zai-web";
-export const NAME = "鹊巢 · Z.ai";
+export const NAME = "Z.ai";
 export const NPM = "@ai-sdk/openai-compatible";
 export const API_BASE = "https://chat.z.ai/api";
 /**

@@ -38,8 +38,8 @@ magpie plugin add "F:\path\to\magpie-plugin-pack\plugins\magpie-nest"
 | `perplexity` | Perplexity | 浏览器一键登录（推荐），或粘贴 Cookie | 整套 Cloudflare Cookie 保留 |
 | `raccoon` | 商汤 Raccoon Work | 微信扫码轮询（推荐）、浏览器一键登录或粘贴令牌 | 动态目录 + 积分额度 + 自动续期 |
 | `agnes` | Agnes AI | 粘贴 API Key | 文本模型 |
-| `deepseek-web` | DeepSeek 网页版 | 浏览器一键登录（推荐），或粘贴 token / JSON | 随包 sha3 wasm PoW + 延迟删会话 + 工具调用桥 |
-| `chatgpt-web` | ChatGPT 网页版 | 浏览器一键登录（推荐），或粘贴 token / JSON | ⚠️ 实验性；支持 `/f/conversation` 与真浏览器通道 |
+| `deepseek-web` | DeepSeek | 浏览器一键登录（推荐），或粘贴 token / JSON | 随包 sha3 wasm PoW + 延迟删会话 + 工具调用桥 |
+| `chatgpt-web` | ChatGPT | 浏览器一键登录（推荐），或粘贴 token / JSON | ⚠️ 实验性；支持 `/f/conversation` 与真浏览器通道 |
 | `qoder` | 阿里 Qoder 国际版 | 设备码 OAuth，或 PAT | 17 模型、COSY 加密信封 |
 | `qoder-cn` | 阿里 Qoder 中国版 | 设备码 OAuth，或 PAT | 11 模型 |
 | `trae-global` | 字节 TRAE 国际版 | 本地回调 OAuth（推荐），或粘贴 IDE 令牌 | 动态目录 + SOLO 协议 + 自动续期 |
@@ -57,7 +57,8 @@ magpie plugin add "F:\path\to\magpie-plugin-pack\plugins\magpie-nest"
 ## 共同事实
 
 - **全部是逆向网页协议**，非官方 API：上游改版随时可能失效；账号有限流/封禁风险，勿用主力号。
-- **一次安装 = 27 个渠道插件 + 1 个管理页插件**。不想要的渠道不登录即可，不影响其他渠道。
+- **一次安装 = 27 个渠道插件**。不想要的渠道不登录即可，不影响其他渠道。
+- **浏览器窗口**：ChatGPT、DeepSeek、豆包三个渠道在 magpie 的供应商编辑器里带「显示浏览器窗口」开关，打开后这次对话在本机浏览器窗口里跑，默认无头。浏览器可执行文件用环境变量 `MAGPIE_NEST_BROWSER` 指定，或用插件选项 `defaultEngine` 选（auto / chrome / edge / chromium / brave）。
 - 与既有社区插件同 id 时（`inkstone`/`deepseek-web`/`chatgpt-web`），用 `magpie plugin use` 指定归属，本包不抢已登录的账号。
 
 ## 模型行的思考档位（variants）——改之前先看这里
@@ -89,7 +90,7 @@ magpie plugin add "F:\path\to\magpie-plugin-pack\plugins\magpie-nest"
 ## 测试
 
 ```bash
-npm test          # 296 个单测，含合订包装载回归 pack-install.test.mjs
+npm test          # 304 个单测，含合订包装载回归 pack-install.test.mjs
 ```
 
 ## 许可

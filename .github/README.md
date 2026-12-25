@@ -70,7 +70,7 @@ Everything lives in [plugins/magpie-nest](../plugins/magpie-nest). Each channel'
 | `nest-cline` | Cline: OpenAI-compatible, dynamic remote catalog (Free / Recommended / Cline Pass) | Device-code OAuth (recommended), or paste `workos:` token |
 | `nest-minimax` | MiniMax Code (China): Anthropic Messages bridge, 4 models (M3.1-Flash / M3 / M2.7-highspeed / M2.7) | Device-code OAuth |
 
-> **Zero-conflict namespace**: All 27 channels carry a `nest-*` provider ID prefix (and `"鹊巢 · "` display names) so `magpie-nest` never collides with, overrides, or shares credential slots with any existing or future community plugins.
+> **Zero-conflict namespace**: All 27 channels carry a `nest-*` provider ID prefix (and the vendor's own display name, e.g. ChatGPT, Qwen) so `magpie-nest` never collides with, overrides, or shares credential slots with any existing or future community plugins.
 >
 > **Both editions ship** where a vendor separates accounts: Qwen (`nest-qwen-ai` / `nest-qwen-web`), Zhipu (`nest-zai-web` / `nest-glm`), Qoder, TRAE, Tencent WorkBuddy, and Zhipu AutoClaw each get independent provider IDs and credentials.
 >

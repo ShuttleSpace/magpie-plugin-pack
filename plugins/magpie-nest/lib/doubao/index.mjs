@@ -6,6 +6,7 @@ import { CHAT_PATH, chatQuery, newConversationId, requestBody, clientHeaders, BO
 import { newState, foldEvent } from "./stream.mjs";
 import { webLoginMethod } from "../weblogin/index.mjs";
 import { pageRequest, pageStream, reapIdleSessions } from "../weblogin/pagefetch.mjs";
+import { browserUiOptions } from "../options/runtime.mjs";
 import { accountKeyOf, webRiskGuard } from "../guard/riskGuard.mjs";
 import {
   applyToolsToCompletion,
@@ -207,6 +208,7 @@ export const DoubaoPlugin = async () => ({
   auth: {
     provider: ID,
     maxConcurrency: 1,
+    options: browserUiOptions(),
     methods: [
       webLoginMethod({
         channel: "doubao",
@@ -268,6 +270,7 @@ export const DoubaoPlugin = async () => ({
                   try {
                     upstream = await pageStream({
                       channelId: ID,
+                      providerId: ID,
                       targetDomains: ["doubao.com", "www.doubao.com"],
                       loginUrl: "https://www.doubao.com/chat/",
                       tokenKeys: [],
@@ -287,6 +290,7 @@ export const DoubaoPlugin = async () => ({
                   try {
                     const page = await pageRequest({
                       channelId: ID,
+                      providerId: ID,
                       targetDomains: ["doubao.com", "www.doubao.com"],
                       loginUrl: "https://www.doubao.com/chat/",
                       tokenKeys: [],

@@ -53,7 +53,7 @@ const CN_ROWS = {
 export const REGIONS = {
   [OVERSEAS_ID]: {
     id: OVERSEAS_ID,
-    name: "鹊巢 · AutoClaw (Zhipu)",
+    name: "AutoClaw",
     api: GLOBAL_HOST,
     chatHost: GLOBAL_HOST,
     chatPath: OVERSEAS_CHAT_PATH,
@@ -63,7 +63,7 @@ export const REGIONS = {
   },
   [CN_ID]: {
     id: CN_ID,
-    name: "鹊巢 · AutoClaw 国内 (Zhipu)",
+    name: "AutoClaw 国内",
     api: CN_HOST,
     chatHost: MANAGED_HOST,
     chatPath: CN_CHAT_PATH,

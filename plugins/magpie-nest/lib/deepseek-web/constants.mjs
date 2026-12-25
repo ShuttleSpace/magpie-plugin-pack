@@ -6,7 +6,7 @@
 // plain prompt, so the session carries no history of its own.
 
 export const ID = "nest-deepseek-web";
-export const NAME = "鹊巢 · DeepSeek 网页版";
+export const NAME = "DeepSeek";
 export const NPM = "@ai-sdk/openai-compatible";
 export const BASE = "https://chat.deepseek.com";
 

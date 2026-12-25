@@ -237,7 +237,11 @@ export const GlmPlugin = async () => ({
             }
             const auth = await getAuth();
             const refreshToken = refreshTokenOf(auth);
-            let access = typeof auth?.access === "string" ? auth.access.trim() : "";
+            // A stored OAuth entry carries the short-lived access token beside its expiry.
+            // Anything else (pasted refresh token, or a weblogin result that only holds the
+            // refresh token) has to be exchanged first.
+            const expires = Number(auth?.expires) || 0;
+            let access = expires > Date.now() && typeof auth?.access === "string" ? auth.access.trim() : "";
             if (!access) {
               if (!refreshToken) throw expired();
               access = (await exchangeRefreshToken(refreshToken)).access;

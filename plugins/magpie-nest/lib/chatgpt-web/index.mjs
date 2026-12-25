@@ -15,6 +15,8 @@ import { webLoginMethod } from "../weblogin/index.mjs";
 import { resolveProxy } from "../weblogin/browser.mjs";
 import { systemProxy } from "../weblogin/system-proxy.mjs";
 import { pageRequest, pageStream } from "../weblogin/pagefetch.mjs";
+import { browserUiOptions } from "../options/runtime.mjs";
+import { chatViaChatgptPage } from "./pagechat.mjs";
 import {
   applyToolsToCompletion,
   hasToolsActive,
@@ -200,6 +202,7 @@ export const ChatGptWebPlugin = async () => ({
   auth: {
     provider: ID,
     maxConcurrency: 1,
+    options: browserUiOptions(),
     methods: [
       webLoginMethod({
         channel: "chatgpt-web",
@@ -243,6 +246,13 @@ export const ChatGptWebPlugin = async () => ({
               ? [{ role: "system", content: toolsToSystemPrompt(body.tools) }, ...body.messages]
               : body.messages;
 
+            // 方案2 (m20019): drive the already-logged-in ChatGPT web page via CDP DOM,
+            // avoiding the reverse-engineered sentinel/turnstile protocol that breaks when
+            // upstream changes. Opt out with MAGPIE_NEST_CHATGPT_PROTOCOL=1.
+            if (process.env.MAGPIE_NEST_CHATGPT_PROTOCOL !== "1") {
+              return await chatViaChatgptPage({ body: { ...body, messages: outboundMessages }, model, signal: request.signal });
+            }
+
             return await webRiskGuard.run(
               { key: accountKeyOf(ID, cred.accessToken || cred.cookie), signal: request.signal, label: NAME },
               async () => {
@@ -284,6 +294,7 @@ export const ChatGptWebPlugin = async () => ({
                   upstream = body.stream === true
                     ? await pageStream({
                         channelId: ID,
+                        providerId: ID,
                         targetDomains: ["chatgpt.com", "openai.com"],
                         loginUrl: BASE + "/",
                         tokenKeys: [],
@@ -295,6 +306,7 @@ export const ChatGptWebPlugin = async () => ({
                       })
                     : await pageRequest({
                         channelId: ID,
+                        providerId: ID,
                         targetDomains: ["chatgpt.com", "openai.com"],
                         loginUrl: BASE + "/",
                         tokenKeys: [],

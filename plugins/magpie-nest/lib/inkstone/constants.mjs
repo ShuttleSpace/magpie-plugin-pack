@@ -1,6 +1,6 @@
 /** 端砚/Discovery 各端地址与常量。 */
 export const PROVIDER = "nest-inkstone";
-export const PROVIDER_NAME = "鹊巢 · 书生·端砚";
+export const PROVIDER_NAME = "书生·端砚";
 
 /** Orbit Agent 网关（自定义 SSE 协议）。 */
 export const ORBIT_BASE = "https://discovery.intern-ai.org.cn/api/orbit/v1";

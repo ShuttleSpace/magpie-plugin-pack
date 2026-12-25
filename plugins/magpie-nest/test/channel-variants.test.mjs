@@ -28,7 +28,7 @@ const LADDER = new Set(["none", "minimal", "low", "medium", "high", "xhigh", "ma
 async function collectModels() {
   const out = {};
   for (const [name, factory] of Object.entries(nest)) {
-    if (typeof factory !== "function" || name === "MagpieNestManagerPlugin") continue;
+    if (typeof factory !== "function" || false) continue;
     const hooks = await factory();
     if (!hooks?.provider || typeof hooks.config !== "function") continue;
     const cfg = { provider: {} };
@@ -77,10 +77,10 @@ test("跨渠道：variants 必须是「键=梯队档位词」的对象，不能�
   assert.deepEqual(problems, []);
 });
 
-test("跨渠道：27 个渠道统一使用 nest- 命名空间前缀且带「鹊巢 · 」显示名（零冲突守卫）", async () => {
+test("跨渠道：27 个渠道统一使用 nest- 命名空间前缀且显示名不带插件前缀（零冲突守卫）", async () => {
   const seen = new Set();
   for (const [name, factory] of Object.entries(nest)) {
-    if (typeof factory !== "function" || name === "MagpieNestManagerPlugin") continue;
+    if (typeof factory !== "function" || false) continue;
     const hooks = await factory();
     const cfg = { provider: {} };
     await hooks.config?.(cfg);
@@ -90,7 +90,8 @@ test("跨渠道：27 个渠道统一使用 nest- 命名空间前缀且带「鹊�
     assert.ok(!seen.has(id), `${name}: 重复的 provider id ${id}`);
     seen.add(id);
     const displayName = cfg.provider?.[id]?.name ?? "";
-    assert.ok(displayName.startsWith("鹊巢 · "), `${name}: 显示名必须以「鹊巢 · 」开头，实得 ${displayName}`);
+    assert.ok(displayName && !displayName.startsWith("鹊巢"), `${name}: 显示名不带「鹊巢」前缀，实得 ${displayName}`);
+    assert.ok(!/网页版/.test(displayName), `${name}: 显示名不带「网页版」等说明，实得 ${displayName}`);
   }
   assert.equal(seen.size, 27);
 });

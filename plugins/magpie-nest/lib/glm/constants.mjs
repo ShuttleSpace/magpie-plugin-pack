@@ -3,7 +3,7 @@
 // A preset named zhipu already exists in magpie (the API-key vendor); this is
 // the web session behind chatglm.cn, a different credential and model set.
 export const ID = "nest-glm";
-export const NAME = "鹊巢 · GLM (清言网页版)";
+export const NAME = "GLM";
 export const NPM = "@ai-sdk/openai-compatible";
 
 export const API_BASE = "https://chatglm.cn/chatglm";

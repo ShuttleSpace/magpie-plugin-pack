@@ -56,7 +56,7 @@ import {
 
 test("cline constants: 实测端点与头族", () => {
   assert.equal(SITE.id, "nest-cline");
-  assert.equal(SITE.name, "鹊巢 · Cline");
+  assert.equal(SITE.name, "Cline");
   assert.equal(SITE.api, "https://api.cline.bot");
   assert.equal(API_BASE, "https://api.cline.bot");
   assert.equal(CHAT_PATH, "/api/v1/chat/completions");

@@ -91,7 +91,7 @@ const UA_TIERS = [
 export const PRODUCTS = {
   "workbuddy-ai": {
     id: "nest-workbuddy-ai",
-    name: "鹊巢 · WorkBuddy AI",
+    name: "WorkBuddy AI",
     // 站点 = API（与登录页同域）。opencode-workbuddy-auth/index.mjs:93-110
     site: "https://www.workbuddy.ai",
     endpoint: "https://www.workbuddy.ai",
@@ -126,7 +126,7 @@ export const PRODUCTS = {
 
   workbuddy: {
     id: "nest-workbuddy",
-    name: "鹊巢 · WorkBuddy",
+    name: "WorkBuddy",
     // 中国版站点是 www.workbuddy.cn（keys 页在此），API 却与 CodeBuddy 同域：
     // opencode-workbuddy-auth/index.mjs:72（endpoint copilot.tencent.com）、
     // :87（keys www.workbuddy.cn）、:416-419（CLI 的中国版前端门 = copilot.tencent.com）。
@@ -163,7 +163,7 @@ export const PRODUCTS = {
 
   codebuddy: {
     id: "nest-codebuddy",
-    name: "鹊巢 · CodeBuddy",
+    name: "CodeBuddy",
     // 站点 = API。ChatLink builtin/codebuddy.ts:28-45。
     site: "https://copilot.tencent.com",
     endpoint: "https://copilot.tencent.com",

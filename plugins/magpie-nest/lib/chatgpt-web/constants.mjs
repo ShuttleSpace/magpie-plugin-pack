@@ -3,7 +3,7 @@
 // This is the web app's private /backend-api, not api.openai.com.
 
 export const ID = "nest-chatgpt-web";
-export const NAME = "鹊巢 · ChatGPT 网页版";
+export const NAME = "ChatGPT";
 export const NPM = "@ai-sdk/openai-compatible";
 export const BASE = "https://chatgpt.com";
 

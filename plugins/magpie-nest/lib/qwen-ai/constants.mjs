@@ -1,7 +1,7 @@
 // Qwen AI (chat.qwen.ai, the international build) protocol facts.
 
 export const ID = "nest-qwen-ai";
-export const NAME = "鹊巢 · Qwen AI 网页版";
+export const NAME = "Qwen AI";
 export const NPM = "@ai-sdk/openai-compatible";
 export const API_BASE = "https://chat.qwen.ai";
 export const CHAT_PATH = "/api/v2/chat/completions";

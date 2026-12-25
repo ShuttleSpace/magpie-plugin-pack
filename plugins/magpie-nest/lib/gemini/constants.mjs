@@ -7,7 +7,7 @@
 // A subscription named gemini already exists in magpie, so this channel carries
 // its own id: the two are different credentials against different services.
 export const ID = "nest-gemini-code-assist";
-export const NAME = "鹊巢 · Gemini Code Assist";
+export const NAME = "Gemini Code Assist";
 export const NPM = "@ai-sdk/google";
 
 export const ENDPOINT_DAILY = "https://daily-cloudcode-pa.googleapis.com";

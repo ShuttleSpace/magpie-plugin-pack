@@ -9,6 +9,7 @@ import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { nestOptions } from "../options/runtime.mjs";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -23,36 +24,44 @@ export function resolveProxy(env = process.env) {
   return String(raw).trim();
 }
 
-export function findBrowser(override, platform = process.platform, env = process.env) {
-  const candidates = [];
-  const push = (p) => {
-    if (p) candidates.push(p);
-  };
-  push(override ?? env.MAGPIE_NEST_BROWSER);
-
+function browserGroups(platform) {
   if (platform === "win32") {
-    push("C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe");
-    push("C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe");
-    if (env.LOCALAPPDATA) {
-      push(path.join(env.LOCALAPPDATA, "Google", "Chrome", "Application", "chrome.exe"));
-    }
-    push("C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe");
-    push("C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe");
-  } else if (platform === "darwin") {
-    push("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome");
-    push("/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge");
-    push("/Applications/Chromium.app/Contents/MacOS/Chromium");
-    push("/Applications/Brave Browser.app/Contents/MacOS/Brave Browser");
-  } else {
-    push("/usr/bin/google-chrome");
-    push("/usr/bin/google-chrome-stable");
-    push("/usr/bin/chromium");
-    push("/usr/bin/chromium-browser");
-    push("/usr/bin/microsoft-edge");
-    push("/snap/bin/chromium");
+    const chrome = [
+      "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+      "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
+    ];
+    const edge = [
+      "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+      "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
+    ];
+    return { chrome, edge, chromium: [], brave: [] };
   }
+  if (platform === "darwin") {
+    return {
+      chrome: ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"],
+      edge: ["/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"],
+      chromium: ["/Applications/Chromium.app/Contents/MacOS/Chromium"],
+      brave: ["/Applications/Brave Browser.app/Contents/MacOS/Brave Browser"],
+    };
+  }
+  return {
+    chrome: ["/usr/bin/google-chrome", "/usr/bin/google-chrome-stable"],
+    edge: ["/usr/bin/microsoft-edge"],
+    chromium: ["/usr/bin/chromium", "/usr/bin/chromium-browser", "/snap/bin/chromium"],
+    brave: ["/usr/bin/brave-browser"],
+  };
+}
 
+export function findBrowser(override, platform = process.platform, env = process.env, engine = nestOptions().defaultEngine) {
+  const groups = browserGroups(platform);
+  if (platform === "win32" && env.LOCALAPPDATA) {
+    groups.chrome.push(path.join(env.LOCALAPPDATA, "Google", "Chrome", "Application", "chrome.exe"));
+  }
+  const order = ["chrome", "edge", "chromium", "brave"].includes(engine) ? [engine] : ["chrome", "edge", "chromium", "brave"];
+  const candidates = [override ?? env.MAGPIE_NEST_BROWSER];
+  for (const key of order) candidates.push(...groups[key]);
   for (const exe of candidates) {
+    if (!exe) continue;
     try {
       fs.accessSync(exe, fs.constants.X_OK);
       return exe;
@@ -60,7 +69,16 @@ export function findBrowser(override, platform = process.platform, env = process
   }
 
   if (platform !== "win32") {
-    for (const cmd of ["google-chrome", "chromium", "chromium-browser", "microsoft-edge"]) {
+    const commands = {
+      chrome: ["google-chrome", "google-chrome-stable"],
+      edge: ["microsoft-edge"],
+      chromium: ["chromium", "chromium-browser"],
+      brave: ["brave-browser"],
+    };
+    const names = ["chrome", "edge", "chromium", "brave"].includes(engine)
+      ? commands[engine] ?? []
+      : ["google-chrome", "chromium", "chromium-browser", "microsoft-edge", "brave-browser"];
+    for (const cmd of names) {
       const probe = spawnSync("which", [cmd], { encoding: "utf8" });
       if (probe.status === 0 && probe.stdout?.trim()) {
         return probe.stdout.trim().split(/\r?\n/)[0];
@@ -120,17 +138,54 @@ export async function killProfileHolders(profileDir) {
     pk.on("error", done);
     setTimeout(done, 3000).unref?.();
   });
+  // 旧实例还在退出时，新实例会被转发过去：等它真的把 profile 放开。
+  for (let i = 0; i < 25; i += 1) {
+    const probe = spawnSync("pgrep", ["-f", "--", `--user-data-dir=${profileDir}`], { encoding: "utf8" });
+    if (!String(probe.stdout || "").trim()) break;
+    await sleep(200);
+  }
   await sleep(300);
 }
 
-export function buildLaunchArgs({ profileDir, port, startUrl, launchArgs = [], offscreen = false, proxy }) {
+/** 是否按设置显示浏览器窗口：默认无头，仅插件选项 showBrowserUi 开启时显示。 */
+export function browserUiEnabled(env = process.env, options = nestOptions()) {
+  const forced = env.MAGPIE_NEST_SHOW_BROWSER_UI;
+  if (forced !== undefined && forced !== "") return /^(1|true|yes|on)$/i.test(String(forced).trim());
+  return options?.showBrowserUi === true;
+}
+
+function defaultUserAgent(platform = process.platform, major = "140") {
+  const os = platform === "darwin"
+    ? "Macintosh; Intel Mac OS X 10_15_7"
+    : platform === "win32"
+      ? "Windows NT 10.0; Win64; x64"
+      : "X11; Linux x86_64";
+  return `Mozilla/5.0 (${os}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${major}.0.0.0 Safari/537.36`;
+}
+
+function browserMajor(exe) {
+  try {
+    const out = spawnSync(exe, ["--version"], { encoding: "utf8" }).stdout || "";
+    const match = out.match(/(\d+)\.\d+\.\d+\.\d+/);
+    if (match) return match[1];
+  } catch {}
+  return "140";
+}
+
+export function buildLaunchArgs({ profileDir, port, startUrl, launchArgs = [], offscreen = false, headless = false, proxy, userAgent }) {
   const args = [...launchArgs];
   const hasProxyArg = args.some((a) => String(a).startsWith("--proxy-server="));
   const effectiveProxy = proxy === undefined ? resolveProxy() : proxy;
   if (effectiveProxy && !hasProxyArg) {
     args.push("--proxy-server=" + effectiveProxy);
   }
-  if (offscreen) {
+  if (headless) {
+    // HeadlessChrome UA trips Cloudflare on chatgpt.com; send a normal Chrome UA.
+    if (!args.some((a) => String(a).startsWith("--user-agent="))) {
+      args.push("--user-agent=" + (userAgent || defaultUserAgent()));
+    }
+    args.push("--headless=new");
+  } else if (offscreen) {
     args.push("--window-position=-32000,-32000", "--window-size=1280,800");
   }
   args.push(
@@ -144,10 +199,15 @@ export function buildLaunchArgs({ profileDir, port, startUrl, launchArgs = [], o
   return args;
 }
 
-export function launchBrowser({ exe, profileDir, port, startUrl, launchArgs = [], offscreen = false, proxy }) {
+export function launchBrowser({ exe, profileDir, port, startUrl, launchArgs = [], offscreen = false, headless = false, proxy }) {
   fs.mkdirSync(profileDir, { recursive: true });
-  const args = buildLaunchArgs({ profileDir, port, startUrl, launchArgs, offscreen, proxy });
-  return spawn(exe, args, { stdio: "ignore" });
+  const args = buildLaunchArgs({ profileDir, port, startUrl, launchArgs, offscreen, headless, proxy, userAgent: headless ? defaultUserAgent(process.platform, browserMajor(exe)) : undefined });
+  const child = spawn(exe, args, { stdio: "ignore" });
+  // A missing/non-executable browser emits "error" asynchronously; without a
+  // listener Node terminates the whole plugin service and the page reports
+  // "Load failed" instead of a readable launch error.
+  child.on("error", () => {});
+  return child;
 }
 
 /**

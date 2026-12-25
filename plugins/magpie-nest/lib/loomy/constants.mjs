@@ -4,7 +4,7 @@
 // credential swap and a model table.
 
 export const ID = "nest-loomy";
-export const NAME = "鹊巢 · Loomy";
+export const NAME = "Loomy";
 export const NPM = "@ai-sdk/openai-compatible";
 export const API_BASE = "https://loomyad.xunfei.cn/api/v1";
 export const CHAT_PATH = "/chat/completions";

@@ -113,7 +113,7 @@ function rowsOf(rows) {
 export const REGIONS = {
   qoder: {
     id: "nest-qoder",
-    name: "鹊巢 · Qoder",
+    name: "Qoder",
     authBase: "https://qoder.com",
     openApi: "https://openapi.qoder.sh",
     api: "https://api3.qoder.sh",
@@ -124,7 +124,7 @@ export const REGIONS = {
   },
   "qoder-cn": {
     id: "nest-qoder-cn",
-    name: "鹊巢 · Qoder CN",
+    name: "Qoder CN",
     authBase: "https://qoder.cn",
     openApi: "https://openapi.qoder.com.cn",
     api: "https://gateway.qoder.com.cn",

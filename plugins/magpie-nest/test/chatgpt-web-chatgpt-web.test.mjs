@@ -5,6 +5,8 @@ import { xorString, solveTurnstile } from "../lib/chatgpt-web/turnstile.mjs";
 import { cleanText, foldEvent, newState, completionBody } from "../lib/chatgpt-web/stream.mjs";
 import { conversationPayload, conversationMessages } from "../lib/chatgpt-web/payload.mjs";
 import { modelRows, stripModel, ID } from "../lib/chatgpt-web/constants.mjs";
+import { fitPrompt } from "../lib/webai/page-driver.mjs";
+import { chatgptWebAiProfile } from "../lib/webai/profiles/chatgpt.mjs";
 
 // A fixed clock: 2024-01-01T00:00:00Z, minus the fixed -05:00 the upstream stamps.
 const EPOCH = 1704067200000;
@@ -123,4 +125,17 @@ test("a completion body carries the answer", () => {
   const state = newState();
   state.text = "hi";
   assert.equal(completionBody(state, "auto").choices[0].message.content, "hi");
+});
+
+
+test("page prompt is trimmed to fit the ChatGPT composer limit", () => {
+  const limit = chatgptWebAiProfile.maxPromptChars;
+  const skills = `<skills>${"A".repeat(20000)}</skills>`;
+  const prompt = `${skills}${"S".repeat(limit * 3)}\n\nLAST-USER`;
+  const out = fitPrompt(prompt, limit, 9);
+  assert.ok(out.length <= limit);
+  assert.match(out, /skill catalog omitted/);
+  assert.ok(out.endsWith("LAST-USER"));
+  assert.doesNotMatch(out, /A{1000}/);
+  assert.equal(fitPrompt("short", limit), "short");
 });

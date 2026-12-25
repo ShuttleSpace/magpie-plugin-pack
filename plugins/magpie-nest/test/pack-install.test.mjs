@@ -24,7 +24,7 @@ const ok = (name) => {
   console.log(`✓ ${name}`);
 };
 
-// 27 个渠道 + magpie-nest-manager 页面服务，一个都不能少，一个都不能多。
+// 27 个渠道，一个都不能少，一个都不能多。
 const EXPECTED = [
   "AgnesPlugin", "AutoClawCnPlugin", "AutoClawPlugin", "ChatGptWebPlugin",
   "ClinePlugin",
@@ -34,7 +34,6 @@ const EXPECTED = [
   "QoderPlugin", "QwenAiPlugin", "QwenPlugin", "RaccoonPlugin",
   "TraeCnPlugin", "TraeGlobalPlugin", "WorkBuddyAiPlugin", "WorkBuddyPlugin",
   "ZaiPlugin",
-  "MagpieNestManagerPlugin",
 ];
 
 function resolveEntry(dir) {
@@ -77,7 +76,7 @@ async function smoke(dir, label) {
   assert.ok(fs.existsSync(file), `入口不存在: ${rel}`);
   const mod = await import(pathToFileURL(file).href);
 
-  // 合订不变量：恰好 28 个插件函数，名字一个不差
+  // 合订不变量：恰好 27 个插件函数，名字一个不差
   const fns = Object.entries(mod).filter(([, value]) => typeof value === "function");
   assert.deepEqual(
     fns.map(([name]) => name).sort(),
@@ -156,11 +155,10 @@ try {
     "lib/inkstone/sso.mjs", "lib/inkstone/desktop.mjs",
     "lib/deepseek-web/pow.mjs", "lib/deepseek-web/index.mjs",
     "assets/sha3_wasm_bg.wasm", "LICENSE", "README.md", "icon.svg",
-    "manager/index.mjs", "manager/page/index.html", "manager/page/settings.html",
-    "manager/page/settings.js", "manager/web/app.js",
   ]) {
     assert.ok(list.includes(f), `安装后缺文件: ${f}`);
   }
+  assert.ok(!list.some((f) => f.startsWith("options/")), "设置项已并入供应商编辑器，不应再夹带自绘面板");
   assert.ok(!list.some((f) => f.endsWith(".sh")), "合订包不应夹带临时脚本");
   // package.json 里的 magpie.icon（data URI）必须能解码回同一个 SVG。
   // 比较前把 CRLF 归一成 LF：git 的 autocrlf 会把 Windows 工作区（含 CI 的
@@ -171,7 +169,7 @@ try {
   const m = /^data:image\/svg\+xml;base64,(.+)$/.exec(pkgJson.magpie?.icon || "");
   assert.ok(m, "package.json 缺 magpie.icon（data:image/svg+xml;base64,…）");
   assert.equal(norm(Buffer.from(m[1], "base64").toString("utf8")), norm(fs.readFileSync(path.join(ROOT, "icon.svg"), "utf8")), "data URI 与 icon.svg 不一致");
-  ok(`本地依赖文件清单：${list.length} 个文件（16 渠道 + wasm + LICENSE / README / icon.svg）`);
+  ok(`本地依赖文件清单：${list.length} 个文件（27 渠道 + wasm + LICENSE / README / icon.svg）`);
   await smoke(installed, "node_modules 本地依赖：npm i ./magpie-nest");
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

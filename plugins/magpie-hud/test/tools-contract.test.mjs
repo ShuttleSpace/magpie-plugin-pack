@@ -27,6 +27,9 @@ function withHome(fn) {
     for (const key of isEnv) saved[key] = process.env[key];
     process.env.MAGPIE_AGENTS_HOME = home;
     for (const key of ["MAGPIE_AGENTS_CLAUDE_CMD", "MAGPIE_AGENTS_CODEX_CMD", "DSH_HOME", "CODEX_HOME", "CLAUDE_CONFIG_DIR", "GEMINI_CLI_HOME"]) delete process.env[key];
+    // 固定成不存在的命令，避免机器 PATH 上真实安装的 claude / codex 污染「没有 CLI」用例。
+    process.env.MAGPIE_AGENTS_CLAUDE_CMD = join(home, "no-such-claude");
+    process.env.MAGPIE_AGENTS_CODEX_CMD = join(home, "no-such-codex");
     try {
       await fn(home);
     } finally {

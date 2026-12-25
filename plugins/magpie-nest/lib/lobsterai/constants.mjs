@@ -5,7 +5,7 @@
 // load-bearing, not metadata -- see CAPABILITIES below.
 
 export const ID = "nest-lobsterai";
-export const NAME = "鹊巢 · LobsterAI";
+export const NAME = "LobsterAI";
 export const NPM = "@ai-sdk/openai-compatible";
 
 /** Chat and account endpoints. */

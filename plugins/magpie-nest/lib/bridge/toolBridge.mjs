@@ -96,7 +96,7 @@ function formatAssistantToolCalls(toolCalls) {
  * Flatten OpenAI chat messages (including multi-turn history, assistant tool_calls,
  * and tool results) into a single structured prompt for web-only chat endpoints.
  */
-export function flattenTranscript(messages, { tools, toolChoice, trailingAssistant = false } = {}) {
+export function flattenTranscript(messages, { tools, toolChoice, trailingAssistant = false, roleLabels = true } = {}) {
   const list = Array.isArray(messages) ? messages : [];
   const activeTools = hasToolsActive(tools, toolChoice);
   const systems = [];
@@ -126,12 +126,12 @@ export function flattenTranscript(messages, { tools, toolChoice, trailingAssista
     if (role === "assistant") {
       const callBlock = formatAssistantToolCalls(msg.tool_calls);
       const combined = [text, callBlock].filter(Boolean).join("\n");
-      if (combined) turns.push("Assistant: " + combined);
+      if (combined) turns.push(roleLabels ? "Assistant: " + combined : combined);
       continue;
     }
 
     if (text) {
-      turns.push("User: " + text);
+      turns.push(roleLabels ? "User: " + text : text);
     }
   }
 

@@ -4,7 +4,7 @@
 // a plain JSON body, and the reply is a stream of the same frames.
 
 export const ID = "nest-kimi-web";
-export const NAME = "鹊巢 · Kimi 网页版";
+export const NAME = "Kimi";
 export const NPM = "@ai-sdk/openai-compatible";
 export const API_BASE = "https://www.kimi.com";
 export const CHAT_PATH = "/apiv2/kimi.gateway.chat.v1.ChatService/Chat";

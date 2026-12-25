@@ -30,7 +30,7 @@ export const FUNCTIONS = ["chat_v3", "solo_work_lite", "solo_agent", "solo_agent
 export const REGIONS = {
   "trae-global": {
     id: "nest-trae-global",
-    name: "鹊巢 · Trae Global",
+    name: "Trae Global",
     npm: "@ai-sdk/openai-compatible",
     site: "https://www.trae.ai",
     // api-sg-central / api-us-east serve usage (dollar entitlements);
@@ -56,7 +56,7 @@ export const REGIONS = {
   },
   "trae-cn": {
     id: "nest-trae-cn",
-    name: "鹊巢 · Trae CN",
+    name: "Trae CN",
     npm: "@ai-sdk/openai-compatible",
     site: "https://www.trae.cn",
     // api.trae.cn / api.trae.com.cn serve auth, credits and the daily
