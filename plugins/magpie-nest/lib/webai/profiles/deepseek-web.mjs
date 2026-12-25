@@ -1,3 +1,5 @@
+import { BLOCKS_JS } from "../answer-markdown.mjs";
+
 function js(value) {
   return JSON.stringify(value);
 }
@@ -63,7 +65,9 @@ export const deepseekWebAiProfile = Object.freeze({
         // Done only when generation stopped AND we have text; avoids returning an
         // empty answer before the assistant starts rendering.
         var done = !generating && text.length > 0;
-        return { text: text, reasoning: "", done: done, generating: generating, count: nodes.length };
+        ${BLOCKS_JS}
+        var blocks = collectBlocks(last);
+        return { text: text, blocks: blocks, reasoning: "", done: done, generating: generating, count: nodes.length };
       })()`;
     },
     stop() {

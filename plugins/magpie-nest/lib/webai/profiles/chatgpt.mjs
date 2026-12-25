@@ -1,3 +1,5 @@
+import { BLOCKS_JS } from "../answer-markdown.mjs";
+
 function js(value) {
   return JSON.stringify(value);
 }
@@ -195,7 +197,9 @@ export const chatgptWebAiProfile = Object.freeze({
         var errorNode = document.querySelector(${js('[data-testid="error-dialog"], .rate-limit')});
         var error = errorNode ? String(errorNode.innerText || errorNode.textContent || "").trim().slice(0, 200) : "";
         var done = !generating && text.length > 0;
-        return { text: text, reasoning: "", done: done, generating: generating, count: nodes.length, error: error };
+        ${BLOCKS_JS}
+        var blocks = collectBlocks(last);
+        return { text: text, blocks: blocks, reasoning: "", done: done, generating: generating, count: nodes.length, error: error };
       })()`;
     },
     stop() {

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { withPageSession, evaluateInPage, revealSession, hideSession } from "../weblogin/pagefetch.mjs";
 import { extractText, flattenTranscript, hasToolsActive, applyToolsToCompletion, wrapStreamWithToolBridge } from "../bridge/toolBridge.mjs";
+import { answerText } from "./answer-markdown.mjs";
 
 const ERR_LOGIN_REQUIRED = "FALLBACK_LOGIN_REQUIRED";
 const ERR_UNAVAILABLE = "FALLBACK_ADAPTER_UNAVAILABLE";
@@ -137,7 +138,7 @@ async function runPageChat({ profile, prompt, signal, onSnapshot }) {
     // Capture baseline so we don't mistake the previous assistant message for
     // the new reply (omnichat pitfall: read initial message count before send).
     const baseline = await evaluateInPage(session, profile.scripts.read(), { awaitPromise: false }).catch(() => null);
-    const baselineText = typeof baseline?.text === "string" ? baseline.text : "";
+    const baselineText = answerText(baseline);
     const baselineCount = typeof baseline?.count === "number" ? baseline.count : null;
 
     const submitted = await evaluateInPage(session, profile.scripts.submit(prompt), {
@@ -164,7 +165,7 @@ async function runPageChat({ profile, prompt, signal, onSnapshot }) {
         throw err;
       }
       const snap = await evaluateInPage(session, profile.scripts.read(), { awaitPromise: false });
-      const text = typeof snap?.text === "string" ? snap.text : "";
+      const text = answerText(snap);
       const reasoning = typeof snap?.reasoning === "string" ? snap.reasoning : "";
       const generating = snap?.generating === true;
       const error = typeof snap?.error === "string" && snap.error ? snap.error : "";
